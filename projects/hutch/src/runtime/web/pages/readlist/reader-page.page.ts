@@ -53,7 +53,6 @@ import type {
 	ReaderReadlistFiling,
 } from "./reader-readlist-filing";
 import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion } from "../../shared/article-content-version";
-import { readerCachePolicy } from "./reader-cache-policy";
 import { appSectionAddress, opensOnSmallSection } from "./book-section-rule";
 import { viewBackLink } from "./reader-skeleton/reader-skeleton.component";
 import type { PageBody } from "@packages/web-shell";
@@ -681,12 +680,12 @@ export function initReaderPageRoutes(deps: Pick<
 			})),
 			openNote: HighlightIdSchema.safeParse(req.query[OPEN_NOTE_PARAM]).data,
 		};
-		const settle = (component: Component, cacheControl: string): Component =>
+		const settle = (component: Component): Component =>
 			options.statusCode === 200
 				? FreshForComponent(component, {
 						ifNoneMatch: req.get("If-None-Match"),
 						cspNonce,
-						cacheControl,
+						cacheControl: "private, no-cache",
 					})
 				: withStatusCode(component, options.statusCode);
 		const access = await deps.getEffectiveAccess(ownedArticle.userId);
@@ -714,17 +713,6 @@ export function initReaderPageRoutes(deps: Pick<
 						...highlightFormScopeFor(req, ownedArticle.id.value),
 					});
 		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
-		const readerSettled =
-			ownedArticle.bookmark === undefined &&
-			state.readerPollUrl === undefined &&
-			state.summaryPollUrl === undefined &&
-			related.status !== "pending" &&
-			(issuePanel === undefined || issuePanel.activity.settled);
-		const readerCacheControl = readerCachePolicy({
-			requestedVersion: req.query.v,
-			currentVersion: contentVersion,
-			settled: readerSettled,
-		});
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
 
@@ -797,7 +785,6 @@ export function initReaderPageRoutes(deps: Pick<
 							appearance,
 						},
 					),
-					readerCacheControl,
 				),
 			);
 			return;
@@ -866,7 +853,6 @@ export function initReaderPageRoutes(deps: Pick<
 					showExtensionSuggestionBanner,
 					extensionInstalled: isExtensionInstalled(req),
 				}),
-				readerCacheControl,
 			),
 		);
 	};

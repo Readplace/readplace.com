@@ -132,7 +132,6 @@ export {
 	type PreviewAttemptOutcome,
 	type PreviewAttemptEligibility,
 	type StoredInboxEmailLink,
-	linkSweepClaimable,
 	previewAttemptEligibility,
 	safeIssueLinkHref,
 	verifiedPublisherDestination,
