@@ -40,7 +40,7 @@ function metadata(id: string): CandidateProvenance {
 }
 
 describe("immutable content candidates", () => {
-	it.each(["image", "plain-text"] satisfies Array<"image" | "plain-text">)("round-trips verified %s evidence through immutable manifests and tier pointers", async (directResourceKind) => {
+	it.each(["image", "plain-text", "feed"] satisfies Array<"image" | "plain-text" | "feed">)("round-trips verified %s evidence through immutable manifests and tier pointers", async (directResourceKind) => {
 		const { client } = storage();
 		const { putTierSource } = initPutTierSource({ client, bucketName: "content" });
 		const { readTierSource } = initReadTierSource({ client, bucketName: "content", logger: noopLogger });

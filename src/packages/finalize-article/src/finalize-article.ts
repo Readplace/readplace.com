@@ -40,7 +40,7 @@ export type FinalizedArticle = {
 		estimatedReadTime: number;
 		imageUrl?: string;
 		publishedOn?: string;
-		directResourceKind?: "image" | "plain-text";
+		directResourceKind?: "image" | "plain-text" | "feed";
 		coverage?: ArticleCoverage;
 	};
 };

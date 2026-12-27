@@ -36,7 +36,7 @@ function isJavascriptShell(page: {
 	articleHtml: string;
 	wordCount: number;
 	httpStatus: number | undefined;
-	mediaType: "html" | "image" | "plain-text";
+	mediaType: "html" | "image" | "plain-text" | "feed";
 }): boolean {
 	if (page.httpStatus === undefined || page.httpStatus < 200 || page.httpStatus >= 300) return false;
 	if (page.mediaType !== "html") return false;
