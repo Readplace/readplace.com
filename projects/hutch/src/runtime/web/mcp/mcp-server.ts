@@ -4,7 +4,7 @@ import {
 	UNKNOWN_MCP_TOOL,
 } from "@packages/web-analytics";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO } from "./protocol";
-import { CREATE_HIGHLIGHT_PHRASES, type PaidFeatureRefusals, RELATED_ARTICLES_REFUSALS, type RefusalPhrases, SAVE_TOOL_PHRASES, type ToolAccess, UNVERIFIED_ACCESS, toolRefusalMessage } from "./tool-access";
+import { CREATE_HIGHLIGHT_PHRASES, type PaidFeatureRefusals, RELATED_ARTICLES_REFUSALS, type RefusalPhrases, SAVE_LINKS_PHRASES, SAVE_TOOL_PHRASES, type ToolAccess, UNVERIFIED_ACCESS, toolRefusalMessage } from "./tool-access";
 import {
 	CREATE_HIGHLIGHT_TOOL,
 	CREATE_READLIST_TOOL,
@@ -21,6 +21,7 @@ import {
 	LIST_READLIST_ARTICLES_TOOL,
 	MARK_AS_READ_TOOL,
 	MARK_AS_UNREAD_TOOL,
+	SAVE_LINKS_TOOL,
 	SAVE_LINK_TOOL,
 	TOOL_DEFINITIONS,
 } from "./tool-definitions";
@@ -30,6 +31,7 @@ import type { AllowanceNotice } from "@packages/domain/rate-limit";
 import { withInternalTracking } from "@packages/web-shell";
 import { type MeteredResult, fitOneMcpResponse, type McpToolEntry, toolError, initToolOutputs } from "./tool-result";
 import { initSaveLinkTool, submittedSaveUrl } from "./tools/save-link.tool";
+import { initSaveLinksTool } from "./tools/save-links.tool";
 import { initReadlistTools, requestedSortOrder } from "./tools/readlist.tools";
 import { initArticleReadTools } from "./tools/article-read.tools";
 import { initArticleStatusTools } from "./tools/article-status.tools";
@@ -41,6 +43,7 @@ const GATE_OUTCOMES = {
 
 const WRITES_REFUSED_ON_FAILED_CHECK: ReadonlyMap<string, RefusalPhrases> = new Map<string, RefusalPhrases>([
 	[SAVE_LINK_TOOL.name, SAVE_TOOL_PHRASES],
+	[SAVE_LINKS_TOOL.name, SAVE_LINKS_PHRASES],
 	[CREATE_READLIST_TOOL.name, SAVE_TOOL_PHRASES],
 	[ADD_TO_READLIST_TOOL.name, SAVE_TOOL_PHRASES],
 	[CREATE_HIGHLIGHT_TOOL.name, CREATE_HIGHLIGHT_PHRASES],
@@ -63,6 +66,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 	const outputs = initToolOutputs(deps);
 	const { resolveReadlistIds, runListReadlistArticles, runListReadlists, runCreateReadlist, runAddToReadlist } = initReadlistTools(deps, outputs);
 	const { runSaveLink } = initSaveLinkTool(deps, { ...outputs, resolveReadlistIds });
+	const { runSaveLinks } = initSaveLinksTool(deps, outputs);
 	const { runGetArticle, runGetArticleContent, runGetArticleSummary, runGetRelatedArticles } = initArticleReadTools(deps, outputs);
 	const { runMarkAsRead, runMarkAsUnread, runGetArticleDeletionSteps } = initArticleStatusTools(deps, outputs);
 	const { runListHighlights, runCreateHighlight } = initHighlightTools(deps, outputs);
@@ -73,7 +77,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 			capabilities: { tools: { listChanged: false } },
 			serverInfo: MCP_SERVER_INFO,
 			instructions:
-				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. Report allowance notices once per batch using the latest count for each allowance. Distinguish a last successful call from a refusal.",
+				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. Report allowance notices once per batch using the latest count for each allowance. Distinguish a last successful call from a refusal.",
 		};
 	}
 
@@ -95,6 +99,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 	 * threading through every case. */
 	const toolEntries: readonly McpToolEntry[] = [
 		{ name: SAVE_LINK_TOOL.name, sortOrder: "not-recorded", run: runSaveLink },
+		{ name: SAVE_LINKS_TOOL.name, sortOrder: "not-recorded", run: runSaveLinks },
 		{ name: LIST_READLISTS_TOOL.name, sortOrder: "not-recorded", run: (_rawArgs, context) => runListReadlists(context) },
 		{ name: LIST_READLIST_ARTICLES_TOOL.name, sortOrder: "recorded", run: runListReadlistArticles },
 		{ name: LIST_READLIST_ARTICLES_LEGACY_NAME, sortOrder: "recorded", run: runListReadlistArticles },
@@ -176,13 +181,14 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 		const entry = toolEntryByName.get(parsed.data.name);
 		const submittedUrl = submittedSaveUrl(parsed.data.name, rawArgs);
 		const sortOrder = entry?.sortOrder === "recorded" ? requestedSortOrder(rawArgs) : undefined;
-		const record = (outcome: McpToolOutcome): void => {
+		const record = (outcome: McpToolOutcome, linkSaves?: McpToolCallRecord["linkSaves"]): void => {
 			recordCall({
 				tool: parsed.data.name,
 				outcome,
 				userId: context.userId,
 				oauthClientId: context.oauthClientId,
 				...(submittedUrl === undefined ? {} : { submittedUrl }),
+				...(linkSaves === undefined ? {} : { linkSaves }),
 				...(sortOrder === undefined ? {} : { sortOrder }),
 			});
 		};
@@ -211,7 +217,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 		}
 
 		let calls: AllowanceNotice | undefined;
-		function respond({ saveNotice: saves, ...result }: MeteredResult): JsonRpcResponse {
+		function respond({ saveNotice: saves, linkSaves: _linkSaves, ...result }: MeteredResult): JsonRpcResponse {
 			if (!calls && !saves) return success(id, result);
 			const lines: string[] = [];
 			if (saves) lines.push(`New saves left today: ${saves.remaining}. Resets ${saves.resetsAt}.`);
@@ -248,7 +254,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 
 		const result = await entry.run(rawArgs, context);
 
-		record(result.isError ? MCP_TOOL_OUTCOMES.error : MCP_TOOL_OUTCOMES.ok);
+		record(result.isError ? MCP_TOOL_OUTCOMES.error : MCP_TOOL_OUTCOMES.ok, result.linkSaves);
 		return respond(result);
 	}
 

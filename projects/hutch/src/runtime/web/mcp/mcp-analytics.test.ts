@@ -79,6 +79,32 @@ describe("initRecordMcpToolCall", () => {
 		expect(captured[0]).toMatchObject({ event: "mcp_tool_called" });
 	});
 
+	it("puts each link of a save_links call into the save funnel by its own result, host only", () => {
+		const captured = run({
+			tool: "save_links",
+			linkSaves: [
+				{ url: "https://example.com/secret-path?token=abc", saved: true },
+				{ url: "https://news.example.org/other-path", saved: false },
+				{ url: "", saved: false },
+			],
+		});
+		expect(captured.map(({ event }) => event)).toEqual(["mcp_tool_called", "view_save_intent", "view_save_intent", "view_save_intent"]);
+		expect(captured.slice(1)).toMatchObject([
+			{ surface: "mcp", client: "mcp", path: "/mcp", user_id: userId, article_host: "example.com", outcome: "saved" },
+			{ surface: "mcp", client: "mcp", path: "/mcp", user_id: userId, article_host: "news.example.org", outcome: "error" },
+			{ surface: "mcp", client: "mcp", path: "/mcp", user_id: userId, article_host: null, outcome: "error" },
+		]);
+		const serialized = JSON.stringify(captured);
+		for (const unrecorded of ["secret-path", "abc", "other-path"]) expect(serialized).not.toContain(unrecorded);
+	});
+
+	it.each([["error"], ["access_check_failed"], ["daily_limit"]] as const)(
+		"records a save_links call that reached no link as one mcp_tool_called (outcome=%s)",
+		(outcome) => {
+			expect(run({ tool: "save_links", outcome }).map(({ event }) => event)).toEqual(["mcp_tool_called"]);
+		},
+	);
+
 	it("never records the submitted url itself, only its host", () => {
 		const captured = run({
 			tool: "save_link",

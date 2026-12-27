@@ -13,7 +13,7 @@ import { z } from "zod";
 /** MCP tool annotations: advisory hints a client uses to decide how much to
  * trust or how loudly to confirm a tool call. `readOnlyHint` marks a tool that
  * never changes anything; `openWorldHint` marks one that reaches the public
- * internet (only `save_link` does). See the MCP tool annotations spec. */
+ * internet. See the MCP tool annotations spec. */
 interface McpToolAnnotations {
 	readonly readOnlyHint?: boolean;
 	readonly destructiveHint?: boolean;
@@ -47,6 +47,12 @@ export const GET_RELATED_ARTICLES_LEGACY_NAME = "get_related_articles";
 export const SaveLinkArgs = z.object({
 	url: z.string().min(1),
 	readlists: z.array(z.string().min(1)).max(READLIST_MAX_PER_USER).optional(),
+});
+
+export const SAVE_LINKS_MAX_URLS = 10;
+
+export const SaveLinksArgs = z.object({
+	urls: z.array(z.string()).min(1).max(SAVE_LINKS_MAX_URLS),
 });
 
 export const ListReadlistArticlesArgs = z.object({
@@ -111,6 +117,30 @@ export const SAVE_LINK_TOOL: McpToolDefinition = {
 			},
 		},
 		required: ["url"],
+		additionalProperties: false,
+	},
+	annotations: {
+		readOnlyHint: false,
+		destructiveHint: false,
+		idempotentHint: true,
+		openWorldHint: true,
+	},
+};
+
+export const SAVE_LINKS_TOOL: McpToolDefinition = {
+	...mcpOperationMetadata("save_links"),
+	inputSchema: {
+		type: "object",
+		properties: {
+			urls: {
+				type: "array",
+				items: { type: "string" },
+				minItems: 1,
+				maxItems: SAVE_LINKS_MAX_URLS,
+				description: "The absolute http(s) URLs of the pages to save.",
+			},
+		},
+		required: ["urls"],
 		additionalProperties: false,
 	},
 	annotations: {
@@ -364,6 +394,7 @@ export const CREATE_HIGHLIGHT_TOOL: McpToolDefinition = {
 
 export const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
 	SAVE_LINK_TOOL,
+	SAVE_LINKS_TOOL,
 	LIST_READLISTS_TOOL,
 	LIST_READLIST_ARTICLES_TOOL,
 	GET_ARTICLE_TOOL,

@@ -5,7 +5,7 @@ import {
 	type ReadlistSlug,
 } from "@packages/domain/readlist";
 import { buildMcpReaderPath } from "../pages/readlist/owner-reader-link";
-import type { McpReadlist, McpArticle, RelatedArticleResult, RelatedArticleOutput, McpServerDeps, McpRequestContext } from "./mcp-ports.types";
+import type { McpReadlist, McpArticle, RelatedArticleResult, RelatedArticleOutput, McpServerDeps, McpRequestContext, McpToolCallRecord } from "./mcp-ports.types";
 
 interface TextContent {
 	readonly type: "text";
@@ -18,7 +18,7 @@ export interface ToolResult {
 	readonly isError?: boolean;
 }
 
-export type MeteredResult = ToolResult & { saveNotice?: AllowanceNotice };
+export type MeteredResult = ToolResult & { saveNotice?: AllowanceNotice } & Pick<McpToolCallRecord, "linkSaves">;
 
 type ToolHandler = (
 	rawArgs: unknown,

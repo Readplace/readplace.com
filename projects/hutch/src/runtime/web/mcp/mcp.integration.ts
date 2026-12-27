@@ -326,6 +326,7 @@ describe("MCP server over the real app", () => {
 		});
 		expect(response.body.result.tools.map((t: { name: string }) => t.name)).toEqual([
 			"save_link",
+			"save_links",
 			"list_readlists",
 			"list_readlist_articles",
 			"get_article",

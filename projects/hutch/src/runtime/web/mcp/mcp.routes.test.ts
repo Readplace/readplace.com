@@ -38,6 +38,7 @@ function buildObservedApp(overrides: Partial<McpServerDeps> = {}): { app: Expres
 			url,
 			filedInto: [{ id: DEFAULT_READLIST_SLUG, name: "All" }],
 		}),
+		saveLinks: async () => ({ ok: true, links: [] }),
 		listReadlists: async () => [],
 		createReadlist: async () => ({ status: "invalid_name" }),
 		addToReadlist: async () => ({ status: "article_not_found" }),

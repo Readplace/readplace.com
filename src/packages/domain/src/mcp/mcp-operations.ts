@@ -36,6 +36,16 @@ export const MCP_OPERATIONS = [
 		effect: "save",
 	},
 	{
+		name: "save_links",
+		title: "Save several links to Readplace",
+		description:
+			"Save several web pages to the user's Readplace reading list in one call. Use it when the user asks to save several links, such as the sources of an answer. Pass `urls` in the order the answer cites them; the first ends at the top. One result per link, in the same order: saved, already saved, or not saved and why. Tell the user which links were not saved. Name each source as your answer does: a new link's title can be a placeholder until its page loads. If no result comes back, send the same list again: nothing is saved twice. " +
+			ARTICLE_LINK_GUIDANCE,
+		summary:
+			"saves several links in one call, such as the sources of an answer, with a result for each one.",
+		effect: "save",
+	},
+	{
 		name: "list_readlists",
 		title: "List the user's readlists",
 		description:

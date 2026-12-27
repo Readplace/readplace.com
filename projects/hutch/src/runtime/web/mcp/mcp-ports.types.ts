@@ -38,6 +38,23 @@ type SaveLinkResult = { notice?: AllowanceNotice } & (
 	| { readonly ok: false; readonly message: string }
 	| { readonly ok: false; readonly refused: "daily-save-limit"; readonly message: string });
 
+export type SaveLinkOutcome =
+	| { readonly status: "saved" | "already_saved"; readonly id: string; readonly title: string }
+	| { readonly status: "not_saved"; readonly reason: "invalid_link" | "daily_limit" }
+	| { readonly status: "failed" };
+
+type SaveLinksResult =
+	| { readonly ok: false; readonly message: string }
+	| {
+			readonly ok: true;
+			readonly links: readonly {
+				readonly url: string;
+				readonly repeat: boolean;
+				readonly outcome: SaveLinkOutcome;
+			}[];
+			readonly notice?: AllowanceNotice;
+		};
+
 /** One saved article as the article tools expose it: metadata only (the reader
  * HTML is fetched separately by `get_article_content`). Dates are ISO strings
  * so the structured payload is plain JSON. */
@@ -190,6 +207,11 @@ export interface McpServerDeps {
 		readlists: readonly ReadlistSlug[];
 		oauthClientId: string;
 	}) => Promise<SaveLinkResult>;
+	saveLinks: (params: {
+		userId: AuthenticatedUserId;
+		urls: readonly string[];
+		oauthClientId: string;
+	}) => Promise<SaveLinksResult>;
 	listReadlist: (params: {
 		userId: AuthenticatedUserId;
 		readlist?: ReadlistSlug;
@@ -264,6 +286,7 @@ export interface McpToolCallRecord {
 	readonly userId: AuthenticatedUserId;
 	readonly oauthClientId: string;
 	readonly submittedUrl?: string;
+	readonly linkSaves?: readonly { readonly url: string; readonly saved: boolean }[];
 	readonly sortOrder?: SortOrder;
 }
 

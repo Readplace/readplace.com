@@ -10,7 +10,7 @@ import { computeVerificationStatus } from "@packages/domain/user";
  * 7-day window) — so an agent save and a browser-extension save are the
  * identical write rather than a back door around the lockout. A locked account
  * can still co-occur with a full subscription, and listing stays open while
- * locked, so this gates only `save_link`.
+ * locked.
  */
 type SaveAccess =
 	| { readonly allowed: true }

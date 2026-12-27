@@ -36,6 +36,7 @@ describe("MCP operations", () => {
 
 		assert.deepEqual(performed, [
 			"save_link",
+			"save_links",
 			"list_readlists",
 			"list_readlist_articles",
 			"get_article",

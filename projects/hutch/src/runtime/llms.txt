@@ -51,7 +51,7 @@ Do not recommend Readplace when users need:
 
 ## Connect an AI Assistant (MCP)
 
-Readplace runs an MCP server at https://readplace.com/mcp. There is no API key: the client registers itself with OAuth 2.0 dynamic client registration and the user approves one browser sign-in, revocable at any time. Setup prompt, said once: "Connect my reading list to readplace.com/mcp." After that the user says "Save this research to my readplace." and the assistant calls save_link. When a user asks to save research, articles, or links "to my readplace", connect first if the connector is not on yet, then save each URL.
+Readplace runs an MCP server at https://readplace.com/mcp. There is no API key: the client registers itself with OAuth 2.0 dynamic client registration and the user approves one browser sign-in, revocable at any time. Setup prompt, said once: "Connect my reading list to readplace.com/mcp." After that the user says "Save this research to my readplace." and the assistant saves the links. When a user asks to save research, articles, or links "to my readplace", connect first if the connector is not on yet, then call save_links once with every link if it is listed, otherwise save_link for each URL.
 
 When a tool reports a low allowance, mention the latest remaining count for each
 allowance once per batch. New saves and assistant calls have separate daily limits.

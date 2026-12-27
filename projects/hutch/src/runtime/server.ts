@@ -936,6 +936,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		validateNewSaveUrl,
 		resolveMcpSaveProvenance,
 		saveArticleAtReadlistTop,
+		saveArticleFromUrlWithoutActivity: initSaveArticleFromUrl({ ...deps, saveArticle: providers.saveArticle }),
 		fileArticleIntoReadlist,
 		resolveReadlistMembership,
 		resolveOwnedArticle,

@@ -23,8 +23,10 @@ import {
 	ListReadlistArticlesArgs,
 	MARK_AS_READ_TOOL,
 	MARK_AS_UNREAD_TOOL,
+	SAVE_LINKS_TOOL,
 	SAVE_LINK_TOOL,
 	SaveLinkArgs,
+	SaveLinksArgs,
 	TOOL_DEFINITIONS,
 } from "./tool-definitions";
 
@@ -32,6 +34,7 @@ describe("MCP tool definitions", () => {
 	it("exposes the save, list, by-id read and status-write tools, the app-only delete and the highlight tools", () => {
 		expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
 			"save_link",
+			"save_links",
 			"list_readlists",
 			"list_readlist_articles",
 			"get_article",
@@ -65,10 +68,14 @@ describe("MCP tool definitions", () => {
 	});
 
 	it("annotates every tool with its read/write and reach hints", () => {
-		expect(SAVE_LINK_TOOL.annotations).toMatchObject({
-			readOnlyHint: false,
-			openWorldHint: true,
-		});
+		for (const tool of [SAVE_LINK_TOOL, SAVE_LINKS_TOOL]) {
+			expect(tool.annotations).toEqual({
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			});
+		}
 		for (const tool of [
 			CREATE_READLIST_TOOL,
 			ADD_TO_READLIST_TOOL,
@@ -292,6 +299,9 @@ describe("MCP tool definitions", () => {
 			).not.toHaveProperty("userId");
 			expect(
 				SaveLinkArgs.parse({ url: "https://example.com/", userId: "victim" }),
+			).not.toHaveProperty("userId");
+			expect(
+				SaveLinksArgs.parse({ urls: ["https://example.com/"], userId: "victim" }),
 			).not.toHaveProperty("userId");
 			expect(
 				CreateHighlightArgs.parse({ id: "abc", quote: "a passage", userId: "victim" }),

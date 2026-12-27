@@ -2,6 +2,7 @@ import type { AuthenticatedUserId } from "@packages/domain/user";
 import type { AppDependencies } from "../../server";
 import type { McpServerDeps } from "./mcp-ports.types";
 import { initMcpSaveLink } from "./mcp-save-link";
+import { initMcpSaveLinks } from "./mcp-save-links";
 import { initRecordMcpHandshake, initRecordMcpToolCall } from "./mcp-analytics";
 import { initMcpArticleOperations } from "./article-operations";
 import type { initMcpReadlistOperations } from "./readlist-operations";
@@ -13,7 +14,7 @@ interface AccessDenied {
 }
 
 export function mcpServerDependenciesFrom(
-	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findArticleCrawlStatus" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
+	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findArticleCrawlStatus" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "findSavedUrls" | "allocateSavedAtSequence" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
 	built: {
 		appOrigin: McpServerDeps["appOrigin"];
 		resolveToolAccess: McpServerDeps["resolveToolAccess"];
@@ -24,7 +25,7 @@ export function mcpServerDependenciesFrom(
 	} & Pick<
 		Parameters<typeof initMcpSaveLink>[0],
 		"resolveSaveAccess" | "claimDailySaves" | "validateNewSaveUrl" | "resolveMcpSaveProvenance" | "saveArticleAtReadlistTop" | "fileArticleIntoReadlist" | "resolveReadlistMembership"
-	>,
+	> & Pick<Parameters<typeof initMcpSaveLinks>[0], "saveArticleFromUrlWithoutActivity">,
 ): McpServerDeps {
 	const {
 		appOrigin,
@@ -37,6 +38,7 @@ export function mcpServerDependenciesFrom(
 		validateNewSaveUrl,
 		resolveMcpSaveProvenance,
 		saveArticleAtReadlistTop,
+		saveArticleFromUrlWithoutActivity,
 		fileArticleIntoReadlist,
 		resolveReadlistMembership,
 		resolveOwnedArticle,
@@ -81,6 +83,19 @@ export function mcpServerDependenciesFrom(
 			resolveReadlistMembership,
 			logError: deps.logError,
 			baseUrl: deps.baseUrl,
+		}),
+		saveLinks: initMcpSaveLinks({
+			now: deps.now,
+			resolveSaveAccess,
+			validateNewSaveUrl,
+			refreshArticleIfStale: deps.refreshArticleIfStale,
+			findSavedUrls: deps.findSavedUrls,
+			claimDailySaves,
+			resolveMcpSaveProvenance,
+			allocateSavedAtSequence: deps.allocateSavedAtSequence,
+			saveArticleFromUrlWithoutActivity,
+			recordEngagementActivity: deps.recordEngagementActivity,
+			logError: deps.logError,
 		}),
 		...initMcpArticleOperations({
 			resolveOwnedArticle,

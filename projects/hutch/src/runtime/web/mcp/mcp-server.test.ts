@@ -29,6 +29,7 @@ function fakeDeps(overrides?: Partial<McpServerDeps>): McpServerDeps {
 			url: "https://example.com/",
 			filedInto: [{ id: DEFAULT_READLIST_SLUG, name: "All" }],
 		}),
+		saveLinks: async ({ urls }) => ({ ok: true, links: urls.map((url) => ({ url, repeat: false, outcome: { status: "failed" } })) }),
 		listReadlists: async () => [{ id: DEFAULT_READLIST_SLUG, name: "All" }],
 		createReadlist: async () => ({ status: "invalid_name" }),
 		addToReadlist: async () => ({ status: "article_not_found" }),
@@ -114,6 +115,7 @@ describe("initMcpServer", () => {
 			"mark_as_read and mark_as_unread really change the readlist",
 			"a summary you produced is not the same as the user reading it",
 			"Each article's url opens its private Readplace reader view",
+			"Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save",
 			"get_article_deletion_steps changes nothing",
 			"Readplace app",
 			"list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles.",
@@ -144,6 +146,7 @@ describe("initMcpServer", () => {
 			result: {
 				tools: [
 					{ name: "save_link", annotations: { openWorldHint: true } },
+					{ name: "save_links", annotations: { openWorldHint: true } },
 					{ name: "list_readlists", annotations: { readOnlyHint: true } },
 					{ name: "list_readlist_articles", annotations: { readOnlyHint: true } },
 					{ name: "get_article", annotations: { readOnlyHint: true } },
@@ -358,6 +361,173 @@ describe("initMcpServer", () => {
 				},
 			});
 			expect(logError).toHaveBeenCalledWith("MCP save_link failed", undefined);
+		});
+	});
+
+	describe("tools/call save_links", () => {
+		type SentLinks = Extract<Awaited<ReturnType<McpServerDeps["saveLinks"]>>, { ok: true }>["links"];
+		const paper = { id: "a".repeat(32), title: "A paper" };
+		const essay = { id: "b".repeat(32), title: "An essay" };
+		const readerUrl = (id: string) => `https://readplace.test/queue/${id}/view?from=mcp`;
+		const NEW_LINKS = "New links load in the background. Most are ready to read within 2 minutes.";
+		const BAD_LIST = "save_links takes `urls`, a list of 1 to 10 links. Nothing was saved. Send a longer list in parts, the last part first.";
+
+		function answering(links: SentLinks) {
+			return fakeDeps({ saveLinks: async () => ({ ok: true, links }) });
+		}
+
+		it("saves the list for the authenticated user and answers for each link in the order sent", async () => {
+			const urls = ["https://source.test/paper", "https://source.test/essay", "chrome://settings", "https://source.test/third", "https://source.test/fourth", "https://source.test/paper#part-2"];
+			const saveLinks = jest.fn<ReturnType<McpServerDeps["saveLinks"]>, Parameters<McpServerDeps["saveLinks"]>>(async () => ({
+				ok: true,
+				links: [
+					{ url: urls[0], repeat: false, outcome: { status: "saved", ...paper } },
+					{ url: urls[1], repeat: false, outcome: { status: "already_saved", ...essay } },
+					{ url: urls[2], repeat: false, outcome: { status: "not_saved", reason: "invalid_link" } },
+					{ url: urls[3], repeat: false, outcome: { status: "not_saved", reason: "daily_limit" } },
+					{ url: urls[4], repeat: false, outcome: { status: "failed" } },
+					{ url: urls[5], repeat: true, outcome: { status: "already_saved", ...paper } },
+				],
+			}));
+
+			const response = await call(initMcpServer(fakeDeps({ saveLinks })), 4, "save_links", { urls });
+
+			expect(saveLinks.mock.calls).toEqual([[{ userId, urls, oauthClientId: "dyn-registered-mcp-client" }]]);
+			expect(response).toEqual({
+				jsonrpc: "2.0",
+				id: 4,
+				result: {
+					content: [
+						{
+							type: "text",
+							text: [
+								"Saved 3 of 6 links to your Readplace readlist. 1 of them was already there.",
+								`1. Saved "A paper". Read in Readplace: ${readerUrl(paper.id)}`,
+								`2. Already saved, now at the top and unread: "An essay". Read in Readplace: ${readerUrl(essay.id)}`,
+								"3. Not saved: Readplace can't save this address. It saves public http and https links only.",
+								"4. Not saved: you've reached today's limit for new saves.",
+								"5. May not be saved: something went wrong on Readplace's side. Send this link again.",
+								`6. Already saved, now at the top and unread: "A paper". Read in Readplace: ${readerUrl(paper.id)}`,
+								NEW_LINKS,
+							].join("\n"),
+						},
+					],
+					structuredContent: {
+						results: [
+							{ position: 1, status: "saved", ...paper, url: readerUrl(paper.id) },
+							{ position: 2, status: "already_saved", ...essay, url: readerUrl(essay.id) },
+							{ position: 3, status: "not_saved", reason: "invalid_link" },
+							{ position: 4, status: "not_saved", reason: "daily_limit" },
+							{ position: 5, status: "failed" },
+							{ position: 6, status: "already_saved", ...paper, url: readerUrl(paper.id) },
+						],
+					},
+				},
+			});
+		});
+
+		it("counts each link that was already there once, and says nothing about loading when no link is new", async () => {
+			const response = await call(initMcpServer(answering([
+				{ url: "https://source.test/paper", repeat: false, outcome: { status: "already_saved", ...paper } },
+				{ url: "https://source.test/essay", repeat: false, outcome: { status: "already_saved", ...essay } },
+				{ url: "https://source.test/essay", repeat: true, outcome: { status: "already_saved", ...essay } },
+			])), 4, "save_links", { urls: ["https://source.test/paper", "https://source.test/essay", "https://source.test/essay"] });
+
+			expect(response).toMatchObject({
+				result: {
+					content: [
+						{
+							text: [
+								"Saved 3 of 3 links to your Readplace readlist. 2 of them were already there.",
+								`1. Already saved, now at the top and unread: "A paper". Read in Readplace: ${readerUrl(paper.id)}`,
+								`2. Already saved, now at the top and unread: "An essay". Read in Readplace: ${readerUrl(essay.id)}`,
+								`3. Already saved, now at the top and unread: "An essay". Read in Readplace: ${readerUrl(essay.id)}`,
+							].join("\n"),
+						},
+					],
+				},
+			});
+		});
+
+		it("prints the private url in place of an empty title", async () => {
+			const response = await call(initMcpServer(answering([
+				{ url: "https://source.test/paper", repeat: false, outcome: { status: "saved", id: paper.id, title: "" } },
+			])), 4, "save_links", { urls: ["https://source.test/paper"] });
+
+			expect(response).toMatchObject({
+				result: {
+					content: [
+						{
+							text: [
+								"Saved 1 of 1 link to your Readplace readlist.",
+								`1. Saved "${readerUrl(paper.id)}". Read in Readplace: ${readerUrl(paper.id)}`,
+								NEW_LINKS,
+							].join("\n"),
+						},
+					],
+					structuredContent: { results: [{ position: 1, status: "saved", id: paper.id, title: "", url: readerUrl(paper.id) }] },
+				},
+			});
+		});
+
+		it("is an error, with each link's result, only when no link is held", async () => {
+			const response = await call(initMcpServer(answering([
+				{ url: "", repeat: false, outcome: { status: "not_saved", reason: "invalid_link" } },
+				{ url: "https://source.test/paper", repeat: false, outcome: { status: "failed" } },
+			])), 4, "save_links", { urls: ["", "https://source.test/paper"] });
+
+			expect(response).toMatchObject({
+				result: {
+					isError: true,
+					content: [{ text: expect.stringContaining("Saved 0 of 2 links to your Readplace readlist.\n1. Not saved:") }],
+					structuredContent: { results: [{ position: 1, status: "not_saved", reason: "invalid_link" }, { position: 2, status: "failed" }] },
+				},
+			});
+		});
+
+		it.each([
+			{ list: "no list", args: {} },
+			{ list: "one address in place of a list", args: { urls: "https://source.test/paper" } },
+			{ list: "an empty list", args: { urls: [] } },
+			{ list: "an item that is not text", args: { urls: [1] } },
+			{ list: "11 links", args: { urls: Array.from({ length: 11 }, (_, index) => `https://source.test/${index}`) } },
+		])("refuses $list without saving", async ({ args }) => {
+			const saveLinks = jest.fn(fakeDeps().saveLinks);
+
+			const response = await call(initMcpServer(fakeDeps({ saveLinks })), 4, "save_links", args);
+
+			expect(response).toEqual({ jsonrpc: "2.0", id: 4, result: { content: [{ type: "text", text: BAD_LIST }], isError: true } });
+			expect(saveLinks).not.toHaveBeenCalled();
+		});
+
+		it("answers a refused account with its message", async () => {
+			const server = initMcpServer(fakeDeps({ saveLinks: async () => ({ ok: false, message: "Your account is locked." }) }));
+
+			expect(await call(server, 4, "save_links", { urls: ["https://source.test/paper"] })).toEqual({
+				jsonrpc: "2.0",
+				id: 4,
+				result: { content: [{ type: "text", text: "Your account is locked." }], isError: true },
+			});
+		});
+
+		it("logs the cause when saving the list throws and answers without echoing it", async () => {
+			const logError = jest.fn();
+			const server = initMcpServer(fakeDeps({
+				saveLinks: async () => {
+					throw new Error("boom");
+				},
+				logError,
+			}));
+
+			expect(await call(server, 4, "save_links", { urls: ["https://source.test/paper"] })).toEqual({
+				jsonrpc: "2.0",
+				id: 4,
+				result: {
+					content: [{ type: "text", text: "Could not save the links — something went wrong on Readplace's side. Try again in a moment." }],
+					isError: true,
+				},
+			});
+			expect(logError.mock.calls).toEqual([["MCP save_links failed", new Error("boom")]]);
 		});
 	});
 
@@ -1452,6 +1622,25 @@ describe("initMcpServer", () => {
 			expect(saveLink).not.toHaveBeenCalled();
 		});
 
+		it("refuses save_links without running the save when the subscription check throws", async () => {
+			const saveLinks = jest.fn(fakeDeps().saveLinks);
+			const server = initMcpServer(
+				fakeDeps({
+					saveLinks,
+					resolveToolAccess: async () => {
+						throw new Error("subscription store unavailable");
+					},
+				}),
+			);
+			expect(await call(server, 72, "save_links", { urls: ["https://e.test/a"] })).toMatchObject({
+				result: {
+					isError: true,
+					content: [{ type: "text", text: "This list of links wasn't saved because the subscription check didn't go through. Try again in a moment." }],
+				},
+			});
+			expect(saveLinks).not.toHaveBeenCalled();
+		});
+
 		it("logs the subscription-check failure so a fail-closed save is observable in prod", async () => {
 			const storeError = new Error("subscription store unavailable");
 			const logError = jest.fn();
@@ -1602,6 +1791,27 @@ describe("initMcpServer", () => {
 			expect(await call(server, 1, "save_link", { url: "https://example.com" })).toMatchObject({
 				result: { structuredContent: { id: "0".repeat(32), allowances: { saves: { remaining: 0 }, calls: { remaining: 0 } },
 					links: [{ title: "Plan limits", href: expect.stringContaining("https://readplace.test/free-read-it-later-app") }] } },
+			});
+		});
+
+		it("keeps every link's result when both allowances reach zero", async () => {
+			const { server } = meteredServer({
+				mcpCallRule: { limit: 1, windowSeconds: 86_400 },
+				saveLinks: async ({ urls: [first, second] }) => ({
+					ok: true,
+					links: [
+						{ url: first, repeat: false, outcome: { status: "saved", id: "0".repeat(32), title: "Example" } },
+						{ url: second, repeat: false, outcome: { status: "not_saved", reason: "daily_limit" } },
+					],
+					notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" },
+				}),
+			});
+			expect(await call(server, 1, "save_links", { urls: ["https://example.com/a", "https://example.com/b"] })).toMatchObject({
+				result: { structuredContent: {
+					results: [{ position: 1, status: "saved", id: "0".repeat(32) }, { position: 2, status: "not_saved", reason: "daily_limit" }],
+					allowances: { saves: { remaining: 0 }, calls: { remaining: 0 } },
+					links: [{ title: "Plan limits", href: expect.stringContaining("https://readplace.test/free-read-it-later-app") }],
+				} },
 			});
 		});
 
@@ -1771,6 +1981,32 @@ describe("initMcpServer", () => {
 			});
 		});
 
+		it("records one entry per distinct link of a save_links call", async () => {
+			const { server, records } = recording({
+				saveLinks: async ({ urls: [first, again, second] }) => ({
+					ok: true,
+					links: [
+						{ url: first, repeat: false, outcome: { status: "saved", id: "0".repeat(32), title: "Example" } },
+						{ url: again, repeat: true, outcome: { status: "already_saved", id: "0".repeat(32), title: "Example" } },
+						{ url: second, repeat: false, outcome: { status: "failed" } },
+					],
+				}),
+			});
+			await call(server, 1, "save_links", { urls: ["https://source.test/a", "https://source.test/a#part-2", "https://source.test/b"] });
+			expect(records).toEqual([
+				{
+					tool: "save_links",
+					outcome: "ok",
+					userId,
+					oauthClientId: "dyn-registered-mcp-client",
+					linkSaves: [
+						{ url: "https://source.test/a", saved: true },
+						{ url: "https://source.test/b", saved: false },
+					],
+				},
+			]);
+		});
+
 		it("records the sort order a list_readlist_articles call asked for, so a client requesting oldest-first is countable", async () => {
 			const { server, records } = recording();
 			await call(server, 1, "list_readlist_articles", { order: "asc" });
@@ -1810,11 +2046,13 @@ describe("initMcpServer", () => {
 			name: string;
 			args: unknown;
 			saveLink?: McpServerDeps["saveLink"];
+			saveLinks?: McpServerDeps["saveLinks"];
 		}) {
 			const server = initMcpServer(
 				fakeDeps({
 					resolveToolAccess: async () => params.access,
 					...(params.saveLink === undefined ? {} : { saveLink: params.saveLink }),
+					...(params.saveLinks === undefined ? {} : { saveLinks: params.saveLinks }),
 				}),
 			);
 			let refusals = 0;
@@ -1836,6 +2074,20 @@ describe("initMcpServer", () => {
 				result: { isError: true, content: [{ type: "text", text: "limit reached" }] },
 			});
 			expect(refusals()).toBe(1);
+		});
+
+		it.each([
+			{ outcomes: "two links are past the daily save limit", reason: "daily_limit" as const, refused: 1 },
+			{ outcomes: "neither address can be saved", reason: "invalid_link" as const, refused: 0 },
+		])("records save_refused $refused time(s) for a save_links call when $outcomes", async ({ reason, refused }) => {
+			const { response, refusals } = callRecordingRefusals({
+				access: { state: "ok", dailyLimited: false, paidFeatures: true },
+				name: "save_links",
+				args: { urls: ["https://example.com/a", "https://example.com/b"] },
+				saveLinks: async ({ urls }) => ({ ok: true, links: urls.map((url) => ({ url, repeat: false, outcome: { status: "not_saved", reason } })) }),
+			});
+			await response;
+			expect(refusals()).toBe(refused);
 		});
 
 		it("records no save_refused when save_link fails for a reason other than the daily save limit", async () => {

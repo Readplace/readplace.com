@@ -34,6 +34,8 @@ describe("GET /privacy", () => {
 		const response = await request(server).get("/privacy");
 
 		expect(response.text).toContain("Connected AI assistants");
+		expect(response.text).toContain("A connected assistant can save one link or several at a time to your readlists, list what you have saved");
+		expect(response.text).toContain("which assistant asked, and &mdash; when it saves links &mdash; the websites they point to.");
 		expect(response.text).toContain("A browser session an app opened can continue");
 		expect(response.text).toContain("Sign an assistant out under");
 		expect(response.text).toContain("on your Account page");

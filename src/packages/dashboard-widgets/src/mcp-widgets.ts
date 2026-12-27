@@ -40,7 +40,7 @@ export function mcpWidgets(deps: { identities: ExcludedIdentities }) {
 				"fields user_id, tool",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.mcpToolCalled}"`,
 				...exclude,
-				`| stats count(*) as calls, sum(tool = "${mcpOperationMetadata("save_link").name}" and outcome = "${MCP_TOOL_OUTCOMES.ok}") as saves by user_id`,
+				`| stats count(*) as calls, sum((tool = "${mcpOperationMetadata("save_link").name}" or tool = "${mcpOperationMetadata("save_links").name}") and outcome = "${MCP_TOOL_OUTCOMES.ok}") as saves by user_id`,
 				"| sort calls desc",
 				"| limit 50",
 			].join(" "),
