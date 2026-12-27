@@ -532,6 +532,8 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			recordUnreadCheckStep: articleStoreMemory.recordUnreadCheckStep,
 			stopUnreadCheck: articleStoreMemory.stopUnreadCheck,
 			findUnreadCheck: articleStoreMemory.findUnreadCheck,
+			findUnreadSaves: articleStoreMemory.findUnreadSaves,
+			findReadlistStandings: articleStoreMemory.findReadlistStandings,
 			findSmartMatchRevisions: articleStoreMemory.findSmartMatchRevisions,
 			recordSmartMatchRevision: articleStoreMemory.recordSmartMatchRevision,
 			getSummaryToggleState: articleStoreMemory.getSummaryToggleState,

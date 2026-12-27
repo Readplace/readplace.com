@@ -25,6 +25,7 @@ import {
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { initFindReadlistRemoval, initRecordReadlistRemoval, readlistRemovedAtAttribute } from "./readlist-removal-marker";
 import { initFindSmartMatchRevisions, initRecordSmartMatchRevision } from "./smart-match-revision-marker";
+import { initFindReadlistStandings, initFindUnreadSaves } from "./unread-saves";
 import { readlistRowWrite } from "./readlist-row-write";
 import { initCompleteSmartReadlistFiling, initFileSmartReadlistMatch } from "./smart-readlist-filing";
 import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
@@ -110,6 +111,8 @@ import type {
 	FindReadlistArticleById,
 	FindReadlistArticles,
 	FindUnreadSavesForDigest,
+	FindUnreadSaves,
+	FindReadlistStandings,
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
 	MarkReaderReadyEmailSent,
@@ -426,6 +429,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findReadlistRemoval: FindReadlistRemoval;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
+	findUnreadSaves: FindUnreadSaves;
+	findReadlistStandings: FindReadlistStandings;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
 	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
@@ -2487,6 +2492,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findReadlistRemoval: initFindReadlistRemoval({ client, userArticlesTableName }),
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
+		findUnreadSaves: initFindUnreadSaves({ client, userArticlesTableName }),
+		findReadlistStandings: initFindReadlistStandings({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
 		recordEmailSender,
 		fileSmartReadlistMatch: initFileSmartReadlistMatch({ client, userArticlesTableName }),

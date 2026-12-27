@@ -225,6 +225,8 @@ import type {
 	RecordUnreadCheckStep,
 	StartUnreadCheck,
 	StopUnreadCheck,
+	FindReadlistStandings,
+	FindUnreadSaves,
 	FindSmartMatchRevisions,
 	RecordSmartMatchRevision,
 	FindUserByEmail,
@@ -631,6 +633,8 @@ export interface ArticleStoreBundle {
 	recordUnreadCheckStep: RecordUnreadCheckStep;
 	stopUnreadCheck: StopUnreadCheck;
 	findUnreadCheck: FindUnreadCheck;
+	findUnreadSaves: FindUnreadSaves;
+	findReadlistStandings: FindReadlistStandings;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	getSummaryToggleState: (params: { userId: UserId; url: string }) => Promise<{
