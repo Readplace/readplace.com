@@ -113,5 +113,11 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.MEDIA_UPLOAD_FAILURE_TOO_LONG -> R.string.media_upload_failure_too_long
 			TranslationKey.MEDIA_UPLOAD_FAILURE_NO_UPLOAD_LINK -> R.string.media_upload_failure_no_upload_link
 			TranslationKey.MEDIA_UPLOAD_FAILURE_FILE_UNREADABLE -> R.string.media_upload_failure_file_unreadable
+			TranslationKey.LISTEN_PREPARING -> R.string.listen_preparing
+			TranslationKey.LISTEN_SPEAKING -> R.string.listen_speaking
+			TranslationKey.LISTEN_PAUSED -> R.string.listen_paused
+			TranslationKey.LISTEN_FINISHED -> R.string.listen_finished
+			TranslationKey.LISTEN_NO_VOICE -> R.string.listen_no_voice
+			TranslationKey.LISTEN_STOPPED -> R.string.listen_stopped
 		}
 }
