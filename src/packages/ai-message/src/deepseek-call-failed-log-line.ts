@@ -23,6 +23,7 @@ export type DeepseekCallSite =
 	| "compute-related-past-reads"
 	| "filter-email-links"
 	| "match-smart-readlists"
+	| "check-unread-saves"
 	| "triage-email-links"
 	| "pdf-page-llm-cleanup"
 	| "pdf-page-html-convert"
