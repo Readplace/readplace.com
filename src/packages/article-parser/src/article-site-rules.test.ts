@@ -1,6 +1,7 @@
 import { matchingSiteRuleUrl } from "@packages/site-rules";
 import type { CrawlFetch } from "@packages/crawl-article";
 import { initArticleSiteRules } from "./article-site-rules";
+import { archiveOfOurOwnSiteRules } from "./archive-of-our-own-site-rules";
 import { bugzillaSiteRules } from "./bugzilla-site-rules";
 import { danaMcNeilSiteRules } from "./dana-mcneil-site-rules";
 import { defensePhotoSiteRules } from "./defense-photo-site-rules";
@@ -63,6 +64,7 @@ describe("initArticleSiteRules", () => {
 			furoSiteRules,
 			wechatSiteRules,
 			lessWrongSiteRules,
+			archiveOfOurOwnSiteRules,
 			...crawlClaimingSiteRules,
 		]);
 		expect(crawlClaimingSiteRules).toHaveLength(15);
