@@ -1,3 +1,4 @@
+import { initDeleteRemovalMarkers } from "./delete-removal-markers";
 import { initCommitMembership } from "./dynamodb-commit-membership";
 import { initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
 import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
@@ -455,6 +456,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		tableName: userArticlesTableName,
 		schema: UserArticleRow,
 	});
+	const deleteRemovalMarkers = initDeleteRemovalMarkers({ client, userArticlesTableName });
 	const removalRows = defineDynamoTable({ client, tableName: userArticlesTableName, schema: z.object({ userId: z.string(), url: z.string() }) });
 	const saveCursors = defineDynamoTable({
 		client,
@@ -1813,20 +1815,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 		await deleteMemberships(userId);
 		const slugs = await ownedReadlistSlugsInCreationOrder(userId);
 		for (const slug of slugs) {
-			await deleteMemberships(readlistPartitionValue({ userId, readlist: slug }));
+			const partition = readlistPartitionValue({ userId, readlist: slug });
+			await deleteMemberships(partition);
+			await deleteRemovalMarkers(partition);
 		}
 		await Promise.all(
 			slugs.map((slug) => userArticles.delete({ Key: { userId, url: readlistDefinitionKey(slug) } })),
 		);
 		await saveCursors.delete({ Key: { userId, url: saveCursorUrl(userId) } });
 		await userArticles.delete({ Key: readlistDefinitionsRevisionKey(userId) });
-		await forEachQueryPage(removalRows, {
-			KeyConditionExpression: "userId = :user AND begins_with(#url, :prefix)",
-			ExpressionAttributeNames: { "#url": "url" },
-			ExpressionAttributeValues: { ":user": userId, ":prefix": CANONICAL_REMOVAL_PREFIX },
-		}, async rows => {
-			await Promise.all(rows.map(key => removalRows.delete({ Key: key })));
-		});
+		await deleteRemovalMarkers(userId);
 		await forEachQueryPage(
 			readlistFitOverrideRows,
 			{

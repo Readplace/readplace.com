@@ -509,8 +509,14 @@ export function initInMemoryArticleStore(options: {
 	const readlistRemovalKey = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) =>
 		`${userArticleKey(removal.userId, ownedKey(removal.userId, removal.url))}|${removal.readlist}`;
 	const recordReadlistRemoval = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) => {
-		if (!userArticles.has(userArticleKey(removal.userId, ownedKey(removal.userId, removal.url)))) return;
-		readlistRemovals.set(readlistRemovalKey(removal), { userId: removal.userId, removedAt: toEventInstant(new Date()) });
+		const { userId, readlist, url } = removal;
+		const at = new Date();
+		const storedKey = ownedKey(userId, url);
+		const copyKey = userArticleKey(userId, storedKey, readlist);
+		const earlier = removalTimes.get(copyKey);
+		if (earlier === undefined || earlier.at <= at) removalTimes.set(copyKey, { userId, at });
+		if (!userArticles.has(userArticleKey(userId, storedKey))) return;
+		readlistRemovals.set(readlistRemovalKey(removal), { userId, removedAt: toEventInstant(at) });
 	};
 	const smartMatchRevisions = new Map<string, { userId: UserId; readlist: ReadlistSlug; revision: number }>();
 	const smartFilings = new Map<string, { userId: UserId; readlist: ReadlistSlug; filing: AcceptedSmartFiling }>();
@@ -1988,6 +1994,10 @@ export function initInMemoryArticleStore(options: {
 
 	const deleteReadlistDefinition: DeleteReadlistDefinition = async (params) => {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
+		const readlistCopies = userArticleKey(params.userId, "", params.slug);
+		for (const key of removalTimes.keys()) {
+			if (key.startsWith(readlistCopies)) removalTimes.delete(key);
+		}
 		return { deleted: readlistDefinitions.delete(readlistDefinitionKey(params.userId, params.slug)) };
 	};
 

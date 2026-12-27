@@ -504,6 +504,26 @@ describe("runStep", () => {
 		assert.equal(await harness.filed(url), undefined);
 	});
 
+	it("keeps out an article removed from the readlist while a bulk action held it out of All", async () => {
+		const url = "https://example.com/fits";
+		const harness = await makeHarness();
+		await harness.save(url);
+		await harness.store.assignSavedArticleToReadlist({
+			userId: USER, url, from: DEFAULT_READLIST_SLUG, readlist: WORK, savedAt: FIRST_SAVED_AT,
+		});
+		const undo = harness.store.holdBulkArticle(USER, url, YESTERDAY);
+		assert(undo);
+		assert.equal(await harness.store.deleteReadlistArticleByUrl({ userId: USER, readlist: WORK, url }), true);
+		assert.equal(undo(), true);
+		await harness.press();
+
+		const row = await harness.runToTheEnd();
+
+		assert.deepEqual([row.state, row.added], ["done", 0]);
+		assert.deepEqual(harness.asked, []);
+		assert.equal(await harness.filed(url), undefined);
+	});
+
 	it("does not count an article the reader filed during its check as added", async () => {
 		const url = "https://example.com/fits";
 		const harness = await makeHarness({

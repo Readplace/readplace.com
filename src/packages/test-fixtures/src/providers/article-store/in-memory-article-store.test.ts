@@ -4305,4 +4305,66 @@ describe("initInMemoryArticleStore unread saves", () => {
 			]),
 		);
 	});
+
+	it("forgets a deleted readlist's removals, and keeps those of the reader's other readlists and of other readers", async () => {
+		const store = initInMemoryArticleStore();
+		const url = "https://example.com/held";
+		const storedKey = "example.com/held";
+		const removals = [
+			{ userId: USER_A, readlist: WORK },
+			{ userId: USER_A, readlist: LATER },
+			{ userId: USER_B, readlist: WORK },
+		];
+		for (const { userId, readlist } of removals) {
+			await store.createReadlistDefinition({ userId, slug: readlist, label: readlist, createdAt: at("08:00:00") });
+			await store.saveArticle(makeArticleParams({ userId, url, savedAt: at("09:00:00") }));
+			await store.assignSavedArticleToReadlist({ userId, url, from: DEFAULT_READLIST_SLUG, readlist, savedAt: at("09:00:00") });
+			assert(store.holdBulkArticle(userId, url, at("10:00:00"), readlist));
+		}
+
+		await store.deleteReadlistDefinition({ userId: USER_A, slug: WORK });
+
+		const removedAts = await Promise.all(removals.map(async (removal) =>
+			(await store.findReadlistStandings({ ...removal, storedKeys: [storedKey] })).get(storedKey)?.removedAt));
+		expect(removedAts).toEqual([undefined, at("10:00:00"), at("10:00:00")]);
+	});
+
+	it("records every one-article removal under the readlist, with or without the All row, and an older undo gives way to it", async () => {
+		const store = await openReadlistsIn(initInMemoryArticleStore());
+		const url = "https://example.com/held";
+		const storedKey = "example.com/held";
+		const id = ReaderArticleHashId.from(url);
+		const fileIt = () =>
+			store.assignSavedArticleToReadlist({ userId: USER_A, url, from: DEFAULT_READLIST_SLUG, readlist: WORK, savedAt: at("09:00:00") });
+		const removedAt = async () =>
+			(await store.findReadlistStandings({ userId: USER_A, readlist: WORK, storedKeys: [storedKey] })).get(storedKey)?.removedAt;
+		await store.saveArticle(makeArticleParams({ url, savedAt: at("09:00:00") }));
+		await fileIt();
+		const undoReadlist = store.holdBulkArticle(USER_A, url, at("10:00:00"), WORK);
+		await fileIt();
+
+		await store.deleteReadlistArticle({ id, userId: USER_A, readlist: WORK });
+
+		const first = await removedAt();
+		assert(first && first > at("10:00:00"));
+		expect(undoReadlist?.()).toBe(false);
+
+		await fileIt();
+		const undoAll = store.holdBulkArticle(USER_A, url, at("11:00:00"));
+		const beforeSecond = new Date();
+		await store.deleteReadlistArticleByUrl({ userId: USER_A, readlist: WORK, url });
+
+		const second = await removedAt();
+		assert(second && second >= beforeSecond);
+		expect(await store.findReadlistRemoval({ userId: USER_A, readlist: WORK, url })).toBeUndefined();
+		expect(undoAll?.()).toBe(true);
+
+		await fileIt();
+		const later = new Date(Date.now() + 60_000);
+		store.holdBulkArticle(USER_A, url, later, WORK);
+		await fileIt();
+		await store.deleteReadlistArticle({ id, userId: USER_A, readlist: WORK });
+
+		expect(await removedAt()).toEqual(later);
+	});
 });
