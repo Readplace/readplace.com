@@ -30,9 +30,9 @@ const STORED: Highlight = {
 	anchorRevision: 1,
 };
 
-function runOf(input: { shown: readonly StoredHighlightState[]; readlist?: ReadlistSlug }): HighlightRun {
+function runOf(input: { shown: readonly StoredHighlightState[]; readlist?: ReadlistSlug; wordCount?: number }): HighlightRun {
 	return {
-		article: { id: ARTICLE_ID, title: "Lighthouse", site: "example.com", readlist: input.readlist },
+		article: { id: ARTICLE_ID, title: "Lighthouse", site: "example.com", wordCount: input.wordCount ?? 900, readlist: input.readlist },
 		highlights: input.shown.map((shown) => ({ highlight: STORED, shown })),
 	};
 }
@@ -106,6 +106,16 @@ describe("toAllHighlightsViewModel", () => {
 		expect([inDefault, inNamed].flatMap(highlightsIn).map((highlight) => highlight.jumpHref)).toEqual([
 			jumpHref(""),
 			jumpHref("queue=research&"),
+		]);
+	});
+
+	it("names the highlight in Jump from 100,000 words", () => {
+		const long = runOf({ shown: [ANCHORED], wordCount: 99_999 });
+		const book = runOf({ shown: [ANCHORED], wordCount: 100_000 });
+
+		expect([long, book].flatMap(highlightsIn).map((highlight) => highlight.jumpHref)).toEqual([
+			jumpHref(""),
+			jumpHref(`highlight=${HIGHLIGHT_ID}&`),
 		]);
 	});
 });

@@ -6,6 +6,7 @@ export interface HighlightedArticle {
 	id: ReaderArticleHashId;
 	title: string;
 	site: string;
+	wordCount: number;
 	readlist?: ReadlistSlug;
 }
 

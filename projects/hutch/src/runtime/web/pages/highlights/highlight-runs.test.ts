@@ -22,7 +22,7 @@ function highlight(input: { exact: string; highlightOf: string; createdAt: strin
 
 function detailsOf(highlightOf: string): ArticleDetails {
 	return {
-		article: { id: ReaderArticleHashId.from(`https://${highlightOf}`), title: highlightOf, site: "example.com" },
+		article: { id: ReaderArticleHashId.from(`https://${highlightOf}`), title: highlightOf, site: "example.com", wordCount: 900 },
 		contentHash: "hash",
 	};
 }

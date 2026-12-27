@@ -2,7 +2,8 @@ import type { HighlightId } from "@packages/domain/article";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { type LocalTime, toAbsoluteDate, withInternalTracking } from "@packages/web-shell";
-import { highlightReaderLocation } from "../readlist/highlight-surface";
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import { highlightReaderLocation, JUMP_HIGHLIGHT_PARAM } from "../readlist/highlight-surface";
 import { readerPermalinkPathInReadlist } from "../readlist/owner-reader-link";
 import { buildReadlistPageLinks, type ReadlistPageLink, showingLabel } from "../readlist/readlist-counts.component";
 import { READLIST_PAGE_SIZE } from "../readlist/readlist-page-size";
@@ -71,7 +72,7 @@ function jumpHrefOf(input: { article: HighlightedArticle; highlightId: Highlight
 		highlightReaderLocation({
 			articleId: article.id.value,
 			readlist: article.readlist === undefined ? [] : [["queue", article.readlist]],
-			surface: [],
+			surface: article.wordCount >= BOOK_MINIMUM_WORDS ? [[JUMP_HIGHLIGHT_PARAM, highlightId]] : [],
 			fragment: { highlightId },
 		}),
 		{ source: ALL_HIGHLIGHTS_SOURCE, content: "jump" },

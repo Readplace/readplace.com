@@ -80,6 +80,7 @@ export function initAllHighlightsRoutes(deps: AllHighlightsDependencies): Router
 						id: found.id,
 						title: found.metadata.title,
 						site: found.metadata.siteName,
+						wordCount: found.metadata.wordCount,
 						readlist: input.saves.get(highlightOf)?.readlist,
 					},
 					contentHash: snapshot?.canonicalContentHash,
