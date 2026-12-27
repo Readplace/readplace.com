@@ -99,6 +99,7 @@ function createHandler({ onPublish, ...overrides }: Partial<HandlerDeps> & { onP
 			candidateIds: [], manifestKeys: [], pruneMinuteIds: ["2026-07-10T09:41Z"],
 		}),
 		deleteContentObjects: jest.fn().mockResolvedValue(undefined),
+		clearSearchWords: jest.fn().mockResolvedValue(undefined),
 		pruneCrawlVersions: jest.fn().mockResolvedValue(undefined),
 		listAvailableTierSources: jest.fn().mockResolvedValue([]),
 		countSaversByUrl: jest.fn().mockResolvedValue(0),
@@ -393,6 +394,50 @@ describe("a removal that leaves no shown copy", () => {
 		expect(steps).toEqual(["back to waiting", "published"]);
 		expect(deps.saveArticle).toHaveBeenCalledWith(backToWaiting(stored));
 		expect(published).toEqual([{ detailType: ReselectAfterRemovalEvent.detailType, detail: { url: URL } }]);
+	});
+
+	it.each([
+		{
+			row: "a row that names the copy it showed",
+			stored: article([cid("removed")]),
+			steps: [`deleted ${AUTHORED_KEY}`, "deleted ", `deleted ${LEGACY_CANONICAL_KEY}`, "back to waiting", `words cleared of ${URL}`, "published"],
+		},
+		{
+			row: "an older row that names no copy",
+			stored: legacyArticle("tier-0"),
+			steps: [`deleted ${AUTHORED_KEY}`, "deleted ", "back to waiting", `deleted ${LEGACY_CANONICAL_KEY}`, `words cleared of ${URL}`, "published"],
+		},
+	])("clears the words after the last delete, before the next event: $row", async ({ stored, steps }) => {
+		const taken: string[] = [];
+		const { handler } = createHandler({
+			loadArticle: async () => stored,
+			countSaversByUrl: jest.fn().mockResolvedValue(1),
+			deleteContentObjects: async (keys) => { taken.push(`deleted ${keys.join(",")}`); },
+			saveArticle: async () => { taken.push("back to waiting"); },
+			clearSearchWords: async (url) => { taken.push(`words cleared of ${url}`); },
+			onPublish: () => { taken.push("published"); },
+		});
+
+		await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(taken).toEqual(steps);
+	});
+
+	it.each([
+		{ row: "a row that shows another copy", stored: article([cid("another-copy")]) },
+		{ row: "an older row whose source is still served", stored: legacyArticle("tier-1") },
+	])("keeps the words of a copy that is still shown: $row", async ({ stored }) => {
+		const cleared: string[] = [];
+		const { handler } = createHandler({
+			loadArticle: async () => stored,
+			listAvailableTierSources: async () => [tierSource("tier-1")],
+			clearSearchWords: async (url) => { cleared.push(url); },
+		});
+
+		const result = await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(cleared).toEqual([]);
 	});
 
 	it.each([

@@ -11,6 +11,7 @@ import {
 	ReselectAfterRemovalEvent,
 } from "@packages/infra-components";
 import type {
+	ClearSearchWords,
 	CountSaversByUrl,
 	RevokeContentCandidates,
 	DeleteContentObjects,
@@ -28,6 +29,7 @@ export function initRemoveMyContentCommandHandler(deps: {
 	loadArticle: LoadArticle;
 	saveArticle: SaveArticle;
 	deleteContentObjects: DeleteContentObjects;
+	clearSearchWords: ClearSearchWords;
 	pruneCrawlVersions: PruneCrawlVersions;
 	listAvailableTierSources: ListAvailableTierSources;
 	countSaversByUrl: CountSaversByUrl;
@@ -98,6 +100,7 @@ export function initRemoveMyContentCommandHandler(deps: {
 			const waiting = awaitFirstBodyAfterRemoval(article, { now: now().toISOString(), hostname: new URL(detail.url).hostname });
 			await deps.saveArticle({ article: waiting.article, writes: waiting.writes, selectionExpected: { snapshot: selection } });
 			if (selection.candidateId === undefined) await deleteContentObjects([legacyCanonicalKey]);
+			await deps.clearSearchWords(detail.url);
 
 			if (reselectable) {
 				await publishEvent(ReselectAfterRemovalEvent, { url: detail.url });

@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_end_to_end_flow" targetNamespace="http://readplace.com/architecture/bpmn">
+  <bpmn:process id="Process_end_to_end_flow" name="end-to-end-flow" isExecutable="false">
+    <bpmn:serviceTask id="n_SAVE" name="Select content after a save: new body, new source or revoked copy">
+      <bpmn:outgoing>f_0</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="n_RECRAWL" name="Select content after a recrawl: a copy other than the one shown">
+      <bpmn:outgoing>f_1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="n_REFRESH" name="Select content after a refresh: new body or revoked copy">
+      <bpmn:outgoing>f_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateThrowEvent id="n_CCC" name="CanonicalContentChanged">
+      <bpmn:incoming>f_0</bpmn:incoming>
+      <bpmn:incoming>f_1</bpmn:incoming>
+      <bpmn:incoming>f_2</bpmn:incoming>
+      <bpmn:outgoing>f_3</bpmn:outgoing>
+      <bpmn:outgoing>f_6</bpmn:outgoing>
+      <bpmn:outgoing>f_8</bpmn:outgoing>
+      <bpmn:outgoing>f_11</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateCatchEvent id="n_SQ" name="canonical-content-changed queue">
+      <bpmn:incoming>f_3</bpmn:incoming>
+      <bpmn:outgoing>f_4</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="n_SL" name="Ask for a new summary">
+      <bpmn:incoming>f_4</bpmn:incoming>
+      <bpmn:outgoing>f_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="n_GS" name="GenerateSummary">
+      <bpmn:incoming>f_5</bpmn:incoming>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="n_CQ" name="compute-related-articles queue">
+      <bpmn:incoming>f_6</bpmn:incoming>
+      <bpmn:outgoing>f_7</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="n_CL" name="Recompute a skipped Next read">
+      <bpmn:incoming>f_7</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="n_HQ" name="reanchor-highlights queue">
+      <bpmn:incoming>f_8</bpmn:incoming>
+      <bpmn:outgoing>f_9</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="n_HL" name="Re-anchor highlights, prepare a book's sections">
+      <bpmn:incoming>f_9</bpmn:incoming>
+      <bpmn:outgoing>f_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="n_HR" name="HighlightsReanchored">
+      <bpmn:incoming>f_10</bpmn:incoming>
+      <bpmn:messageEventDefinition />
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="n_WQ" name="index-article-words queue">
+      <bpmn:incoming>f_11</bpmn:incoming>
+      <bpmn:outgoing>f_12</bpmn:outgoing>
+      <bpmn:outgoing>f_13</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="n_WL" name="index-article-words Lambda">
+      <bpmn:incoming>f_12</bpmn:incoming>
+      <bpmn:outgoing>f_17</bpmn:outgoing>
+      <bpmn:outgoing>f_18</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="n_WD" name="index-article-words DLQ, email alarm">
+      <bpmn:incoming>f_13</bpmn:incoming>
+      <bpmn:errorEventDefinition />
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="n_AT" name="Articles table"></bpmn:dataStoreReference>
+    <bpmn:dataStoreReference id="n_CB" name="Content bucket"></bpmn:dataStoreReference>
+    <bpmn:task id="n_SK" name="No write">
+      <bpmn:incoming>f_17</bpmn:incoming>
+    </bpmn:task>
+    <bpmn:task id="n_TH" name="Throw, SQS retry">
+      <bpmn:incoming>f_18</bpmn:incoming>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="f_0" name="" sourceRef="n_SAVE" targetRef="n_CCC" />
+    <bpmn:sequenceFlow id="f_1" name="" sourceRef="n_RECRAWL" targetRef="n_CCC" />
+    <bpmn:sequenceFlow id="f_2" name="" sourceRef="n_REFRESH" targetRef="n_CCC" />
+    <bpmn:sequenceFlow id="f_3" name="" sourceRef="n_CCC" targetRef="n_SQ" />
+    <bpmn:sequenceFlow id="f_4" name="" sourceRef="n_SQ" targetRef="n_SL" />
+    <bpmn:sequenceFlow id="f_5" name="" sourceRef="n_SL" targetRef="n_GS" />
+    <bpmn:sequenceFlow id="f_6" name="" sourceRef="n_CCC" targetRef="n_CQ" />
+    <bpmn:sequenceFlow id="f_7" name="" sourceRef="n_CQ" targetRef="n_CL" />
+    <bpmn:sequenceFlow id="f_8" name="" sourceRef="n_CCC" targetRef="n_HQ" />
+    <bpmn:sequenceFlow id="f_9" name="" sourceRef="n_HQ" targetRef="n_HL" />
+    <bpmn:sequenceFlow id="f_10" name="" sourceRef="n_HL" targetRef="n_HR" />
+    <bpmn:sequenceFlow id="f_11" name="" sourceRef="n_CCC" targetRef="n_WQ" />
+    <bpmn:sequenceFlow id="f_12" name="" sourceRef="n_WQ" targetRef="n_WL" />
+    <bpmn:sequenceFlow id="f_13" name="after the last receive" sourceRef="n_WQ" targetRef="n_WD" />
+    <bpmn:sequenceFlow id="f_17" name="words are of this hash, or there is no body to read" sourceRef="n_WL" targetRef="n_SK" />
+    <bpmn:sequenceFlow id="f_18" name="the revision moved" sourceRef="n_WL" targetRef="n_TH" />
+    <bpmn:association id="f_14" sourceRef="n_WL" targetRef="n_AT" associationDirection="One" />
+    <bpmn:association id="f_15" sourceRef="n_WL" targetRef="n_CB" associationDirection="One" />
+    <bpmn:association id="f_16" sourceRef="n_WL" targetRef="n_AT" associationDirection="One" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_end_to_end_flow">
+    <bpmndi:BPMNPlane id="Plane_end_to_end_flow" bpmnElement="Process_end_to_end_flow">
+      <bpmndi:BPMNShape id="n_SAVE_di" bpmnElement="n_SAVE">
+        <dc:Bounds x="28" y="146.75" width="200.5" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_RECRAWL_di" bpmnElement="n_RECRAWL">
+        <dc:Bounds x="30.25" y="250.75" width="196" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_REFRESH_di" bpmnElement="n_REFRESH">
+        <dc:Bounds x="43" y="354.75" width="170.5" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_CCC_di" bpmnElement="n_CCC">
+        <dc:Bounds x="336.9" y="255.5" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_SQ_di" bpmnElement="n_SQ">
+        <dc:Bounds x="539.88" y="100.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_SL_di" bpmnElement="n_SL">
+        <dc:Bounds x="699.21" y="74.75" width="177" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_GS_di" bpmnElement="n_GS">
+        <dc:Bounds x="940.96" y="28" width="143" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_CQ_di" bpmnElement="n_CQ">
+        <dc:Bounds x="539.88" y="208.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_CL_di" bpmnElement="n_CL">
+        <dc:Bounds x="692.46" y="158.75" width="190.5" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_HQ_di" bpmnElement="n_HQ">
+        <dc:Bounds x="539.88" y="316.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_HL_di" bpmnElement="n_HL">
+        <dc:Bounds x="694.08" y="246.75" width="187.25" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_HR_di" bpmnElement="n_HR">
+        <dc:Bounds x="992.46" y="112" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_WQ_di" bpmnElement="n_WQ">
+        <dc:Bounds x="539.88" y="410.75" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_WL_di" bpmnElement="n_WL">
+        <dc:Bounds x="710.08" y="334.75" width="155.25" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_WD_di" bpmnElement="n_WD">
+        <dc:Bounds x="767.71" y="422.75" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_AT_di" bpmnElement="n_AT">
+        <dc:Bounds x="962.52" y="206.5" width="99.88" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_CB_di" bpmnElement="n_CB">
+        <dc:Bounds x="958.89" y="308" width="107.14" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_SK_di" bpmnElement="n_SK">
+        <dc:Bounds x="960.46" y="409.5" width="104" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_TH_di" bpmnElement="n_TH">
+        <dc:Bounds x="942.33" y="493.5" width="140.25" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_0_di" bpmnElement="f_0">
+        <di:waypoint x="228.5" y="180.75" />
+        <di:waypoint x="282.7" y="180.75" />
+        <di:waypoint x="282.7" y="275.5" />
+        <di:waypoint x="336.9" y="275.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_1_di" bpmnElement="f_1">
+        <di:waypoint x="226.25" y="284.75" />
+        <di:waypoint x="281.58" y="284.75" />
+        <di:waypoint x="281.58" y="275.5" />
+        <di:waypoint x="336.9" y="275.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_2_di" bpmnElement="f_2">
+        <di:waypoint x="213.5" y="388.75" />
+        <di:waypoint x="275.2" y="388.75" />
+        <di:waypoint x="275.2" y="275.5" />
+        <di:waypoint x="336.9" y="275.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_3_di" bpmnElement="f_3">
+        <di:waypoint x="376.9" y="275.5" />
+        <di:waypoint x="458.39" y="275.5" />
+        <di:waypoint x="458.39" y="120.25" />
+        <di:waypoint x="539.88" y="120.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_4_di" bpmnElement="f_4">
+        <di:waypoint x="579.88" y="120.25" />
+        <di:waypoint x="639.54" y="120.25" />
+        <di:waypoint x="639.54" y="98.75" />
+        <di:waypoint x="699.21" y="98.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_5_di" bpmnElement="f_5">
+        <di:waypoint x="876.21" y="98.75" />
+        <di:waypoint x="908.58" y="98.75" />
+        <di:waypoint x="908.58" y="52" />
+        <di:waypoint x="940.96" y="52" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_6_di" bpmnElement="f_6">
+        <di:waypoint x="376.9" y="275.5" />
+        <di:waypoint x="458.39" y="275.5" />
+        <di:waypoint x="458.39" y="228.25" />
+        <di:waypoint x="539.88" y="228.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_7_di" bpmnElement="f_7">
+        <di:waypoint x="579.88" y="228.25" />
+        <di:waypoint x="636.17" y="228.25" />
+        <di:waypoint x="636.17" y="184.75" />
+        <di:waypoint x="692.46" y="184.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_8_di" bpmnElement="f_8">
+        <di:waypoint x="376.9" y="275.5" />
+        <di:waypoint x="458.39" y="275.5" />
+        <di:waypoint x="458.39" y="336.25" />
+        <di:waypoint x="539.88" y="336.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_9_di" bpmnElement="f_9">
+        <di:waypoint x="579.88" y="336.25" />
+        <di:waypoint x="636.98" y="336.25" />
+        <di:waypoint x="636.98" y="272.75" />
+        <di:waypoint x="694.08" y="272.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_10_di" bpmnElement="f_10">
+        <di:waypoint x="881.33" y="272.75" />
+        <di:waypoint x="936.9" y="272.75" />
+        <di:waypoint x="936.9" y="132" />
+        <di:waypoint x="992.46" y="132" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_11_di" bpmnElement="f_11">
+        <di:waypoint x="376.9" y="275.5" />
+        <di:waypoint x="458.39" y="275.5" />
+        <di:waypoint x="458.39" y="430.75" />
+        <di:waypoint x="539.88" y="430.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_12_di" bpmnElement="f_12">
+        <di:waypoint x="579.88" y="430.75" />
+        <di:waypoint x="644.98" y="430.75" />
+        <di:waypoint x="644.98" y="360.75" />
+        <di:waypoint x="710.08" y="360.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_13_di" bpmnElement="f_13">
+        <di:waypoint x="579.88" y="430.75" />
+        <di:waypoint x="673.79" y="430.75" />
+        <di:waypoint x="673.79" y="442.75" />
+        <di:waypoint x="767.71" y="442.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_17_di" bpmnElement="f_17">
+        <di:waypoint x="865.33" y="360.75" />
+        <di:waypoint x="912.9" y="360.75" />
+        <di:waypoint x="912.9" y="433.5" />
+        <di:waypoint x="960.46" y="433.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_18_di" bpmnElement="f_18">
+        <di:waypoint x="865.33" y="360.75" />
+        <di:waypoint x="903.83" y="360.75" />
+        <di:waypoint x="903.83" y="517.5" />
+        <di:waypoint x="942.33" y="517.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_14_di" bpmnElement="f_14">
+        <di:waypoint x="865.33" y="360.75" />
+        <di:waypoint x="913.93" y="360.75" />
+        <di:waypoint x="913.93" y="230.5" />
+        <di:waypoint x="962.52" y="230.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_15_di" bpmnElement="f_15">
+        <di:waypoint x="865.33" y="360.75" />
+        <di:waypoint x="912.11" y="360.75" />
+        <di:waypoint x="912.11" y="332" />
+        <di:waypoint x="958.89" y="332" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_16_di" bpmnElement="f_16">
+        <di:waypoint x="865.33" y="360.75" />
+        <di:waypoint x="913.93" y="360.75" />
+        <di:waypoint x="913.93" y="230.5" />
+        <di:waypoint x="962.52" y="230.5" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

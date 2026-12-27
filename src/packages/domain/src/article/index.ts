@@ -251,6 +251,7 @@ export {
 	type SearchMatches,
 	type SearchMatchPiece,
 } from "./search-match";
+export { articleWords } from "./article-words";
 export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";

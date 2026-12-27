@@ -132,6 +132,7 @@ function createRedrivableHandler(state: State) {
 		deleteContentObjects: async (keys) => {
 			for (const key of keys) state.objects.delete(key);
 		},
+		clearSearchWords: async () => {},
 		pruneCrawlVersions: async ({ minuteIds }) => {
 			state.crawlVersions = state.crawlVersions.filter((entry) => !minuteIds.includes(entry.minuteId));
 		},

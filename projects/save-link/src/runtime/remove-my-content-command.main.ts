@@ -6,6 +6,7 @@ import {
 	initEventBridgePublisher,
 } from "@packages/infra-components/runtime";
 import {
+	initClearSearchWords,
 	initCountSaversByUrl,
 	initDynamoDbArticleStore,
 	initRevokeContentCandidates,
@@ -92,6 +93,7 @@ export const handler = initRemoveMyContentCommandHandler({
 	revokeContentCandidates,
 	resolveAuthoredContentKeys,
 	deleteContentObjects,
+	clearSearchWords: initClearSearchWords({ client: dynamoClient, tableName: articlesTable }),
 	pruneCrawlVersions,
 	listAvailableTierSources,
 	countSaversByUrl,

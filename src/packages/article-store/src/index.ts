@@ -53,6 +53,15 @@ export { initReadArticleContentOrThrow } from "./read-article-content-or-throw";
 export { initS3ReadContent } from "./s3-read-content";
 export { initReadBookLocation, initReadContentLocation } from "./read-content-location";
 export { initReadCanonicalSnapshot } from "./read-canonical-snapshot";
+export {
+	type ClearSearchWords,
+	initClearSearchWords,
+	initReadSearchWordsState,
+	initWriteSearchWords,
+	type ReadSearchWordsState,
+	type SearchWordsState,
+	type WriteSearchWords,
+} from "./article-search-words";
 export { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
 export { initRevokeContentCandidates, type RevokeContentCandidates } from "./revoke-content-candidates";
 export type { S3GetObject } from "./s3-read-content";

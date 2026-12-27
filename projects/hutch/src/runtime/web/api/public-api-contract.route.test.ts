@@ -149,6 +149,16 @@ describe("the public API's documented contract", () => {
 		expect(urlsOf(collection.body)).toEqual(["https://archive.ph/abc"]);
 	});
 
+	it("finds a new save by title while the words worker is stopped", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const token = await createAccessToken(harness);
+		await save(harness, { token, url: "https://example.com/harbour" });
+
+		const found = await sirenGet(harness, { path: "/queue?q=article", token });
+
+		expect(urlsOf(found.body)).toEqual(["https://example.com/harbour"]);
+	});
+
 	it("varies the collection answer and the 303 to its current address on the same request headers", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const token = await createAccessToken(harness);

@@ -24,6 +24,7 @@ import { SEND_TRIAL_FEEDBACK_EMAIL_ENV } from "./send-trial-feedback-email.env";
 import { SEND_FIRST_INBOX_EMAIL_NOTICE_ENV } from "./send-first-inbox-email-notice.env";
 import { FORWARD_ANALYTICS_ENV } from "./forward-analytics.env";
 import { REANCHOR_HIGHLIGHTS_ENV } from "./reanchor-highlights.env";
+import { INDEX_ARTICLE_WORDS_ENV } from "./index-article-words.env";
 import { SMART_READLIST_INTAKE_ENV } from "./smart-readlist-intake.env";
 
 const tuples = {
@@ -53,6 +54,7 @@ const tuples = {
 	SEND_FIRST_INBOX_EMAIL_NOTICE_ENV,
 	FORWARD_ANALYTICS_ENV,
 	REANCHOR_HIGHLIGHTS_ENV,
+	INDEX_ARTICLE_WORDS_ENV,
 	SMART_READLIST_INTAKE_ENV,
 };
 
