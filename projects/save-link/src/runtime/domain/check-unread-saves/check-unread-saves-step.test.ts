@@ -482,6 +482,28 @@ describe("runStep", () => {
 		assert.equal(harness.errors.length, 1);
 	});
 
+	it("keeps out an article removed with a bulk action while a slower delivery still asks about it", async () => {
+		const url = "https://example.com/fits";
+		const second = { ...FIRST_MESSAGE, generation: 1 };
+		const harness = await makeHarness({
+			answer: async (): Promise<ReadlistFitVerdict> => {
+				if (harness.asked.length > 1) return "keep";
+				await harness.runStep(second, RECEIPT);
+				assert(await harness.filed(url));
+				assert(harness.store.holdBulkArticle(USER, url, PRESSED_AT, WORK));
+				return "keep";
+			},
+		});
+		await harness.save(url);
+		await harness.press();
+		await harness.runStep(FIRST_MESSAGE, RECEIPT);
+
+		await harness.runStep(second, RECEIPT);
+
+		assert.deepEqual(harness.asked, [url, url]);
+		assert.equal(await harness.filed(url), undefined);
+	});
+
 	it("does not count an article the reader filed during its check as added", async () => {
 		const url = "https://example.com/fits";
 		const harness = await makeHarness({

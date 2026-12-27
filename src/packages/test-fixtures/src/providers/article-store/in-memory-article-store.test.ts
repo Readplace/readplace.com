@@ -3704,6 +3704,44 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		});
 	});
 
+	it("refuses a smart filing only when a bulk removal from the readlist is later than its request, and writes nothing then", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const removedAt = new Date("2026-11-20T10:00:00.500Z");
+		await store.fileSmartReadlistMatch(filing({ requestedAt: ROW_SAVED_AT }));
+		assert(store.holdBulkArticle(USER_A, URL, removedAt, WORK));
+		const before = await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY });
+
+		const overtaken = filing({ requestedAt: new Date(removedAt.getTime() - 1) });
+		expect(await store.fileSmartReadlistMatch(overtaken)).toEqual({ outcome: "removed-after-request" });
+		expect(await store.findReadlistFiling({ userId: USER_A, readlist: WORK, url: URL })).toBeUndefined();
+		expect(await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY })).toEqual(before);
+
+		const asked = filing({ requestedAt: removedAt });
+		expect(await store.fileSmartReadlistMatch(asked)).toEqual({ outcome: "filed", filing: asked.filing });
+	});
+
+	it("answers from a copy a bulk removal gave back before it looks at the removal, unless the filing would move that copy", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const first = filing({ requestedAt: ROW_SAVED_AT });
+		await store.fileSmartReadlistMatch(first);
+		const undo = store.holdBulkArticle(USER_A, URL, new Date("2026-11-20T10:00:00.000Z"), WORK);
+		assert(undo?.());
+
+		expect(await store.fileSmartReadlistMatch(first)).toEqual({ outcome: "filed", filing: first.filing });
+		const later = filing({ requestedAt: ROW_SAVED_AT, rowSavedAt: new Date("2026-11-20T09:30:00.000Z") });
+		expect(await store.fileSmartReadlistMatch({ ...later, landsAs: { status: "read", readAt: ROW_SAVED_AT } })).toEqual({
+			outcome: "newer-row-won",
+		});
+		expect(await store.fileSmartReadlistMatch(later)).toEqual({ outcome: "removed-after-request" });
+		expect(await store.findReadlistFiling({ userId: USER_A, readlist: WORK, url: URL })).toEqual(
+			expect.objectContaining({ savedAt: ROW_SAVED_AT }),
+		);
+	});
+
 	it("answers a lost readlist-row race with the accepted filing of the same membership, and newer-row-won otherwise", async () => {
 		const store = await storeWithWork();
 		await store.setSmartReadlistRule(rule);

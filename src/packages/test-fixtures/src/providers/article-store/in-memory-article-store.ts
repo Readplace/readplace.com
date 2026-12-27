@@ -1460,9 +1460,18 @@ export function initInMemoryArticleStore(options: {
 		return undefined;
 	};
 
+	const bulkRemovalRefuses = ({ userId, readlist, url, landsAs, filing }: Parameters<FileSmartReadlistMatch>[0]) => {
+		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value, readlist);
+		const removal = removalTimes.get(key);
+		if (removal === undefined || removal.at <= filing.requestedAt) return false;
+		const held = userArticles.get(key);
+		return held === undefined || (landsAs.status === "unread" && held.savedAt < filing.rowSavedAt);
+	};
+
 	const fileSmartReadlistMatch: FileSmartReadlistMatch = async (params) => {
 		const refusal = smartRefusal(params);
 		if (refusal !== undefined) return { outcome: refusal };
+		if (bulkRemovalRefuses(params)) return { outcome: "removed-after-request" };
 		const { filing } = params;
 		if (!(await landReadlistRow({ ...params, savedAt: filing.rowSavedAt }))) {
 			const accepted = smartFilings.get(smartFilingKey(params))?.filing;
