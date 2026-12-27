@@ -5,6 +5,7 @@ import type { ReadArticleContent } from "@packages/provider-contracts/article-st
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import { createDefaultTestAppFixture, TEST_APP_ORIGIN, type TestAppFixture } from "@packages/test-fixtures";
 import { parseHTML } from "linkedom";
+import { JSDOM } from "jsdom";
 import request from "supertest";
 import { initInMemoryReaderBook } from "../../../providers/reader-book/in-memory-reader-book";
 import { loginAgent, useTestServer } from "../../../test-app";
@@ -359,5 +360,30 @@ describe("The highlights and article history panel of a book", () => {
 		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 99_999, prepared: true });
 
 		expect(panelOn(doc((await agent.get(appPath({ articleId, platform: "ios" })).expect(200)).text))).toEqual(PLAIN);
+	});
+
+	it("tells the Android app when a book's panel opens and closes, and only there", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+		const posted: string[] = [];
+		const { window } = new JSDOM((await agent.get(appPath({ articleId, platform: "android" })).expect(200)).text, {
+			runScripts: "dangerously",
+			beforeParse: (page) => Object.assign(page, { ReadplaceReader: { postMessage: (json: string) => posted.push(json) } }),
+		});
+		const rail = window.document.querySelector("[data-test-reader-rail]");
+		const history = window.document.querySelector("[data-test-article-history]");
+		assert(rail && history, "the reader must render its rail and history");
+
+		history.dispatchEvent(Object.assign(new window.Event("toggle"), { newState: "open" }));
+		for (const newState of ["open", "closed"]) rail.dispatchEvent(Object.assign(new window.Event("toggle"), { newState }));
+
+		expect(posted.map((json) => JSON.parse(json))).toEqual([{ type: "bookPanelOpened" }, { type: "bookPanelClosed" }]);
+
+		posted.length = 0;
+		rail.dispatchEvent(Object.assign(new window.Event("toggle"), { newState: "open" }));
+		Object.assign(window.document, { querySelector: () => null });
+		for (const _settle of ["the swap that dropped the open panel", "a later one"]) window.document.body.dispatchEvent(new window.Event("htmx:afterSettle", { bubbles: true }));
+
+		expect(posted.map((json) => JSON.parse(json))).toEqual([{ type: "bookPanelOpened" }, { type: "bookPanelClosed" }]);
+		window.close();
 	});
 });

@@ -82,3 +82,18 @@ export function measureJump(exact: string): JumpLanding {
 	if (!toolbar || !mark) throw new Error(`the reader marks "${exact}" under its toolbar`);
 	return { markTop: mark.getBoundingClientRect().top, toolbarBottom: toolbar.getBoundingClientRect().bottom };
 }
+
+export function listenAsTheAndroidApp(attribute: string): void {
+	Object.assign(window, {
+		ReadplaceReader: {
+			postMessage(json: string): void {
+				const root = document.documentElement;
+				root.setAttribute(attribute, `${root.getAttribute(attribute) ?? ""}${JSON.parse(json).type} `);
+			},
+		},
+	});
+}
+
+export function pressBackInTheAndroidApp(): void {
+	document.dispatchEvent(new Event("readplace-book-panel-back"));
+}

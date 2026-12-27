@@ -167,6 +167,28 @@ const readerListenBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNo
 })();
 </script>`;
 
+const readerBookPanelBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNonce}">
+(function () {${readerBridgePostFn}
+	var shown = false;
+	function report(open) {
+		if (open === shown) { return; }
+		shown = open;
+		post({ type: open ? "bookPanelOpened" : "bookPanelClosed" });
+	}
+	document.addEventListener("toggle", function (event) {
+		if (event.target.matches("[data-book-panel]")) { report(event.newState === "open"); }
+	}, true);
+	document.addEventListener("htmx:afterSettle", function () {
+		if (shown) { report(document.querySelector("[data-book-panel]:popover-open") !== null); }
+	});
+	document.addEventListener("readplace-book-panel-back", function () {
+		var open = Array.prototype.slice.call(document.querySelectorAll(":popover-open"));
+		var above = open.filter(function (popover) { return !popover.matches("[data-book-panel]"); });
+		(above.pop() || open.pop()).hidePopover();
+	});
+})();
+</script>`;
+
 const readerCaptureBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNonce}">
 (function () {${readerBridgePostFn}
 	var offered = false;
@@ -761,6 +783,7 @@ export function initReaderPageRoutes(deps: Pick<
 								readerMarkReadBridgeScript(cspNonce) +
 								readerStatusChangedBridgeScript(cspNonce) +
 								(offersListen ? readerListenBridgeScript(cspNonce) + READER_LISTEN_SCRIPT : "") +
+								(isBook ? readerBookPanelBridgeScript(cspNonce) : "") +
 								(state.readerView.kind !== "not-an-article" ? readerCaptureBridgeScript(cspNonce) : ""),
 						},
 						{

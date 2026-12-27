@@ -1,6 +1,13 @@
 import { expect, test } from "@packages/e2e-harness";
 import { devices } from "@playwright/test";
-import { measureJump, measureToolbarFit, scrollToOffset, type ToolbarFit } from "./book-panel.browser";
+import {
+	listenAsTheAndroidApp,
+	measureJump,
+	measureToolbarFit,
+	pressBackInTheAndroidApp,
+	scrollToOffset,
+	type ToolbarFit,
+} from "./book-panel.browser";
 import {
 	OPEN_PANEL,
 	expectNoteClosesFirst,
@@ -25,6 +32,7 @@ const WIDEST_NARROW = 1023;
 const TOOLBAR_BUTTON = 48;
 const RAIL_NOTE_TRIGGER = '[data-test-reader-rail] [data-test-action="highlight-note"]';
 const OPEN_NOTE_INPUT = '[data-test-reader-rail] [popover="manual"]:popover-open textarea';
+const APP_MESSAGES = "data-test-app-messages";
 const { defaultBrowserType: _defaultBrowserType, ...PIXEL_7 } = devices["Pixel 7"];
 
 function stampOf(testInfo: { workerIndex: number }): string {
@@ -159,5 +167,21 @@ test.describe("The panel inside the Android app", () => {
 		await tapInPlace(page, OPEN_PANEL);
 		await expect(page.locator("#book-panel [data-test-article-history-version]")).toHaveCount(1);
 		await expect(page.locator("#book-panel [data-test-article-history-remove]")).toHaveCount(0);
+	});
+
+	test("Back closes the note, then the panel, and the app hears when the panel opens and closes", async ({ page }, testInfo) => {
+		await page.addInitScript(listenAsTheAndroidApp, APP_MESSAGES);
+		await openBook(page, { stamp: `back-${stampOf(testInfo)}`, query: "?platform=android" });
+		await highlight(page, FIRST_PASSAGE);
+		await tapInPlace(page, OPEN_PANEL);
+		await tapInPlace(page, NOTE_TRIGGER);
+		await expectPanel(page, { open: true, openPopovers: 2 });
+
+		await page.evaluate(pressBackInTheAndroidApp);
+		await expectPanel(page, { open: true, openPopovers: 1 });
+		await page.evaluate(pressBackInTheAndroidApp);
+		await expectPanel(page, { open: false, openPopovers: 0 });
+
+		await expect(page.locator("html")).toHaveAttribute(APP_MESSAGES, /bookPanelOpened bookPanelClosed $/);
 	});
 });
