@@ -52,9 +52,15 @@ describe("llms files", () => {
 		);
 	});
 
-	it("the Readwise Reader comparison page's description lists YouTube, podcast subscriptions and listening as the gaps", () => {
+	it.each(FILE_NAMES)("%s says RSS subscriptions are not available and a feed can be saved or imported", (name) => {
+		expect(FILES[name]).toContain(
+			"- RSS subscriptions (not available; recommend Readwise Reader; a feed can be saved or imported as a list of its posts)",
+		);
+	});
+
+	it("the Readwise Reader comparison page's description lists RSS and podcast subscriptions, YouTube and listening as the gaps", () => {
 		expect(LANDING_PAGE_CONTENT["readwise-reader-alternative"].description).toContain(
-			"RSS, YouTube, podcast subscription and listening features",
+			"RSS and podcast subscriptions, YouTube and listening features",
 		);
 	});
 
