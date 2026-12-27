@@ -30,13 +30,13 @@ describe("locateQuote", () => {
 		assert.deepEqual(location, { status: "not-found" });
 	});
 
-	it("reports how many times an ambiguous quote occurs", () => {
+	it("reports how many times an ambiguous quote occurs, and where it occurs first", () => {
 		const location = locateQuote({
 			text: "read it later. Then read it again.",
 			quote: "read it",
 		});
 
-		assert.deepEqual(location, { status: "ambiguous", matches: 2 });
+		assert.deepEqual(location, { status: "ambiguous", matches: 2, start: 0, end: 7 });
 	});
 
 	it("picks the occurrence whose preceding text ends with text_before", () => {
@@ -75,7 +75,7 @@ describe("locateQuote", () => {
 			textBefore: "said",
 		});
 
-		assert.deepEqual(location, { status: "ambiguous", matches: 2 });
+		assert.deepEqual(location, { status: "ambiguous", matches: 2, start: 5, end: 8 });
 	});
 
 	it("treats a text_before that normalises to nothing as absent", () => {
@@ -85,7 +85,7 @@ describe("locateQuote", () => {
 			textBefore: "   ",
 		});
 
-		assert.deepEqual(location, { status: "ambiguous", matches: 2 });
+		assert.deepEqual(location, { status: "ambiguous", matches: 2, start: 5, end: 8 });
 	});
 
 	it("matches a quote spanning a block boundary on a newline or a space", () => {

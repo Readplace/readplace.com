@@ -1,14 +1,13 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { locateQuote, type QuoteLocation, viewerFor } from "@packages/domain/article";
-import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
+import { viewerFor } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { ReadArticleContent } from "@packages/provider-contracts/article-store";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
-import { parseFragmentRoot } from "../parse-fragment-root";
 import { prepareReaderContent, WHOLE_DOCUMENT_SECTION } from "../reader-slot/reader-content";
 import { readerPresentationFor } from "../reader-slot/reader-presentation";
 import { servedContentHash } from "../reader-slot/served-content-hash";
 import type { CreateReaderHighlight, CreateReaderHighlightOutcome } from "./create-reader-highlight";
+import { locateQuoteInText } from "./locate-quote-in-text";
 
 export type CreateHighlightByQuoteOutcome =
 	| { status: "not-an-article" }
@@ -24,30 +23,6 @@ export type CreateHighlightByQuote = (params: {
 	note?: string;
 	textBefore?: string;
 }) => Promise<CreateHighlightByQuoteOutcome>;
-
-function hasVisibleText(value: string): boolean {
-	return normaliseText([{ text: value, blockBoundaryBefore: false }]).text.trim() !== "";
-}
-
-const NOT_FOUND: QuoteLocation = { status: "not-found" };
-
-function decodedFragmentText(fragment: string): string {
-	const root = parseFragmentRoot(fragment);
-	return normaliseText(collectTextChunks<Node>(root)).text;
-}
-
-function locateQuoteInText(params: { text: string; quote: string; textBefore?: string }): QuoteLocation {
-	const { text, textBefore } = params;
-	let quote = params.quote;
-	let located = hasVisibleText(quote) ? locateQuote({ text, quote, textBefore }) : NOT_FOUND;
-	if (located.status === "not-found") {
-		quote = decodedFragmentText(params.quote);
-		if (!hasVisibleText(quote)) return NOT_FOUND;
-		located = locateQuote({ text, quote, textBefore });
-	}
-	if (located.status !== "ambiguous" || textBefore === undefined) return located;
-	return locateQuote({ text, quote, textBefore: decodedFragmentText(textBefore) });
-}
 
 export function initCreateHighlightByQuote(deps: {
 	readArticleContent: ReadArticleContent;
