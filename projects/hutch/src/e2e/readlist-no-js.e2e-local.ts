@@ -380,6 +380,15 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		}
 	});
 
+	test("a press on ten minutes to spare shows the answer with no script", async ({ page }, testInfo) => {
+		const email = await seedManyArticles(page, `${testInfo.workerIndex}-${Date.now()}-minutes`, 3);
+		await loginAs(page, email);
+
+		await page.locator('[data-test-minutes-option="10"]').click();
+
+		await expect(page.locator("[data-test-minutes-answer]")).toBeVisible({ timeout: SETTLE_MS });
+	});
+
 	test("the nav opens and signs the reader out with no script", async ({ page }, testInfo) => {
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		const email = await seedArticle(page, `${testInfo.workerIndex}-${Date.now()}-nav`);

@@ -141,6 +141,7 @@ export interface ReadlistPageOptions {
 	keepOffer: KeepOfferEligibility;
 	purpose: string | undefined;
 	query: Record<string, unknown>;
+	minutesHtml: string;
 }
 
 interface EmptyActionField {
@@ -621,6 +622,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			}),
 		),
 		discoveryHtml: renderReadlistDiscovery(discovery),
+		minutesHtml: options.minutesHtml,
 		countsSpanHtml: renderReadlistCountsTrigger({ countsUrl: vm.countsUrl }),
 		countHtml: renderReadlistTabTotal({ total: firstByteTotal(vm) }),
 		sortUrl: withInternalTracking(

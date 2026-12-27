@@ -1,0 +1,32 @@
+<div class="readlist-minutes__ask" role="group" aria-labelledby="readlist-minutes-label" data-test-minutes>
+                <span class="form-field__label readlist-minutes__label" id="readlist-minutes-label">{{t "readlistMinutes.label"}}</span>
+                {{#each options}}
+                <a class="btn btn--neutral btn--s readlist-minutes__option" id="readlist-minutes-{{limit}}" href="{{href}}" aria-label="{{label}}"{{#if pressed}} aria-current="true" aria-describedby="readlist-minutes-answer"{{/if}} hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator=".readlist-listing" data-test-minutes-option="{{limit}}">{{limit}}</a>
+                {{/each}}
+              </div>
+              {{#with answer}}
+              <section class="readlist-minutes__answer" aria-labelledby="readlist-minutes-answer" data-test-minutes-answer>
+                <div class="readlist-minutes__head">
+                  <h2 class="readlist-minutes__heading" id="readlist-minutes-answer">{{heading}}</h2>
+                  <a class="readlist-filters__close" href="{{closeHref}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-action="close-minutes">{{icon "x"}}<span class="sr-only">{{t "popover.close"}}</span></a>
+                </div>
+                {{#if rows}}
+                <ul class="readlist-minutes__list" role="list">
+                  {{#each rows}}
+                  <li class="readlist-minutes__row">
+                    <a class="readlist-minutes__link" href="{{href}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none scroll:html:top" data-test-minutes-article="{{id}}">
+                      <span class="readlist-minutes__title">{{title}}</span>
+                      <span class="readlist-minutes__reason" data-test-minutes-reason>{{reasonLead}}<time class="readlist-minutes__saved" datetime="{{saved.iso}}" data-local-time="{{saved.mode}}">{{saved.label}}</time></span>
+                      <span class="readlist-minutes__facts">
+                        <span class="readlist-minutes__site" title="{{siteName}}">{{icon "globe"}}<span class="readlist-minutes__site-name">{{siteName}}</span></span>
+                        <span class="readlist-minutes__time">{{icon "eye"}}<span>{{timeLabel}}</span></span>
+                      </span>
+                    </a>
+                  </li>
+                  {{/each}}
+                </ul>
+                {{else}}
+                <p class="readlist-minutes__none">{{t "readlistMinutes.none.text"}}</p>
+                {{/if}}
+              </section>
+              {{/with}}

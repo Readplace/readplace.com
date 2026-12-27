@@ -289,20 +289,26 @@ test.describe("The skeleton comes before the answer", () => {
 	test("lands the saved card exactly where the skeleton stood", async ({ page }, testInfo) => {
 		const run = `${testInfo.workerIndex}-${Date.now()}`;
 		const userId = await createVerifiedUser(page, `save-skeleton-lands-${run}@example.com`);
-		await seedArticles(page, { userId, articles: SEEDED });
+		await seedArticles(page, {
+			userId,
+			articles: [
+				...SEEDED,
+				{ ...STUB_ARTICLE, url: "https://example.com/whole-page-readlist-third", summarised: true },
+			],
+		});
 		await loginAs(page, `save-skeleton-lands-${run}@example.com`);
 		await openReadlist(page);
-		await readlistSettled(page, SEEDED_ARTICLES.length);
+		await readlistSettled(page, SEEDED_ARTICLES.length + 1);
 
 		const release = await holdSave(page);
 		await submitSave(page, `${BASE_URL}/privacy?readlist-save-skeleton=${run}`);
 		await expect(page.locator(SKELETON)).toBeVisible();
-		await expect(page.locator(CARD)).toHaveCount(SEEDED_ARTICLES.length);
+		await expect(page.locator(CARD)).toHaveCount(SEEDED_ARTICLES.length + 1);
 		const [skeletonBox] = await page.evaluate(measureDocumentBoxes, [SKELETON]);
 		const [placeholder] = await page.evaluate(measureBoxes, [SKELETON_TOGGLE]);
 		release();
 
-		await expect(page.locator(CARD)).toHaveCount(SEEDED_ARTICLES.length + 1, { timeout: SETTLE_MS });
+		await expect(page.locator(CARD)).toHaveCount(SEEDED_ARTICLES.length + 2, { timeout: SETTLE_MS });
 		await expect(page.locator(FIRST_CARD)).toHaveId("latest-saved");
 		await expect(page.locator(SKELETON)).toBeHidden();
 		const [landedBox] = await page.evaluate(measureDocumentBoxes, ["#latest-saved"]);
