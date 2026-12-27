@@ -122,6 +122,15 @@ describe("GET /privacy", () => {
 		expect(items.some((text) => text?.includes("For newsletters, each issue's subject, sender, link addresses and link text are sent to an AI provider to tell articles from ads and menus, and, for a readlist you described, what you wrote and the articles you kept in it or took out of it are sent with them to choose which fit."))).toBe(true);
 	});
 
+	it("says what a Smart Readlist sends to an AI provider", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll(".legal-page__item-text"), (item) => item.textContent);
+		expect(items.some((text) => text?.includes("For a Smart Readlist, what you wrote, the articles you kept in it or took out of it, and the address, title and excerpt of each article checked, with the sender of a saved newsletter issue, are sent to an AI provider to choose which fit."))).toBe(true);
+	});
+
 	it("says what Next read and Already read send to an AI provider", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
