@@ -13,7 +13,7 @@ interface AccessDenied {
 }
 
 export function mcpServerDependenciesFrom(
-	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
+	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findArticleCrawlStatus" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
 	built: {
 		appOrigin: McpServerDeps["appOrigin"];
 		resolveToolAccess: McpServerDeps["resolveToolAccess"];
@@ -89,6 +89,7 @@ export function mcpServerDependenciesFrom(
 			findArticlesByUser: deps.findArticlesByUser,
 			findArticlesAcrossReadlists: deps.findArticlesAcrossReadlists,
 			readArticleContent: deps.readArticleContent,
+			findArticleCrawlStatus: deps.findArticleCrawlStatus,
 			findGeneratedSummary: deps.findGeneratedSummary,
 			findRelatedArticles: deps.findRelatedArticles,
 			updateArticleStatusAcrossReadlists: deps.updateArticleStatusAcrossReadlists,

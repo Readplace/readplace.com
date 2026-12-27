@@ -812,16 +812,18 @@ describe("initMcpServer", () => {
 			});
 		});
 
-		it("reports that the reader view is still loading", async () => {
+		it.each([
+			{ status: "pending", reply: "That article is still being fetched; its reader view isn't ready yet. Check again in about 2 minutes." },
+			{ status: "gone", reply: "The site says this page doesn't exist, so there's no text to read. The link is still saved." },
+			{ status: "unavailable", reply: "Readplace has no readable text for this page and isn't fetching it now. The link is still saved." },
+		] as const)("says why a saved page has no text when it is $status", async ({ status, reply }) => {
 			const server = initMcpServer(
-				fakeDeps({ getArticleContent: async () => ({ status: "pending" }) }),
+				fakeDeps({ getArticleContent: async () => ({ status }) }),
 			);
-			const response = await call(server, 41, "get_article_content", { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: {
-					content: [{ text: expect.stringContaining("isn't ready yet") }],
-					structuredContent: { status: "pending" },
-				},
+			expect(await call(server, 41, "get_article_content", { id: "x".repeat(32) })).toEqual({
+				jsonrpc: "2.0",
+				id: 41,
+				result: { content: [{ type: "text", text: reply }], structuredContent: { status } },
 			});
 		});
 
@@ -2748,10 +2750,10 @@ describe("MCP highlight tools", () => {
 	it.each<{ tool: string; reply: string; outcome: ListHighlightsResult & CreateHighlightResult }>([
 		{ tool: "list_highlights", outcome: { status: "not_found" }, reply: `No saved article with id ${articleId} is in your readlist.` },
 		{ tool: "list_highlights", outcome: { status: "not_an_article" }, reply: "This link isn't an article, so there's no reader view — open the link itself." },
-		{ tool: "list_highlights", outcome: { status: "pending" }, reply: "That article is still being fetched; its reader view isn't ready yet. Try again shortly." },
+		{ tool: "list_highlights", outcome: { status: "pending" }, reply: "That article is still being fetched; its reader view isn't ready yet. Check again in about 2 minutes." },
 		{ tool: "create_highlight", outcome: { status: "not_found" }, reply: `No saved article with id ${articleId} is in your readlist.` },
 		{ tool: "create_highlight", outcome: { status: "not_an_article" }, reply: "This link isn't an article, so there's no reader view — open the link itself." },
-		{ tool: "create_highlight", outcome: { status: "pending" }, reply: "That article is still being fetched; its reader view isn't ready yet. Try again shortly." },
+		{ tool: "create_highlight", outcome: { status: "pending" }, reply: "That article is still being fetched; its reader view isn't ready yet. Check again in about 2 minutes." },
 	])("answers $tool for an article that is $outcome.status", async ({ tool, outcome, reply }) => {
 		const server = initMcpServer(
 			fakeDeps({ listHighlights: async () => outcome, createHighlight: async () => outcome }),

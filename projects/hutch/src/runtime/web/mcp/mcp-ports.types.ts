@@ -17,6 +17,7 @@ import type {
 	SortField,
 	SortOrder,
 } from "@packages/provider-contracts/article-store";
+import type { MissingTextStatus } from "./missing-text-status";
 import type { ToolAccess, } from "./tool-access";
 import type { ClaimRateLimitUnits } from "@packages/provider-contracts/rate-limit";
 import type { AllowanceNotice, RateLimitRule } from "@packages/domain/rate-limit";
@@ -84,7 +85,7 @@ export type AddToReadlistResult =
 
 export type ArticleContentResult =
 	| { readonly status: "ready"; readonly content: ArticleBody }
-	| { readonly status: "pending" }
+	| { readonly status: MissingTextStatus }
 	| { readonly status: "not_an_article" }
 	| { readonly status: "not_found" };
 
