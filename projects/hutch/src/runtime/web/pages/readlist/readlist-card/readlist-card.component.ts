@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderInFlightDots, withInternalTracking } from "@packages/web-shell";
+import type { SearchMatchPiece } from "@packages/domain/article";
 import type { DeviceClass } from "@packages/web-analytics";
 
 import {
@@ -34,6 +35,7 @@ export interface ReadlistCardDisplayModel extends ReadlistArticleViewModel {
 	suggestionHiddenClass: string;
 	titleLinkUrl: string;
 	excerptLinkUrl: string;
+	excerptPieces: readonly SearchMatchPiece[];
 	excerptClampClass: string;
 	isFirst: boolean;
 	cardStatus: "pending" | "terminal";
@@ -149,8 +151,9 @@ export function toReadlistCardDisplayModel(
 			article.suggestionLabel === undefined ? " readlist-article__suggestion--hidden" : "",
 		titleLinkUrl: openReaderLink("open-article-title"),
 		excerptLinkUrl: openReaderLink("open-article-excerpt"),
+		excerptPieces: article.matchLine ?? (article.excerpt ? [{ text: article.excerpt, matched: false }] : []),
 		excerptClampClass:
-			article.excerptSource === "parsed" ? " readlist-article__excerpt--clamped" : "",
+			article.matchLine || article.excerptSource === "parsed" ? " readlist-article__excerpt--clamped" : "",
 		isFirst: options.isFirst,
 		cardStatus: isProcessing ? "pending" : "terminal",
 		processingHiddenClass: isProcessing ? "" : " readlist-article__processing--hidden",

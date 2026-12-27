@@ -99,9 +99,9 @@ describe("buildReadlistDiscovery", () => {
 			input.getAttribute("aria-describedby"),
 			input.getAttribute("enterkeyhint"),
 			input.getAttribute("autocomplete"),
-		]).toEqual(["readlist-search-input", "search", "q", "São Paulo", "Search by title or site", null, "search", "off"]);
+		]).toEqual(["readlist-search-input", "search", "q", "São Paulo", "Search titles or notes", null, "search", "off"]);
 		const label = element(doc, 'label[for="readlist-search-input"]');
-		expect(label.textContent).toBe("Search this readlist tab by title or site");
+		expect(label.textContent).toBe("Search this readlist tab by title, site, description, highlight or note");
 		expect(label.classList.contains("sr-only")).toBe(true);
 		expect(doc.querySelectorAll('label[for="readlist-search-input"]').length).toBe(1);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
@@ -123,7 +123,7 @@ describe("buildReadlistDiscovery", () => {
 		});
 
 		expect(element(doc, 'label[for="readlist-search-input"]').textContent).toBe(
-			"Search this readlist tab by title or site",
+			"Search this readlist tab by title, site, description, highlight or note",
 		);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
 		expect(element(doc, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);

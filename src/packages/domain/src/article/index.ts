@@ -241,6 +241,17 @@ export {
 	type SavedWindowId,
 	type SenderSelection,
 } from "./article-discovery";
+export {
+	groupHighlightsByArticle,
+	searchableTextOf,
+	searchMatchesOf,
+	searchMatchOf,
+	type SearchableText,
+	type SearchMatch,
+	type SearchMatches,
+	type SearchMatchPiece,
+	type SearchMatchPlace,
+} from "./search-match";
 export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";

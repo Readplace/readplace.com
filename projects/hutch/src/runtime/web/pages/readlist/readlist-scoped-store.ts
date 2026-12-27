@@ -1,6 +1,6 @@
 import type { ManagedArticleSource } from "./readlist.url";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
-import { isWrapperUrl, ReaderArticleHashId, type SavedArticle, type SenderSelection } from "@packages/domain/article";
+import { discoveryNeedsArticle, isWrapperUrl, ReaderArticleHashId, type SavedArticle, type SearchMatch, type SenderSelection } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import type {
@@ -82,17 +82,27 @@ export function readlistScopedStore(
 		if (managedSource === "picked") {
 			const walk = async (candidates: Omit<FindArticlesQuery, "page" | "pageSize" | "includeTotal">, bounds: { skip: number; keep: number; stopAt: number }) => {
 				const rows: SavedArticle[] = [];
+				const searchMatches = new Map<string, SearchMatch>();
+				const readsWholeReadlist = candidates.discovery !== undefined && discoveryNeedsArticle(candidates.discovery);
+				const pageSize = readsWholeReadlist ? Number.MAX_SAFE_INTEGER : PICK_CANDIDATE_BATCH;
 				let matched = 0;
 				for (let page = 1; ; page++) {
-					const batch = await holdings.findArticlesByUser({ ...candidates, page, pageSize: PICK_CANDIDATE_BATCH, includeTotal: false });
-					const picks = await pickedAmong(deps, candidates.userId, batch.articles);
-					for (const [index, article] of batch.articles.entries()) {
-						if (!picks[index]) continue;
-						matched++;
-						if (matched > bounds.skip && rows.length < bounds.keep) rows.push(article);
-						if (matched >= bounds.stopAt) return { rows, matched, exhausted: false };
+					const found = await holdings.findArticlesByUser({ ...candidates, page, pageSize, includeTotal: false });
+					for (let start = 0; start < found.articles.length; start += PICK_CANDIDATE_BATCH) {
+						const batch = found.articles.slice(start, start + PICK_CANDIDATE_BATCH);
+						const picks = await pickedAmong(deps, candidates.userId, batch);
+						for (const [index, article] of batch.entries()) {
+							if (!picks[index]) continue;
+							matched++;
+							if (matched > bounds.skip && rows.length < bounds.keep) {
+								rows.push(article);
+								const match = found.searchMatches?.get(article.id.value);
+								if (match) searchMatches.set(article.id.value, match);
+							}
+							if (matched >= bounds.stopAt) return { rows, searchMatches, matched, exhausted: false };
+						}
 					}
-					if (!batch.hasMore) return { rows, matched, exhausted: true };
+					if (!found.hasMore) return { rows, searchMatches, matched, exhausted: true };
 				}
 			};
 			return {
@@ -103,8 +113,8 @@ export function readlistScopedStore(
 				},
 				findArticlesByUser: async ({ page = 1, pageSize = 20, includeTotal, ...query }) => {
 					const skip = (page - 1) * pageSize;
-					const { rows, matched, exhausted } = await walk(query, { skip, keep: pageSize, stopAt: includeTotal === false ? skip + pageSize + 1 : Infinity });
-					return { articles: rows, ...(exhausted && { total: matched }), hasMore: matched > skip + pageSize, page, pageSize };
+					const { rows, searchMatches, matched, exhausted } = await walk(query, { skip, keep: pageSize, stopAt: includeTotal === false ? skip + pageSize + 1 : Infinity });
+					return { articles: rows, searchMatches, ...(exhausted && { total: matched }), hasMore: matched > skip + pageSize, page, pageSize };
 				},
 			};
 		}

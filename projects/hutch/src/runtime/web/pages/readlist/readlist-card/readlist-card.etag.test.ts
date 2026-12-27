@@ -38,6 +38,7 @@ describe("computeReadlistCardEtag", () => {
 				crawl: undefined,
 				summary: undefined,
 				readerProvenance: undefined,
+				searchMatch: undefined,
 			});
 		const pending = etag({ ...privateSave, status: "pending" });
 		const exhausted = etag({ ...privateSave, status: "exhausted" });
@@ -51,6 +52,7 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		assert(etag.startsWith('W/"'));
 		assert(etag.endsWith('"'));
@@ -61,7 +63,7 @@ describe("computeReadlistCardEtag", () => {
 		const crawl = { status: "ready" as const };
 		const summary = { status: "ready" as const, summary: "TL;DR" };
 
-		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance: undefined });
+		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance: undefined, searchMatch: undefined });
 
 		expect(etag).toMatch(/^W\/"[0-9a-f]{32}:[a-z]+:[0-9a-f]+"$/);
 		expect(etag).toBe(`W/"${article.id.value}:${article.status}:${computeArticleContentVersion({ article, crawl, summary })}"`);
@@ -73,6 +75,7 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" as const },
 			summary: { status: "ready" as const, summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		};
 		expect(computeReadlistCardEtag(input)).toBe(computeReadlistCardEtag(input));
 	});
@@ -84,6 +87,7 @@ describe("computeReadlistCardEtag", () => {
 				crawl: { status: "ready" },
 				summary: undefined,
 				readerProvenance: { kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId } },
+				searchMatch: undefined,
 			});
 		expect(new Set([etagFrom("first"), etagFrom("second"), etagFrom("second")]).size).toBe(2);
 	});
@@ -107,22 +111,34 @@ describe("computeReadlistCardEtag", () => {
 			{ ...email, kind: "newsletter", name: "The Example Daily" },
 		];
 		const etags = shown.map((readerProvenance) =>
-			computeReadlistCardEtag({ article: makeArticle(), crawl: { status: "ready" }, summary: undefined, readerProvenance }),
+			computeReadlistCardEtag({ article: makeArticle(), crawl: { status: "ready" }, summary: undefined, readerProvenance, searchMatch: undefined }),
 		);
 		expect(new Set(etags).size).toBe(shown.length);
 	});
 
+	it("changes when the match line changes", () => {
+		const etagWith = (note: string | undefined) =>
+			computeReadlistCardEtag({
+				article: makeArticle(),
+				crawl: { status: "ready" },
+				summary: undefined,
+				readerProvenance: undefined,
+				searchMatch: note === undefined ? undefined : { place: "note", pieces: [{ text: note, matched: true }] },
+			});
+		expect(new Set([etagWith(undefined), etagWith("harbour"), etagWith("harbour wall"), etagWith("harbour")]).size).toBe(3);
+	});
+
 	it("changes when crawlStatus changes", () => {
 		const article = makeArticle();
-		const a = computeReadlistCardEtag({ article, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, summary: undefined, readerProvenance: undefined });
-		const b = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: undefined, readerProvenance: undefined });
+		const a = computeReadlistCardEtag({ article, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, summary: undefined, readerProvenance: undefined, searchMatch: undefined });
+		const b = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: undefined, readerProvenance: undefined, searchMatch: undefined });
 		expect(a).not.toBe(b);
 	});
 
 	it("changes when summaryStatus changes", () => {
 		const article = makeArticle();
-		const a = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: { status: "pending" }, readerProvenance: undefined });
-		const b = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: { status: "ready", summary: "TL;DR" }, readerProvenance: undefined });
+		const a = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: { status: "pending" }, readerProvenance: undefined, searchMatch: undefined });
+		const b = computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: { status: "ready", summary: "TL;DR" }, readerProvenance: undefined, searchMatch: undefined });
 		expect(a).not.toBe(b);
 	});
 
@@ -132,12 +148,14 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 			summary: { status: "pending" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		const b = computeReadlistCardEtag({
 			article: makeArticle({ metadata: { title: "T", siteName: siteLabel("s.com"), excerpt: "e", wordCount: 750 } }),
 			crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 			summary: { status: "pending" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		expect(a).not.toBe(b);
 	});
@@ -148,6 +166,7 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		const withImage = computeReadlistCardEtag({
 			article: makeArticle({
@@ -156,6 +175,7 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		expect(without).not.toBe(withImage);
 	});
@@ -166,12 +186,14 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		const later = computeReadlistCardEtag({
 			article: makeArticle({ contentFetchedAt: new Date("2026-02-01T00:00:00Z") }),
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		expect(earlier).not.toBe(later);
 	});
@@ -182,12 +204,14 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		const read = computeReadlistCardEtag({
 			article: makeArticle({ status: "read", readAt: new Date("2025-06-02T00:00:00Z") }),
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: undefined,
+			searchMatch: undefined,
 		});
 		expect(unread).not.toBe(read);
 	});
@@ -199,12 +223,14 @@ describe("computeReadlistCardEtag", () => {
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: { kind: "email", senderEmail: "dan@tldr.tech" },
+			searchMatch: undefined,
 		});
 		const named = computeReadlistCardEtag({
 			article,
 			crawl: { status: "ready" },
 			summary: { status: "ready", summary: "TL;DR" },
 			readerProvenance: { kind: "newsletter", name: "TLDR", senderEmail: "dan@tldr.tech" },
+			searchMatch: undefined,
 		});
 		expect(address).not.toBe(named);
 	});
@@ -212,7 +238,7 @@ describe("computeReadlistCardEtag", () => {
 	it("changes when a re-save brings an emailed provenance to a card that showed none, and ignores provenances the card never renders", () => {
 		const article = makeArticle();
 		const etagFor = (readerProvenance: ReaderProvenance | undefined) =>
-			computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: undefined, readerProvenance });
+			computeReadlistCardEtag({ article, crawl: { status: "ready" }, summary: undefined, readerProvenance, searchMatch: undefined });
 
 		expect(etagFor({ kind: "web" })).toBe(etagFor(undefined));
 		expect(etagFor({ kind: "email", senderEmail: "news@example.com" })).not.toBe(etagFor({ kind: "web" }));

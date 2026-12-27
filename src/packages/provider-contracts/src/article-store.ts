@@ -11,6 +11,8 @@ import type {
 	SuggestionAttribution,
 	SavedArticle,
 	SavedBookmark,
+	SearchableText,
+	SearchMatches,
 	SenderSelection,
 } from "@packages/domain/article";
 import type {
@@ -105,11 +107,17 @@ export interface CountArticlesQuery {
 
 export interface FindArticlesResult {
 	articles: SavedArticle[];
+	searchMatches?: SearchMatches;
 	total?: number;
 	hasMore: boolean;
 	page: number;
 	pageSize: number;
 }
+
+export type FindSearchableText = (params: {
+	userId: UserId;
+	article: SavedArticle;
+}) => Promise<SearchableText>;
 
 export type SaveArticle = (
 	params: SaveArticleParams,

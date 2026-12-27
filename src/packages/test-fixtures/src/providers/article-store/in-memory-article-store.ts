@@ -14,6 +14,7 @@ import type {
 	SaveProvenance,
 	SaveTrigger,
 	SavedArticle,
+	SearchableText,
 	ServedBody,
 } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
@@ -56,8 +57,11 @@ import {
 	MinutesSchema,
 	articleDisplayMetadata,
 	discoveryCandidateOf,
+	groupHighlightsByArticle,
 	matchesArticleDiscovery,
 	isNewsletterIssueKey,
+	searchableTextOf,
+	searchMatchesOf,
 	isSavedFromSelectedSender,
 	viewerFor,
 	keepsProvenanceAgainstAutomaticSave,
@@ -130,6 +134,7 @@ import type {
 	FindArticlesResult,
 	FindReadlistArticleById,
 	FindReadlistArticles,
+	FindSearchableText,
 	FindUnreadSavesForDigest,
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
@@ -165,6 +170,7 @@ import {
 	type SaveReadlistArticleAsRequested,
 } from "@packages/provider-contracts/article-store";
 import type { DailySaveCharge } from "@packages/provider-contracts/rate-limit";
+import { type InMemoryHighlights, initInMemoryHighlights } from "../highlights/in-memory-highlights";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { FindPersonalLibrary, SaveStarterPack } from "@packages/provider-contracts/engagement-starter";
 
@@ -303,7 +309,9 @@ export function initInMemoryArticleStore(options: {
 	handPickedRevision?: (userId: UserId) => string | undefined;
 	now?: () => Date;
 	commitDailySave?: (userId: UserId, charge: DailySaveCharge) => void;
+	highlights?: Pick<InMemoryHighlights, "listArticleHighlights" | "listAllUserHighlights">;
 } = {}): {
+	findSearchableText: FindSearchableText;
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
@@ -453,6 +461,7 @@ export function initInMemoryArticleStore(options: {
 		status: ArticleStatus;
 	}) => Promise<void>;
 } {
+	const { listArticleHighlights, listAllUserHighlights } = options.highlights ?? initInMemoryHighlights();
 	const articles = new Map<string, GlobalArticle>();
 	const articleImages = new Map<string, { body: Buffer; contentType: string }>();
 	const userArticles = new Map<string, UserArticle>();
@@ -1047,14 +1056,28 @@ export function initInMemoryArticleStore(options: {
 		};
 	};
 
-	const discoveredRows = (userArts: UserArticle[], discovery: ArticleDiscoveryQuery): SavedArticle[] =>
-		userArts
+	const discoveredRows = async (params: {
+		userId: UserId;
+		userArts: UserArticle[];
+		discovery: ArticleDiscoveryQuery;
+	}): Promise<{ article: SavedArticle; text: SearchableText }[]> => {
+		const { userId, userArts, discovery } = params;
+		const highlightsOf = groupHighlightsByArticle(discovery.terms.length > 0 ? await listAllUserHighlights(userId) : []);
+		return userArts
 			.map((ua) => {
 				const article = articles.get(ua.url);
 				assert(article, "every saved row has a global article");
-				return toSavedArticle(article, ua);
+				const saved = toSavedArticle(article, ua);
+				return { article: saved, text: searchableTextOf({ article: saved, highlights: highlightsOf(saved) }) };
 			})
-			.filter((saved) => matchesArticleDiscovery(discoveryCandidateOf(saved), discovery));
+			.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
+	};
+
+	const findSearchableText: FindSearchableText = async ({ userId, article }) =>
+		searchableTextOf({
+			article,
+			highlights: await listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }),
+		});
 
 	const matchesManagedOrigin = (row: UserArticle, origin: FindArticlesQuery["managedOrigin"]) => {
 		if (origin === "bulk") return row.bulkSave || row.provenance?.kind === "import";
@@ -1095,10 +1118,12 @@ export function initInMemoryArticleStore(options: {
 		});
 
 		if (query.discovery) {
-			const matched = discoveredRows(userArts, query.discovery);
+			const matched = await discoveredRows({ userId: query.userId, userArts, discovery: query.discovery });
 			const start = (page - 1) * pageSize;
+			const found = matched.slice(start, start + pageSize);
 			return {
-				articles: matched.slice(start, start + pageSize),
+				articles: found.map(({ article }) => article),
+				searchMatches: searchMatchesOf({ found, terms: query.discovery.terms }),
 				total: matched.length,
 				hasMore: matched.length > start + pageSize,
 				page,
@@ -1187,10 +1212,10 @@ export function initInMemoryArticleStore(options: {
 		return { articles: result, total, hasMore, page, pageSize };
 	};
 
-	const countPartition = (
+	const countPartition = async (
 		readlist: ReadlistSlug | undefined,
 		query: CountArticlesQuery,
-	): number => {
+	): Promise<number> => {
 		let userArts = Array.from(userArticles.values()).filter(
 			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin) && matchesSenders(ua, query.senders),
 		);
@@ -1198,7 +1223,7 @@ export function initInMemoryArticleStore(options: {
 			userArts = userArts.filter((ua) => ua.status === query.status);
 		}
 		const counted = query.discovery
-			? discoveredRows(userArts, query.discovery).length
+			? (await discoveredRows({ userId: query.userId, userArts, discovery: query.discovery })).length
 			: userArts.length;
 		return Math.min(counted, query.countLimit ?? counted);
 	};
@@ -2420,6 +2445,7 @@ export function initInMemoryArticleStore(options: {
 		setSmartReadlistRule,
 		turnOffSmartReadlistMatching,
 		getSummaryToggleState,
+		findSearchableText,
 		readContent,
 		findItemOwner,
 		recordItemOwner,

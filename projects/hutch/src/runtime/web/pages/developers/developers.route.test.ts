@@ -612,6 +612,7 @@ describe("/developers copy", () => {
 			vary: "A collection, and the 303 that moves an older collection href to its current form, answer Vary: Accept, Authorization, User-Agent, X-Readplace-Client, X-Readplace-Save-Continuity, X-Readplace-Home-Readlist. Key any copy you keep on the token and the Accept header too, so one reader's collection is never served for another's token.",
 			delete:
 				"Deleting an article stays in the Readplace app. The API advertises no delete action, and remove-from-readlist takes nothing out of All.",
+			"no-full-text": "No full-text search. find-articles doesn't search the text of an article.",
 			"walkthrough-entry": "Request / with the token and the Siren media type. It answers with the collection.",
 			"upload-link":
 				"Every collection carries an upload link with no title. Follow it with the token to reach the upload entry, which keeps a file only the reader can open, not a page at a URL.",
@@ -648,6 +649,8 @@ describe("/developers copy", () => {
 			status: itemOf("data-test-field", "status"),
 			order: itemOf("data-test-field", "order"),
 			url: itemOf("data-test-field", "url"),
+			q: itemOf("data-test-find-articles-field", "q"),
+			excerpt: itemOf("data-test-property", "excerpt"),
 			readTime: itemOf("data-test-property", "readTime"),
 			sectionCount: itemOf("data-test-property", "sectionCount"),
 			processing: itemOf("data-test-property", "processing"),
@@ -672,6 +675,10 @@ describe("/developers copy", () => {
 			url: [
 				"url: keeps only the article saved under that URL, if it's on the page you asked for. total and pages then count only that match, so the answer has one page and no next.",
 			],
+			q: [
+				"q: text to find in each article's title, site name, host and description, and in your highlights and notes. Every word must match, ignoring case and accents.",
+			],
+			excerpt: ["excerpt: what to show. In a search answer it can say where the words matched."],
 			readTime: [
 				"readTime: {value, label}, where value is the minutes as a string and label is display text such as 5 min read. On an article with audio, the minutes are its listening time and label reads like 12 min listen. It's null when Readplace has no word count for an article without audio.",
 			],

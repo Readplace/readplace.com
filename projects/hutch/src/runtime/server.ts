@@ -143,6 +143,7 @@ import type {
 	FindArticlesByUser,
 	MarkArticleViewed,
 	FindReadlistArticles,
+	FindSearchableText,
 	CountReadlistArticles,
 	FindReadlistArticleById,
 	UpdateArticleStatusAcrossReadlists,
@@ -548,6 +549,7 @@ export interface AppDependencies extends MetaMeasurement {
 	deleteArticleHighlights: DeleteArticleHighlights;
 	listArticleHighlights: ListArticleHighlights;
 	listAllUserHighlights: ListAllUserHighlights;
+	findSearchableText: FindSearchableText;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	createHighlight: CreateHighlight;
 	deleteHighlight: DeleteHighlight;

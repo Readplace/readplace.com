@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { CandidateIdSchema, SaveAttemptIdSchema, MinutesSchema, ReaderArticleHashId, SavedLinksJobIdSchema, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
+import { CandidateIdSchema, HighlightIdSchema, SaveAttemptIdSchema, MinutesSchema, ReaderArticleHashId, SavedLinksJobIdSchema, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
 import type { Minutes } from "@packages/domain/article";
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { formatEmailLinkOrdinal } from "@packages/domain/inbox";
@@ -16,6 +16,7 @@ import type { UserId } from "@packages/domain/user";
 import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
 import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import { EnclosureSchema } from "@packages/media-contracts";
+import { initInMemoryHighlights } from "../highlights/in-memory-highlights";
 import { initInMemoryRateLimit } from "../rate-limit/in-memory-rate-limit";
 import type { SaveArticleParams } from "./article-store.types";
 import { initInMemoryArticleStore } from "./in-memory-article-store";
@@ -2794,6 +2795,47 @@ describe("initInMemoryArticleStore discovery", () => {
 
 		expect(found.articles.map((article) => article.metadata.title)).toEqual(["Deep work at the office"]);
 		expect(counted).toBe(1);
+	});
+
+	it("finds an article by the reader's own note, and says where each row on the page matched", async () => {
+		const highlights = initInMemoryHighlights();
+		const store = initInMemoryArticleStore({ highlights });
+		const { saved: titled } = await store.saveArticle(savedTitled("The harbour", 1));
+		const { saved: noted } = await store.saveArticle(savedTitled("The old town", 2));
+		await store.saveArticle(savedTitled("Cooking", 3));
+		for (const userId of [USER_A, USER_B]) {
+			await highlights.createHighlight({
+				userId,
+				highlights: [
+					{
+						highlightId: HighlightIdSchema.parse(crypto.randomUUID()),
+						highlightOf: ArticleResourceUniqueId.parse(noted.url).value,
+						exact: "the lamps",
+						prefix: "",
+						suffix: "",
+						start: 0,
+						end: 9,
+						anchoredContentHash: "hash",
+						anchorState: "anchored",
+						orderKey: 0,
+						note: `Ask Dad about the harbour (${userId})`,
+						createdAt: NOW,
+						updatedAt: NOW,
+						anchorRevision: 0,
+					},
+				],
+				replacedIds: [],
+			});
+		}
+
+		const found = await store.findArticlesByUser({ userId: USER_A, discovery: discovery({ q: "harbour" }) });
+
+		expect(found.articles.map((article) => article.id)).toEqual([titled.id, noted.id]);
+		expect([titled, noted].map((article) => found.searchMatches?.get(article.id.value)?.place)).toEqual([undefined, "note"]);
+		expect((await store.findSearchableText({ userId: USER_A, article: noted })).highlights).toEqual([
+			{ exact: "the lamps", note: `Ask Dad about the harbour (${USER_A})` },
+		]);
+		expect(await store.countArticlesByUser({ userId: USER_A, discovery: discovery({ q: "lamps" }) })).toBe(1);
 	});
 });
 

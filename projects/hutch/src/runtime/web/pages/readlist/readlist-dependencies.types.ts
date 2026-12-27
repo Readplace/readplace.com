@@ -40,6 +40,7 @@ import type {
 	FindArticlesByUser,
 	FindReadlistArticleById,
 	FindReadlistArticles,
+	FindSearchableText,
 	MoveReadlistArticles,
 	FindSavedUrls,
 	ListReadlistDefinitions,
@@ -174,6 +175,7 @@ export interface ReadlistDependencies {
 	listUserSavesForUrls: ListUserSavesForUrls;
 	deleteArticleHighlights: DeleteArticleHighlights;
 	listArticleHighlights: ListArticleHighlights;
+	findSearchableText: FindSearchableText;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	deleteHighlight: DeleteHighlight;
 	updateHighlightNote: UpdateHighlightNote;

@@ -3,8 +3,8 @@ import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { z } from "zod";
 import { defineDynamoTable, dynamoField, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { NEWSLETTER_SAVE_FILTER, UNKNOWN_ORIGIN_FILTER, readlistPartitionValue } from "@packages/article-store";
-import { discoveryCandidateOf, isSavedFromSelectedSender, matchesArticleDiscovery, personalReadlistPartition, ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery, SaveProvenanceSchema } from "@packages/domain/article";
-import type { FindArticleById, FindReadlistArticleById } from "@packages/provider-contracts/article-store";
+import { discoveryCandidateOf, isSavedFromSelectedSender, matchesArticleDiscovery, personalReadlistPartition, ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery, type SavedArticle, SaveProvenanceSchema, searchableTextOf } from "@packages/domain/article";
+import type { FindArticleById, FindReadlistArticleById, FindSearchableText } from "@packages/provider-contracts/article-store";
 import { BULK_CHUNK_SIZE, namedOrigin, selectedSenders, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
 
 const Cursor = z.object({ key: z.record(z.string(), z.string()).optional() });
@@ -13,6 +13,7 @@ const SENDER_PAGE_ROWS = 256;
 
 export function initBulkPreparation(deps: {
 	client: DynamoDBDocumentClient; saves: string; findReadlistArticleById: FindReadlistArticleById; findArticleById: FindArticleById;
+	findSearchableText: FindSearchableText;
 }) {
 	const saves = defineDynamoTable({ client: deps.client, tableName: deps.saves, schema: z.object({
 		url: z.string().optional(), savedAt: z.string().optional(), personalOrder: z.string().optional(),
@@ -26,6 +27,11 @@ export function initBulkPreparation(deps: {
 		const cursor = Cursor.parse(job.cursor ? JSON.parse(job.cursor) : {});
 		const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(job.createdAt) });
 		const targets: SelectionTarget[] = [];
+		async function isDiscovered(article: SavedArticle) {
+			if (!discovery) return true;
+			const text = discovery.terms.length > 0 ? await deps.findSearchableText({ userId, article }) : searchableTextOf({ article, highlights: [] });
+			return matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discovery);
+		}
 		async function collect(id: ReaderArticleHashId) {
 			const article = named ? await deps.findReadlistArticleById({ userId, readlist: named.slug, id }) : await deps.findArticleById(id, userId);
 			if (!article) return false;
@@ -33,7 +39,7 @@ export function initBulkPreparation(deps: {
 			if (article.savedAt.toISOString() <= job.createdAt && article.status === spec.status
 				&& ((!personal && spec.source !== "picked") || pick && pick.toISOString() < job.createdAt)
 				&& (spec.source !== "bulk" || article.bulkSave || article.provenance?.kind === "import")
-				&& (!discovery || matchesArticleDiscovery(discoveryCandidateOf(article), discovery))) targets.push({ ...selectionTarget(article), ...(pick ? { picked: true } : {}) });
+				&& await isDiscovered(article)) targets.push({ ...selectionTarget(article), ...(pick ? { picked: true } : {}) });
 			return true;
 		}
 		const senders = spec.source === "sender" ? selectedSenders(spec) : undefined;

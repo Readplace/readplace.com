@@ -31,7 +31,7 @@ import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { z } from "zod";
 import { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
 import { ServedBodyFields, servedBodyOf } from "./served-body";
-import type { ArticleDiscoveryQuery, ArticleStatus, SaveProvenance, SaveTrigger, SavedArticle } from "@packages/domain/article";
+import type { ArticleDiscoveryQuery, ArticleStatus, SaveProvenance, SaveTrigger, SavedArticle, SearchableText } from "@packages/domain/article";
 import {
 	qualifiesForHandPicked,
 	bookmarkId,
@@ -51,9 +51,12 @@ import {
 	articleDisplayMetadata,
 	discoveryCandidateOf,
 	discoveryNeedsArticle,
+	groupHighlightsByArticle,
 	isSavedFromSelectedSender,
 	matchesArticleDiscovery,
 	matchesSavedAtRanges,
+	searchableTextOf,
+	searchMatchesOf,
 	ANONYMOUS_VIEWER,
 	viewerFor,
 } from "@packages/domain/article";
@@ -109,6 +112,7 @@ import type {
 	FindArticlesResult,
 	FindReadlistArticleById,
 	FindReadlistArticles,
+	FindSearchableText,
 	FindUnreadSavesForDigest,
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
@@ -149,6 +153,7 @@ import {
 	savedLinksJobKey,
 } from "./user-readlist-partition";
 import { listOwnedReadlistSlugs } from "./readlist-definition-rows";
+import { initDynamoDbHighlights } from "./dynamodb-highlights";
 
 const ArticleContentRow = z.object({
 	content: dynamoField(z.string()),
@@ -375,6 +380,12 @@ function toSavedArticle(
 	};
 }
 
+interface DiscoveredArticles {
+	found: { article: SavedArticle; text: SearchableText }[];
+	terms: readonly string[];
+	fetchedShared: number;
+}
+
 export function initDynamoDbSavedArticleStore(deps: {
 	client: DynamoDBDocumentClient;
 	tableName: string;
@@ -417,6 +428,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested;
 	findReadlistArticles: FindReadlistArticles;
 	countReadlistArticles: CountReadlistArticles;
+	findSearchableText: FindSearchableText;
 	findReadlistArticleById: FindReadlistArticleById;
 	updateArticleStatusAcrossReadlists: UpdateArticleStatusAcrossReadlists;
 	deleteReadlistArticle: DeleteReadlistArticle;
@@ -449,6 +461,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		tableName: userArticlesTableName,
 		schema: UserArticleRow,
 	});
+	const { listArticleHighlights, listAllUserHighlights } = initDynamoDbHighlights({ client, userArticlesTableName });
 	const removalRows = defineDynamoTable({ client, tableName: userArticlesTableName, schema: z.object({ userId: z.string(), url: z.string() }) });
 	const saveCursors = defineDynamoTable({
 		client,
@@ -1270,7 +1283,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		partition: string,
 		query: CountArticlesQuery & { sort?: SortField; order?: SortOrder },
 		consistent: boolean,
-	): Promise<{ rows: z.infer<typeof UserArticleRow>[]; articles?: SavedArticle[] }> => {
+	): Promise<{ rows: z.infer<typeof UserArticleRow>[]; discovered: DiscoveredArticles | undefined }> => {
 		const startedAt = now();
 		const partitionRows: z.infer<typeof UserArticleRow>[] = [];
 		let queryPages = 0;
@@ -1302,31 +1315,44 @@ export function initDynamoDbSavedArticleStore(deps: {
 					isSavedFromSelectedSender({ senders, row: { emailSenders: [...(row.emailSenders ?? [])], provenance: row.provenance } })) &&
 				(discovery === undefined || matchesSavedAtRanges(new Date(row.savedAt), discovery.savedAtRanges)),
 		);
-		const hydrated = discovery && discoveryNeedsArticle(discovery) ? await discoveredArticles({ rows, userId: query.userId, discovery }) : undefined;
+		const discovered = discovery && discoveryNeedsArticle(discovery) ? await discoveredArticles({ rows, userId: query.userId, discovery }) : undefined;
 		logger.info(
 			JSON.stringify({
 				event: "article-store.discovery",
 				partitionRows: partitionRows.length,
 				queryPages,
-				matched: hydrated ? hydrated.articles.length : rows.length,
-				fetchedShared: hydrated ? hydrated.fetchedShared : 0,
+				matched: discovered ? discovered.found.length : rows.length,
+				fetchedShared: discovered ? discovered.fetchedShared : 0,
 				durationMs: now().getTime() - startedAt.getTime(),
 			}),
 		);
-		return hydrated ? { rows, articles: hydrated.articles } : { rows };
+		return { rows, discovered };
 	};
 
 	const discoveredArticles = async ({ rows, userId, discovery }: {
 		rows: z.infer<typeof UserArticleRow>[];
 		userId: UserId;
 		discovery: ArticleDiscoveryQuery;
-	}): Promise<{ articles: SavedArticle[]; fetchedShared: number }> => {
-		const joined = await joinArticles({ userArticleRows: rows, projection: ArticleMetadataFields, userId });
-		const articles = joined
-			.map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId }))
-			.filter((article) => matchesArticleDiscovery(discoveryCandidateOf(article), discovery));
-		return { articles, fetchedShared: joined.filter(entry => !entry.userArticle.bookmark).length };
+	}): Promise<DiscoveredArticles> => {
+		const [joined, highlights] = await Promise.all([
+			joinArticles({ userArticleRows: rows, projection: ArticleMetadataFields, userId }),
+			discovery.terms.length > 0 ? listAllUserHighlights(userId) : [],
+		]);
+		const highlightsOf = groupHighlightsByArticle(highlights);
+		const found = joined
+			.map(({ article, userArticle }) => {
+				const saved = toSavedArticle(article, { ...userArticle, userId });
+				return { article: saved, text: searchableTextOf({ article: saved, highlights: highlightsOf(saved) }) };
+			})
+			.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
+		return { found, terms: discovery.terms, fetchedShared: joined.filter(entry => !entry.userArticle.bookmark).length };
 	};
+
+	const findSearchableText: FindSearchableText = async ({ userId, article }) =>
+		searchableTextOf({
+			article,
+			highlights: await listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }),
+		});
 
 	const needsFilteredPass = (query: CountArticlesQuery) =>
 		query.discovery !== undefined || query.managedOrigin !== undefined || query.senders !== undefined;
@@ -1339,11 +1365,12 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const pageSize = query.pageSize ?? 20;
 		const consistent = await requiresConsistentListing(partition, query.userId);
 		if (consistent || needsFilteredPass(query)) {
-			const { rows, articles } = await filteredRowsInPartition(partition, query, consistent);
+			const { rows, discovered } = await filteredRowsInPartition(partition, query, consistent);
 			const start = (page - 1) * pageSize;
-			const total = articles ? articles.length : rows.length;
-			const pageArticles = articles
-				? articles.slice(start, start + pageSize)
+			const total = discovered ? discovered.found.length : rows.length;
+			const onPage = discovered && { found: discovered.found.slice(start, start + pageSize), terms: discovered.terms };
+			const pageArticles = onPage
+				? onPage.found.map(({ article }) => article)
 				: (
 					await joinArticles({
 						userId: query.userId,
@@ -1351,7 +1378,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 						projection: query.excludeContent ? ArticleMetadataFields : undefined,
 					})
 				).map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId: query.userId }));
-			return { articles: pageArticles, total: query.includeTotal || needsFilteredPass(query) ? total : undefined, hasMore: total > start + pageSize, page, pageSize };
+			return { articles: pageArticles, searchMatches: onPage && searchMatchesOf(onPage), total: query.includeTotal || needsFilteredPass(query) ? total : undefined, hasMore: total > start + pageSize, page, pageSize };
 		}
 		const order = query.order ?? "desc";
 		const index = listingIndex(partition, query);
@@ -1605,8 +1632,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	): Promise<number> => {
 		const consistent = checkRecentSaves && await requiresConsistentListing(partition, query.userId);
 		if (needsFilteredPass(query)) {
-			const { rows, articles } = await filteredRowsInPartition(partition, query, consistent);
-			const survivors = articles ? articles.length : rows.length;
+			const { rows, discovered } = await filteredRowsInPartition(partition, query, consistent);
+			const survivors = discovered ? discovered.found.length : rows.length;
 			return Math.min(survivors, query.countLimit ?? survivors);
 		}
 		const index = listingIndex(partition, query, consistent);
@@ -2477,6 +2504,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		saveReadlistArticleAsRequested,
 		findReadlistArticles,
 		countReadlistArticles,
+		findSearchableText,
 		findReadlistArticleById,
 		updateArticleStatusAcrossReadlists,
 		deleteReadlistArticle,

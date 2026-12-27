@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { SavedArticle } from "@packages/domain/article";
+import type { SavedArticle, SearchMatch } from "@packages/domain/article";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
 import { computeArticleContentVersion } from "../../../shared/article-content-version";
@@ -11,6 +11,12 @@ interface ReadlistCardEtagInput {
 	crawl: ArticleCrawl | undefined;
 	summary: GeneratedSummary | undefined;
 	readerProvenance: ReaderProvenance | undefined;
+	searchMatch: SearchMatch | undefined;
+}
+
+function matchSegmentOf(searchMatch: SearchMatch | undefined): string[] {
+	if (searchMatch === undefined) return [];
+	return [createHash("sha256").update(JSON.stringify(searchMatch)).digest("hex").slice(0, 16)];
 }
 
 function viaSegmentOf(readerProvenance: ReaderProvenance | undefined): string[] {
@@ -25,7 +31,7 @@ function viaSegmentOf(readerProvenance: ReaderProvenance | undefined): string[] 
 }
 
 export function computeReadlistCardEtag(input: ReadlistCardEtagInput): string {
-	const { article, crawl, summary, readerProvenance } = input;
+	const { article, crawl, summary, readerProvenance, searchMatch } = input;
 	const contentVersion = computeArticleContentVersion({ article, crawl, summary });
-	return `W/"${[article.id.value, article.status, contentVersion, ...(article.personalPickedAt ? ["picked"] : []), ...(article.personalDecision ? [article.personalDecision] : []), ...viaSegmentOf(readerProvenance)].join(":")}"`;
+	return `W/"${[article.id.value, article.status, contentVersion, ...(article.personalPickedAt ? ["picked"] : []), ...(article.personalDecision ? [article.personalDecision] : []), ...viaSegmentOf(readerProvenance), ...matchSegmentOf(searchMatch)].join(":")}"`;
 }

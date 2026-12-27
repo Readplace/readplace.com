@@ -1240,7 +1240,8 @@
   text-wrap: pretty;
 }
 
-.readlist-empty__filter {
+.readlist-empty__filter,
+.readlist-article__match {
   font-weight: 600;
   color: var(--foreground);
 }

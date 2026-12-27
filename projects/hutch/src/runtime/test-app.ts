@@ -256,6 +256,7 @@ function flattenFixtureToAppDependencies(
 		deleteArticleHighlights: fixture.highlights.deleteArticleHighlights,
 		listArticleHighlights: fixture.highlights.listArticleHighlights,
 		listAllUserHighlights: fixture.highlights.listAllUserHighlights,
+		findSearchableText: fixture.articleStore.findSearchableText,
 		readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot,
 		createHighlight: fixture.highlights.createHighlight,
 		deleteHighlight: fixture.highlights.deleteHighlight,

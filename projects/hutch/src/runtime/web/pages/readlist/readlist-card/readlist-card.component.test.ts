@@ -692,6 +692,25 @@ describe("renderReadlistCard", () => {
 		expect(excerpt.classList.contains("readlist-article__excerpt--clamped")).toBe(false);
 	});
 
+	it("shows where a search matched in place of the excerpt, clamped, with the found words marked", () => {
+		const matchLine = [
+			{ text: "Your note: Ask Dad about the ", matched: false },
+			{ text: "<harbour>", matched: true },
+			{ text: " wall", matched: false },
+		];
+		const linesFor = [makeViewModel({ matchLine }), makeViewModel({ matchLine, excerpt: "" })].map((vm) =>
+			parse(renderReadlistCard(display(vm, { isFirst: false }))).querySelector("[data-test-article-excerpt]"),
+		);
+
+		for (const line of linesFor) {
+			assert(line, "the match line must be rendered whether or not the article has an excerpt");
+			expect(line.textContent).toBe("Your note: Ask Dad about the <harbour> wall");
+			expect(Array.from(line.querySelectorAll("strong.readlist-article__match"), (match) => match.textContent)).toEqual(["<harbour>"]);
+			expect(line.classList.contains("readlist-article__excerpt--clamped")).toBe(true);
+			expect(line.getAttribute("tabindex")).toBe("-1");
+		}
+	});
+
 	it("tracks the title and excerpt links with the device class as utm_term", () => {
 		const doc = parse(
 			renderReadlistCard(display(makeViewModel(), { isFirst: false, deviceClass: "mobile_ios" })),

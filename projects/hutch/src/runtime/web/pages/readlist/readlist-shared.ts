@@ -387,7 +387,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		await deps.setSessionReadlistFilter({ sessionId, filter });
 	};
 
-	const storeDiscoveryOf = (state: ReadlistUrlState, now = deps.now()): ArticleDiscoveryQuery | undefined =>
+	const storeDiscoveryOf = (state: Pick<ReadlistUrlState, "discovery">, now = deps.now()): ArticleDiscoveryQuery | undefined =>
 		state.discovery === undefined ? undefined : resolveArticleDiscovery({ ...state.discovery, now });
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });

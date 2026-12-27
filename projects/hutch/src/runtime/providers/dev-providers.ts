@@ -197,8 +197,8 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 
 	const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => new Date() });
 	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
-	const articleStore = initInMemoryArticleStore({ commitDailySave });
 	const highlights = initInMemoryHighlights();
+	const articleStore = initInMemoryArticleStore({ commitDailySave, highlights });
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
 	const onboardingSignals = initInMemoryOnboardingSignals({ now: () => new Date() });
 	const oauthClients = initInMemoryOAuthClients({ now: () => new Date() });

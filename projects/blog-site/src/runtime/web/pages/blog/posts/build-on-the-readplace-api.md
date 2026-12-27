@@ -5,7 +5,7 @@ excerpt: "A script against this API hard-codes one URL. Every other address arri
 tldr: "Anything that can send an HTTP request can now build on a Readplace account. The page at readplace.com/developers documents the API the browser extensions and the phone apps already run on: register with 1 POST and no API key, save links, read each article back as a Markdown document with its summary and the reader's highlights, and file articles into readlists. A script hard-codes the entry URL and a few names, reads every other address out of the answers, and a change to the API ships with its description on that page in the same commit."
 slug: "build-on-the-readplace-api"
 date: "2026-11-19"
-lastModified: "2026-12-25"
+lastModified: "2026-12-27"
 author: "Fayner Brack"
 keywords: "read it later api, readplace api, save articles api, read it later app with api, pocket api alternative, export saved articles as markdown, siren hypermedia api, oauth dynamic client registration, api without api key, automate reading list"
 ---
@@ -62,7 +62,7 @@ The page keeps a section for what the API refuses to offer.
 
 No action deletes an article: removing one from a readlist is as far as a token reaches, and destroying an article stays a thing done by hand in the app. A token trusted to file and read cannot empty the library behind it.
 
-There are also no webhooks and no feeds, so a sync is a poll. Search matches titles, site names and hosts, not what an article says. The server picks the page size.
+There are also no webhooks and no feeds, so a sync is a poll. Search doesn't match the text of an article. The server picks the page size.
 
 Not every integration fits inside that list. One that needs push, or full-text search over the archive, doesn't have its API here yet, and the page says so plainly instead of leaving the gap to be found in production.
 

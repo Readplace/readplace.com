@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readlistPartitionValue } from "@packages/article-store";
-import { MinutesSchema, personalReadlistPartition, ReaderArticleHashId, type SavedArticle } from "@packages/domain/article";
+import { MinutesSchema, personalReadlistPartition, ReaderArticleHashId, type SavedArticle, searchableTextOf } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import type { DynamoDBDocumentClient } from "@packages/storage-client";
@@ -59,6 +59,7 @@ function harness(input: { pages: Page[]; articles: SavedArticle[]; readlistArtic
 	const queries: Input[] = [];
 	const lookups: string[] = [];
 	const readlistLookups: string[] = [];
+	const textReads: string[] = [];
 	const client = {
 		send: (async (command: { constructor: { name: string }; input: Input }) => {
 			assert.equal(command.constructor.name, "QueryCommand");
@@ -78,8 +79,12 @@ function harness(input: { pages: Page[]; articles: SavedArticle[]; readlistArtic
 			readlistLookups.push(id.value);
 			return readlistArticles.get(id.value) ?? null;
 		},
+		findSearchableText: async ({ article: saved }) => {
+			textReads.push(saved.id.value);
+			return searchableTextOf({ article: saved, highlights: [] });
+		},
 	});
-	return { prepare, queries, lookups, readlistLookups };
+	return { prepare, queries, lookups, readlistLookups, textReads };
 }
 
 function idOf(key: string) {
@@ -261,6 +266,29 @@ describe("initBulkPreparation", () => {
 		assert.deepEqual(query.ExpressionAttributeValues, { ":scope": scope, ":cutoff": `${now.toISOString()}#\uffff` });
 		assert.deepEqual(urls(result), ["https://example.org/early"]);
 		assert.equal(result.targets[0]?.picked, true);
+	});
+
+	it("reads an article's searchable text only when words were typed and every other condition passed", async () => {
+		const items = [row("example.org/harbour"), row("example.org/lamps"), row("example.org/read-harbour")];
+		const articles = [
+			article("example.org/harbour"),
+			article("example.org/lamps"),
+			article("example.org/read-harbour", { status: "read" }),
+		];
+		const search = async (discovery: SelectionSpec["discovery"]) => {
+			const { prepare, textReads } = harness({ pages: [{ Items: items }], articles });
+			const result = await prepare(job({ source: "all", senders: undefined, discovery }), plenty);
+			return { urls: urls(result), textReads };
+		};
+
+		assert.deepEqual(await search({ q: "harbour", time: [], saved: [] }), {
+			urls: ["https://example.org/harbour"],
+			textReads: [idOf("example.org/harbour"), idOf("example.org/lamps")],
+		});
+		assert.deepEqual(await search({ time: ["5-10"], saved: [] }), {
+			urls: ["https://example.org/harbour", "https://example.org/lamps"],
+			textReads: [],
+		});
 	});
 
 	it("makes one unfiltered query per step for another source and returns the page's key as cursor", async () => {

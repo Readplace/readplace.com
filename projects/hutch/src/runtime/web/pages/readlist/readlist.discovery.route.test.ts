@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { MinutesSchema } from "@packages/domain/article";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { type Highlight, HighlightIdSchema, MinutesSchema } from "@packages/domain/article";
 import { GmailAccountEmailSchema } from "@packages/domain/gmail";
 import { READLIST_MAX_PER_USER, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
@@ -28,6 +29,7 @@ interface SeededArticle {
 	url: string;
 	title: string;
 	siteName?: string;
+	excerpt?: string;
 	minutes?: number;
 	savedAt?: Date;
 	readlist?: string;
@@ -62,7 +64,7 @@ async function seed(harness: TestHarness, article: SeededArticle): Promise<void>
 		metadata: {
 			title: article.title,
 			siteName: article.siteName ?? "example.com",
-			excerpt: "",
+			excerpt: article.excerpt ?? "",
 			wordCount: article.minutes === undefined ? 0 : article.minutes * 238,
 		},
 		estimatedReadTime: MinutesSchema.parse(article.minutes ?? 0),
@@ -79,6 +81,32 @@ async function seed(harness: TestHarness, article: SeededArticle): Promise<void>
 
 async function seedAll(harness: TestHarness, articles: SeededArticle[]): Promise<void> {
 	for (const article of articles) await seed(harness, article);
+}
+
+async function mark(
+	reader: { harness: TestHarness; fixture: ReturnType<typeof pinnedFixture> },
+	url: string,
+	words: Pick<Highlight, "exact" | "note">,
+): Promise<void> {
+	await reader.fixture.highlights.createHighlight({
+		userId: await readerId(reader.harness),
+		replacedIds: [],
+		highlights: [{
+			highlightId: HighlightIdSchema.parse(crypto.randomUUID()),
+			highlightOf: ArticleResourceUniqueId.parse(url).value,
+			prefix: "",
+			suffix: "",
+			start: 0,
+			end: words.exact.length,
+			anchoredContentHash: "hash",
+			anchorState: "anchored",
+			orderKey: 0,
+			createdAt: NOW,
+			updatedAt: NOW,
+			anchorRevision: 0,
+			...words,
+		}],
+	});
 }
 
 async function createReadlist(agent: TestAgent, label: string): Promise<string> {
@@ -183,6 +211,16 @@ function cardOf(doc: Document, url: string): Element {
 	return card;
 }
 
+function excerptOf(card: Element | null): { text: string | null; matched: (string | null)[]; clamped: boolean } {
+	const excerpt = card?.querySelector("[data-test-article-excerpt]");
+	assert(excerpt, "the card must render its excerpt");
+	return {
+		text: excerpt.textContent,
+		matched: Array.from(excerpt.querySelectorAll("strong.readlist-article__match"), (match) => match.textContent),
+		clamped: excerpt.classList.contains("readlist-article__excerpt--clamped"),
+	};
+}
+
 function formActionOf(control: Element | null): string {
 	const action = control?.closest("form")?.getAttribute("action");
 	assert(action, "the control must submit a form");
@@ -284,6 +322,60 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 				"https://www.theatlantic.com/remote",
 				"https://calnewport.com/deep",
 			]);
+		});
+	});
+
+	describe("where a row matched", () => {
+		const HARBOUR: SeededArticle = { url: "https://example.com/harbour", title: "Two walls", excerpt: "How silt closed the harbour twice in one century." };
+
+		it("shows the matching note in place of the excerpt", async () => {
+			const fixture = pinnedFixture();
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [HARBOUR]);
+			await mark({ harness, fixture }, HARBOUR.url, { exact: "the old wall", note: "Ask Dad about the <harbour> wall" });
+			const matchLine = { text: "Your note: Ask Dad about the <harbour> wall", matched: ["harbour"], clamped: true };
+
+			const listing = await page(agent, "/queue?q=harbour");
+			const poll = await page(agent, `/queue/${articleIdOf(listing, HARBOUR.url)}/card?q=harbour`);
+			const searched = await saveAccessTokenForClient(harness, { userId: await readerId(harness), clientId: "ios-app" });
+			const overSiren = (path: string) =>
+				request(harness.server).get(path).set("Authorization", `Bearer ${searched}`).set("Accept", SIREN_MEDIA_TYPE);
+			const collection = await overSiren("/queue?find=articles&q=harbour");
+			const refreshed = await overSiren(collection.body.entities[0].properties.processing.refresh.href);
+
+			expect(excerptOf(cardOf(listing, HARBOUR.url))).toEqual(matchLine);
+			expect(excerptOf(poll.querySelector("[data-test-article]"))).toEqual(matchLine);
+			expect(collection.body.entities[0].properties.excerpt).toBe(matchLine.text);
+			expect(refreshed.body.properties.excerpt).toBe(matchLine.text);
+		});
+
+		it("names a highlight, and leaves a description to speak for itself", async () => {
+			const fixture = pinnedFixture();
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const lamps = { url: "https://example.com/lamps", title: "Lamps" };
+			await seedAll(harness, [HARBOUR, lamps]);
+			await mark({ harness, fixture }, lamps.url, { exact: "the lamps along the harbour" });
+
+			const listing = await page(agent, "/queue?q=harbour");
+
+			expect(excerptOf(cardOf(listing, lamps.url)).text).toBe("Your highlight: the lamps along the harbour");
+			expect(excerptOf(cardOf(listing, HARBOUR.url)).text).toBe("How silt closed the harbour twice in one century.");
+		});
+
+		it("keeps the excerpt when the title holds every word, and on a list nobody searched", async () => {
+			const fixture = pinnedFixture();
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [HARBOUR]);
+			await mark({ harness, fixture }, HARBOUR.url, { exact: "the old wall", note: "Two walls near the harbour" });
+			const excerpt = { text: HARBOUR.excerpt, matched: [], clamped: true };
+
+			expect(excerptOf(cardOf(await page(agent, "/queue?q=two+walls"), HARBOUR.url))).toEqual(excerpt);
+			expect(excerptOf(cardOf(await page(agent, "/queue?saved=today"), HARBOUR.url))).toEqual(excerpt);
+			const poll = await page(agent, `/queue/${articleIdOf(await page(agent, "/queue"), HARBOUR.url)}/card?saved=today`);
+			expect(excerptOf(poll.querySelector("[data-test-article]"))).toEqual(excerpt);
 		});
 	});
 
@@ -809,7 +901,7 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 
 			expect(element(searched, "[data-test-empty-title]").textContent).toBe("No matching articles");
 			expect(element(bare, "[data-test-discovery-search]").getAttribute("value")).toBe("");
-			expect(element(bare, "[data-test-discovery-search]").getAttribute("placeholder")).toBe("Search by title or site");
+			expect(element(bare, "[data-test-discovery-search]").getAttribute("placeholder")).toBe("Search titles or notes");
 			expect(listedUrls(bare)).toEqual([MEDIUM.url]);
 		});
 

@@ -456,7 +456,7 @@ WWW-Authenticate: Bearer error="invalid_token", resource_metadata="https://readp
                 <ul class="developers__list">
                   <li class="developers__item" data-test-copy="delete">Deleting an article stays in the Readplace app. The API advertises no delete action, and <code>remove-from-readlist</code> takes nothing out of All.</li>
                   <li class="developers__item">No webhooks or feeds. Poll the collection to see what changed.</li>
-                  <li class="developers__item">No full-text search. <code>find-articles</code> matches titles, site names and hosts, not what an article says.</li>
+                  <li class="developers__item" data-test-copy="no-full-text">{{t "developers.noFullTextBefore"}} <code>find-articles</code> {{t "developers.noFullTextAfter"}}</li>
                   <li class="developers__item">No page-size control. The server picks the page size.</li>
                 </ul>
               </div>

@@ -13,6 +13,7 @@ import { articleDestinationUrl, articleDisplayMetadata } from "./article-site";
 import { MinutesSchema } from "./article.schema";
 import type { SavedArticle } from "./article.types";
 import { ReaderArticleHashId } from "./reader-article-hash-id";
+import { searchableTextOf } from "./search-match";
 import { UserIdSchema } from "../user/user.schema";
 
 const NOW = new Date("2026-10-10T12:00:00.000Z");
@@ -57,8 +58,11 @@ function savedArticle(input: {
 const query = (input: Partial<Parameters<typeof resolveArticleDiscovery>[0]>) =>
 	resolveArticleDiscovery({ time: [], saved: [], now: NOW, ...input });
 
+const candidateOf = (article: SavedArticle) =>
+	discoveryCandidateOf({ article, text: searchableTextOf({ article, highlights: [] }) });
+
 const matches = (article: SavedArticle, discovery: ReturnType<typeof query>) =>
-	matchesArticleDiscovery(discoveryCandidateOf(article), discovery);
+	matchesArticleDiscovery(candidateOf(article), discovery);
 
 describe("matchesArticleDiscovery: reading time", () => {
 	it("puts each edge minute in the bucket that starts at it, so a 10 min read sits under 10–20 min", () => {
@@ -182,17 +186,17 @@ describe("matchesArticleDiscovery: search", () => {
 
 describe("discoveryCandidateOf", () => {
 	it("gives an article whose crawl has not landed no read time", () => {
-		const candidate = discoveryCandidateOf(savedArticle({ wordCount: 0, minutes: 1 }));
+		const candidate = candidateOf(savedArticle({ wordCount: 0, minutes: 1 }));
 
 		assert.equal(candidate.readTimeMinutes, undefined);
 	});
 
 	it("reads the host from where the article links to, not from the URL it was saved under", () => {
-		const candidate = discoveryCandidateOf(
+		const candidate = candidateOf(
 			savedArticle({ url: "https://news.google.com/read/abc", displayUrl: "https://www.example.com/story" }),
 		);
 
-		assert.equal(candidate.destinationHost, "www.example.com");
+		assert.equal(candidate.text.destinationHost, "www.example.com");
 	});
 });
 

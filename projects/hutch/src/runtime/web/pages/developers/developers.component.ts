@@ -11,6 +11,8 @@ import {
 } from "@packages/domain/article";
 import { READLIST_LABEL_MAX_LENGTH, READLIST_MAX_PER_USER, READLIST_PINNED_MAX } from "@packages/domain/readlist";
 import { SAMPLE_TEXT } from "@packages/api-samples";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { ADVERTISED_CLIENTS, clientCategoryOfGroup } from "@packages/supported-clients";
 import { MARKDOWN_MEDIA_TYPE, render, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -24,6 +26,8 @@ import type { ArticleFrontmatter } from "../../shared/article-markdown/article-m
 import { megabytesLabel } from "../../shared/bytes-to-mb";
 
 import { DEVELOPERS_STYLES } from "./developers.styles";
+
+const { t } = readerTranslator(hutchIntegrations);
 
 const DEVELOPERS_TEMPLATE = readFileSync(join(__dirname, "developers.template.html"), "utf-8");
 
@@ -92,11 +96,11 @@ const COLLECTION_PROPERTY_DOCS = {
 		"present on a <code>find-articles</code> answer that searches or filters. <code>clear</code> is a <code>{title, href}</code> to the whole tab, <code>clearSearch</code> and <code>clearFilters</code> drop only the text or only the choices, and <code>noMatches</code> carries a <code>{title}</code> when the tab holds articles but none match.",
 } satisfies Record<keyof CollectionProperties, string>;
 
-export const FIND_ARTICLES_FIELD_DOCS = {
-	q: "text to find in each article's title, site name and host. Every word must match, ignoring case and accents.",
+const findArticlesFieldDocs = () => ({
+	q: t("developers.findArticlesQ"),
 	time: "one or more reading times, from the field's <code>options</code>. An article matches any one you send.",
 	saved: "one or more saved dates, from the field's <code>options</code>. An article matches any one you send.",
-} as const;
+});
 
 const SEARCH_FIELD_DOCS = {
 	status: "<code>unread</code> or <code>read</code>. Without it, <code>search</code> lists unread articles.",
@@ -106,12 +110,12 @@ const SEARCH_FIELD_DOCS = {
 	url: "keeps only the article saved under that URL, if it's on the page you asked for. <code>total</code> and <code>pages</code> then count only that match, so the answer has one page and no <code>next</code>.",
 } satisfies Record<SearchFieldName, string>;
 
-const ARTICLE_PROPERTY_DOCS = {
+const articlePropertyDocs = () => ({
 	id: "the article's id.",
 	url: "the article's URL. When the saved link redirected, it's the destination.",
 	title: "what to show.",
 	siteName: "what to show.",
-	excerpt: "what to show.",
+	excerpt: t("developers.articleExcerpt"),
 	imageUrl: "an image URL, or <code>null</code>.",
 	readTime:
 		"<code>{value, label}</code>, where <code>value</code> is the minutes as a string and <code>label</code> is display text such as <code>5 min read</code>. On an article with audio, the minutes are its listening time and <code>label</code> reads like <code>12 min listen</code>. It's <code>null</code> when Readplace has no word count for an article without audio.",
@@ -138,7 +142,7 @@ const ARTICLE_PROPERTY_DOCS = {
 		"display text for an uploaded file's kind and length, such as <code>Book · 12 chapters · 3 h read</code>. Present only when <code>mediaKind</code> isn't <code>null</code>; show it in place of <code>readTime</code>'s label.",
 	suggestion: "display text, present only on an article Readplace suggested rather than one the reader saved.",
 	via: "present only on an article that reached the reader by email. <code>label</code> is display text such as <code>From the email \"Fwd: New Local Stories\"</code>, <code>From an email</code> when Readplace holds no subject for it, or <code>via The Weekly</code> on an article saved before Readplace kept the link to its email. A label that names a subject holds the whole of it, so cut it yourself when you show it on one line. <code>sender</code>, present only for a recognised newsletter, is <code>{name, address}</code>: show it only when the reader asks for it. The email itself, when it can be opened, is the article's <code>source-email</code> link.",
-} satisfies Record<keyof ArticleEntityProperties, string>;
+}) satisfies Record<keyof ArticleEntityProperties, string>;
 
 const FRONTMATTER_DOCS = {
 	title: "the article's title.",
@@ -216,8 +220,8 @@ export function DevelopersPage(input: { language: SampleLanguage }): PageBody {
 				htmlUploadLimit: MAX_HTML_BYTES.label,
 				collectionProperties: documented(COLLECTION_PROPERTY_DOCS),
 				searchFields: documented(SEARCH_FIELD_DOCS),
-				findArticlesFields: documented(FIND_ARTICLES_FIELD_DOCS),
-				articleProperties: documented(ARTICLE_PROPERTY_DOCS),
+				findArticlesFields: documented(findArticlesFieldDocs()),
+				articleProperties: documented(articlePropertyDocs()),
 				frontmatterKeys: documented(FRONTMATTER_DOCS),
 			}),
 		},

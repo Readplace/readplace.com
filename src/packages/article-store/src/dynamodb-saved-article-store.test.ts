@@ -1,5 +1,5 @@
 import { emailIssueKeyPrefix } from "@packages/domain/inbox";
-import { canonicalRemovalKey } from "./user-readlist-partition";
+import { canonicalRemovalKey, HIGHLIGHT_KEY_PREFIX } from "./user-readlist-partition";
 import { bookmarkKey, bookmarkKeyForId, SaveAttemptIdSchema } from "@packages/domain/article";
 import assert from "node:assert/strict";
 import { z } from "zod";
@@ -70,6 +70,9 @@ type CommandResponse = Record<string, unknown> | ((input: CapturedCommand["input
  * responses (to drive the store's `do/while` pagination loops over
  * `LastEvaluatedKey`) plus a default for any further calls. A function response
  * is invoked so a test can throw to simulate a failed conditional write. */
+const isHighlightQuery = (input: CapturedCommand["input"]) =>
+	String(input.ExpressionAttributeValues?.[":prefix"]).startsWith(HIGHLIGHT_KEY_PREFIX);
+
 function createFakeClient(
 	responses: Partial<Record<string, { readlist?: CommandResponse[]; default?: CommandResponse }>> = {},
 ): { client: DynamoDBDocumentClient; commands: CapturedCommand[] } {
@@ -86,6 +89,7 @@ function createFakeClient(
 			commands.push({ name, input: command.input });
 			const key = command.input.Key;
 			const responseKey = command.input.ExpressionAttributeValues?.[":bookmarks"] ? "BookmarkCount" :
+				isHighlightQuery(command.input) ? "Highlights" :
 				name === "GetCommand" && String(key?.url).startsWith("readplace:save-cursor/") ? "Cursor" :
 				name !== "GetCommand" ? name : key?.userId === "readplace:hand-picked-rollout" ? "Rollout" :
 				String(key?.url).startsWith("readplace:removed-article/") ? "DecisionMarker" : name;
@@ -103,7 +107,13 @@ const BatchGetArticleKeys = z.object({
 });
 
 function queryCommands(commands: CapturedCommand[]): CapturedCommand[] {
-	return commands.filter((c) => c.name === "QueryCommand" && !c.input.ExpressionAttributeValues?.[":bookmarks"]);
+	return commands.filter(
+		(c) => c.name === "QueryCommand" && !c.input.ExpressionAttributeValues?.[":bookmarks"] && !isHighlightQuery(c.input),
+	);
+}
+
+function highlightQueries(commands: CapturedCommand[]): CapturedCommand[] {
+	return commands.filter((c) => c.name === "QueryCommand" && isHighlightQuery(c.input));
 }
 
 function countQueries(commands: CapturedCommand[]): CapturedCommand[] {
@@ -4300,6 +4310,129 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		const queries = queryCommands(commands);
 		expect(queries[0]?.input.Limit).toBe(21);
 		expect(queries[1]?.input.Select).toBe("COUNT");
+	});
+
+	describe("searched highlights and notes", () => {
+		const articleRowOf = (slug: string, overrides: Record<string, unknown> = {}) =>
+			savedArticleRow(slug, { routeId: ReaderArticleHashId.from(`https://example.com/${slug}`).value, ...overrides });
+
+		const highlightItem = (slug: string, words: { exact: string; note?: string; orderKey?: number }) => {
+			const highlightId = crypto.randomUUID();
+			return {
+				userId: USER,
+				url: `${HIGHLIGHT_KEY_PREFIX}example.com/${slug}/${highlightId}`,
+				highlightId,
+				highlightOf: `example.com/${slug}`,
+				prefix: "",
+				suffix: "",
+				start: 0,
+				end: words.exact.length,
+				anchoredContentHash: "hash",
+				anchorState: "anchored",
+				orderKey: 0,
+				createdAt: STORE_NOW.toISOString(),
+				updatedAt: STORE_NOW.toISOString(),
+				anchorRevision: 0,
+				...words,
+			};
+		};
+
+		it("reads the reader's highlights once for a word search, and never for a time or date filter", async () => {
+			const readsFor = async (filter: Parameters<typeof discovery>[0]) => {
+				const { client, commands } = createFakeClient({
+					QueryCommand: { default: { Items: [savedUserRow("a"), savedUserRow("b")] } },
+					BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("a"), savedArticleRow("b")] } } },
+				});
+				await initStore(client).findArticlesByUser({ userId: USER, discovery: discovery(filter) });
+				return highlightQueries(commands).map((query) => query.input.ExpressionAttributeValues);
+			};
+
+			expect(await readsFor({ q: "harbour" })).toEqual([{ ":userId": USER, ":prefix": HIGHLIGHT_KEY_PREFIX }]);
+			expect(await readsFor({ time: ["under-5"] })).toEqual([]);
+			expect(await readsFor({ saved: ["today"] })).toEqual([]);
+		});
+
+		it("returns the match of each row on the page, by article id", async () => {
+			const { client } = createFakeClient({
+				QueryCommand: {
+					default: { Items: [savedUserRow("title"), savedUserRow("note"), savedUserRow("description"), savedUserRow("quote")] },
+				},
+				BatchGetCommand: {
+					default: {
+						Responses: {
+							articles: [
+								articleRowOf("title", { title: "The harbour" }),
+								articleRowOf("note"),
+								articleRowOf("description", { excerpt: "Silt closed the harbour." }),
+								articleRowOf("quote"),
+							],
+						},
+					},
+				},
+				Highlights: {
+					default: {
+						Items: [
+							highlightItem("note", { exact: "a wall", note: "Ask Dad about the harbour" }),
+							highlightItem("quote", { exact: "the harbour lamps" }),
+						],
+					},
+				},
+			});
+
+			const result = await initStore(client).findArticlesByUser({
+				userId: USER,
+				pageSize: 3,
+				discovery: discovery({ q: "harbour" }),
+			});
+
+			assert(result.searchMatches, "a word search says where its rows matched");
+			expect(result.articles.map((article) => [article.url, result.searchMatches?.get(article.id.value)?.place])).toEqual([
+				["https://example.com/title", undefined],
+				["https://example.com/note", "note"],
+				["https://example.com/description", "description"],
+			]);
+			expect([result.total, result.searchMatches.get(ReaderArticleHashId.from("https://example.com/quote").value)]).toEqual([4, undefined]);
+		});
+
+		it("the port reads one article's highlights, and works for a pending bookmark with no shared row", async () => {
+			const submittedUrl = "https://example.com/pending";
+			const article = savedBookmarkFromRow(
+				savedUserRow("pending", {
+					url: bookmarkKey(USER, submittedUrl),
+					bookmark: { submittedUrl, attemptId: SaveAttemptIdSchema.parse("attempt"), status: "pending" },
+				}),
+				USER,
+			);
+			const { client, commands } = createFakeClient({
+				Highlights: {
+					default: {
+						Items: [
+							highlightItem("pending", { exact: "the lamps", orderKey: 2 }),
+							highlightItem("pending", { exact: "the harbour", note: "Ask Dad", orderKey: 1 }),
+						],
+					},
+				},
+			});
+
+			const text = await initStore(client).findSearchableText({ userId: USER, article });
+
+			expect(text).toEqual({
+				title: "Article from example.com",
+				siteLabel: "example.com",
+				destinationHost: "example.com",
+				description: "",
+				highlights: [
+					{ exact: "the harbour", note: "Ask Dad" },
+					{ exact: "the lamps" },
+				],
+			});
+			expect(commands.map((command) => command.name)).toEqual(["QueryCommand"]);
+			expect(highlightQueries(commands)[0]?.input.ExpressionAttributeValues).toEqual({
+				":userId": USER,
+				":prefix": `${HIGHLIGHT_KEY_PREFIX}example.com/pending/`,
+				":highlightOf": "example.com/pending",
+			});
+		});
 	});
 
 	describe("one filtered pass", () => {

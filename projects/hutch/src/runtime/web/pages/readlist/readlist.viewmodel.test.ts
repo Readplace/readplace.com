@@ -39,7 +39,8 @@ function toReadlistViewModel(
 const CARD_DEFAULTS = {
 	deleteAcknowledged: false,
 	filing: { readlists: [], saves: undefined },
-} satisfies Pick<ArticleViewModelParams, "deleteAcknowledged" | "filing">;
+	searchMatch: undefined,
+} satisfies Pick<ArticleViewModelParams, "deleteAcknowledged" | "filing" | "searchMatch">;
 
 function toReadlistArticleViewModel(
 	params: Omit<ArticleViewModelParams, keyof typeof CARD_DEFAULTS> & Partial<ArticleViewModelParams>,
