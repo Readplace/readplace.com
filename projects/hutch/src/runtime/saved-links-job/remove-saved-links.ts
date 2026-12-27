@@ -19,6 +19,7 @@ import type {
 	MoveNewsletterLinkToHold,
 } from "@packages/provider-contracts/article-store";
 import type { ListAllUserHighlights } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { ScheduleRemovedIssuesPurge } from "./schedule-removed-issues-purge";
 import { chunksOf, type RunSavedLinksJobAction, SAVED_LINKS_JOB_CHUNK_SIZE } from "./saved-links-job.types";
 
@@ -32,6 +33,7 @@ export function initRemoveSavedLinks(deps: {
 	forEachRemovableEmailPage: InboxEmailStore["forEachRemovableEmailPage"];
 	markEmailRemoved: InboxEmailStore["markEmailRemoved"];
 	scheduleRemovedIssuesPurge: ScheduleRemovedIssuesPurge;
+	deleteReadingPlace: DeleteReadingPlace;
 	publishEvent: PublishEvent;
 	now: () => Date;
 }): RunSavedLinksJobAction {
@@ -169,6 +171,7 @@ export function initRemoveSavedLinks(deps: {
 		for (const storedKey of params.storedKeys) {
 			const url = originals.get(storedKey);
 			assert(url, "a held link's article row carries its original URL");
+			await deps.deleteReadingPlace({ userId: params.userId, url });
 			await deps.publishEvent(LinkDequeuedEvent, { url, userId: params.userId });
 		}
 	}

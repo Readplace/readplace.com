@@ -181,6 +181,7 @@ import type {
 	ListArticleHighlights,
 	UpdateHighlightNote,
 } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace, SaveReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import { initCreateReaderHighlight } from "./web/shared/article-body/highlights/create-reader-highlight";
 import type { PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
@@ -554,6 +555,8 @@ export interface AppDependencies extends MetaMeasurement {
 	createHighlight: CreateHighlight;
 	deleteHighlight: DeleteHighlight;
 	updateHighlightNote: UpdateHighlightNote;
+	saveReadingPlace: SaveReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
 	assignSavedArticleToReadlist: AssignSavedArticleToReadlist;
 	saveReadlistArticle: SaveReadlistArticle;
 	moveReadlistArticles: MoveReadlistArticles;

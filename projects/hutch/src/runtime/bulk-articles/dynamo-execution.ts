@@ -10,6 +10,7 @@ import { computeVerificationStatus } from "@packages/domain/user";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import type { ListReadlistDefinitions, ListUserSavesForUrl } from "@packages/provider-contracts/article-store";
 import type { ListArticleHighlights } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace } from "@packages/provider-contracts/reading-places";
 import { LinkDequeuedEvent, LinkQueuedEvent } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import { namedOrigin, articleVersion, type BulkAction, BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, BulkSelection, SelectionTarget, selectionKey, targetKey } from "./selection";
@@ -90,6 +91,7 @@ export function initBulkExecution(deps: {
 	client: DynamoDBDocumentClient; userArticlesTable: string; articlesTable: string; usersTable: string;
 	findUserById: FindUserById; listUserSavesForUrl: ListUserSavesForUrl; listReadlistDefinitions: ListReadlistDefinitions; publishEvent: PublishEvent; now: () => Date;
 	listArticleHighlights: ListArticleHighlights;
+	deleteReadingPlace: DeleteReadingPlace;
 	schedulePrivateRelease: (jobId: string, marker: string, expiresAt: number) => Promise<void>;
 }) {
 	const table = deps.userArticlesTable;
@@ -112,7 +114,10 @@ export function initBulkExecution(deps: {
 			await deps.schedulePrivateRelease(job.id, canonicalRemovalKey(userId, item.target.key).url, item.expiresAt);
 		}
 		if (item.notice === "queued") await deps.publishEvent(LinkQueuedEvent, { userId, url });
-		else if (!(await deps.listUserSavesForUrl({ userId, url })).length) await deps.publishEvent(LinkDequeuedEvent, { userId, url });
+		else if (!(await deps.listUserSavesForUrl({ userId, url })).length) {
+			await deps.deleteReadingPlace({ userId, url });
+			await deps.publishEvent(LinkDequeuedEvent, { userId, url });
+		}
 		await transact([{ Update: {
 			TableName: table, Key: targetKey(job, item.target.key), UpdateExpression: "REMOVE notice", ConditionExpression: "notice = :notice",
 			ExpressionAttributeValues: { ":notice": item.notice },

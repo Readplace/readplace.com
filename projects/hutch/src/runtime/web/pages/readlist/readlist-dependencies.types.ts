@@ -66,6 +66,7 @@ import type {
 	ListArticleHighlights,
 	UpdateHighlightNote,
 } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace, SaveReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { CreateReaderHighlight } from "../../shared/article-body/highlights/create-reader-highlight";
 import type { PublishRemoveMyContent } from "@packages/provider-contracts/events";
@@ -178,6 +179,8 @@ export interface ReadlistDependencies {
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	deleteHighlight: DeleteHighlight;
 	updateHighlightNote: UpdateHighlightNote;
+	saveReadingPlace: SaveReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
 	createReaderHighlight: CreateReaderHighlight;
 	addArticleToReadlist: AddArticleToReadlist;
 	fileArticleIntoReadlist: FileArticleIntoReadlist;

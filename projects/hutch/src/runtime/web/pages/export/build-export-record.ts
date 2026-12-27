@@ -1,6 +1,7 @@
 import type {
 	DisplayableReadTime,
 	HeldLink,
+	ReadingPlace,
 	SavedArticle,
 } from "@packages/domain/article";
 import type { EngagementState, StarterPack } from "@packages/provider-contracts/engagement-starter";
@@ -21,6 +22,7 @@ export interface ExportArticle {
 	savedAt: string;
 	readAt: string | null;
 	highlights?: ExportHighlight[];
+	readingPlace?: Pick<ReadingPlace, "words">;
 }
 
 export function toExportArticle(article: SavedArticle): ExportArticle {

@@ -54,6 +54,7 @@ import {
 	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
+	initDeleteReadingPlaceUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
 	initSaveArticleAtReadlistTop, initSaveArticleFromUrl,
 } from "@packages/save-article";
@@ -398,6 +399,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	const articleDeletion = {
 		publishLinkDequeued: initPublishLinkDequeuedUnlessSavedElsewhere(deps),
 		deleteArticleHighlights: initDeleteArticleHighlightsUnlessSavedElsewhere(deps),
+		deleteReadingPlace: initDeleteReadingPlaceUnlessSavedElsewhere(deps),
 	};
 
 	const deleteArticleFromAllReadlists = (readlist: ReadlistSlug) => initDeleteArticleFromAllReadlists({

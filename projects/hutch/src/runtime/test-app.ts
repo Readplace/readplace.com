@@ -261,6 +261,8 @@ function flattenFixtureToAppDependencies(
 		createHighlight: fixture.highlights.createHighlight,
 		deleteHighlight: fixture.highlights.deleteHighlight,
 		updateHighlightNote: fixture.highlights.updateHighlightNote,
+		saveReadingPlace: fixture.readingPlaces.saveReadingPlace,
+		deleteReadingPlace: fixture.readingPlaces.deleteReadingPlace,
 		assignSavedArticleToReadlist: fixture.articleStore.assignSavedArticleToReadlist,
 		saveReadlistArticle: fixture.articleStore.saveReadlistArticle,
 		moveReadlistArticles: fixture.articleStore.moveReadlistArticles,

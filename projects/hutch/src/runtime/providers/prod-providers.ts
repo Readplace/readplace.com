@@ -31,6 +31,7 @@ import {
 	initDynamoDbReadlistFitOverrides,
 	initDynamoDbSavedArticleStore,
 	initDynamoDbHighlights,
+	initDynamoDbReadingPlaces,
 } from "@packages/article-store";
 import { CRAWL_PERSONAS, DEFAULT_CRAWL_HEADERS, fallbackLinkTarget, initCrawlFetch, initFetchRedirectHop, initFetchTrackerHop, initResolveAppleNewsStoryUrl } from "@packages/crawl-article";
 import { initExtractLinksFromPageUrl } from "@packages/extract-links-from-page";
@@ -213,6 +214,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 	const onboardingSignals = initOnboardingSignals({ client, onboardingTableName: onboardingTable, now: () => new Date() });
 	const articleStore = initDynamoDbSavedArticleStore({ client, rateLimitsTableName: rateLimitsTable, tableName: articlesTable, userArticlesTableName: userArticlesTable, logger, now: () => new Date() });
 	const highlights = initDynamoDbHighlights({ client, userArticlesTableName: userArticlesTable });
+	const readingPlaces = initDynamoDbReadingPlaces({ client, userArticlesTableName: userArticlesTable });
 	const queueDefinitions = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: userArticlesTable });
 	const readlistFitOverrides = initDynamoDbReadlistFitOverrides({ client, userArticlesTableName: userArticlesTable, now: () => new Date() });
 	const canonicalAlias = initCanonicalAliasStore({ client, tableName: articlesTable });
@@ -606,6 +608,8 @@ export function initProdProviders(input: { appOrigin: string }) {
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		saveReadingPlace: readingPlaces.saveReadingPlace,
+		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...queueDefinitions,
 		...readlistFitOverrides,
 		createReadlistDefinition: initReportReadlistCap({

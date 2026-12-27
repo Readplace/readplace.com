@@ -80,6 +80,7 @@ import { initInMemoryQueueEntryCreated } from "./providers/events/in-memory-queu
 import { initInMemoryLinkQueued } from "./providers/events/in-memory-link-queued";
 import { initInMemoryRelatedArticles } from "./providers/related-articles/in-memory-related-articles";
 import { initInMemoryHighlights } from "./providers/highlights/in-memory-highlights";
+import { initInMemoryReadingPlaces } from "./providers/reading-places/in-memory-reading-places";
 import { initInMemoryPastReads } from "./providers/related-articles/in-memory-past-reads";
 import { initInMemoryRelatedPassRequests } from "./providers/related-articles/in-memory-related-pass-requests";
 import { initInMemoryComputeRelatedPastReads } from "./providers/events/in-memory-compute-related-past-reads";
@@ -636,6 +637,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 		},
 		pastReads: pastReadsMemory,
 		highlights: initInMemoryHighlights(),
+		readingPlaces: initInMemoryReadingPlaces(),
 		freshness: { refreshArticleIfStale: createNoopRefreshArticleIfStale() },
 		oauth: {
 			oauthModel,

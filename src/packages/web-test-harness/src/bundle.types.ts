@@ -78,6 +78,12 @@ import type {
 	UpdateHighlightNote,
 	WriteHighlightAnchor,
 } from "@packages/provider-contracts/highlights";
+import type {
+	DeleteAllReadingPlaces,
+	DeleteReadingPlace,
+	LoadReadingPlaces,
+	SaveReadingPlace,
+} from "@packages/provider-contracts/reading-places";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type {
 	FindPastReads,
@@ -758,6 +764,13 @@ export interface HighlightsBundle {
 	bumpAnchorRevision: (params: { userId: UserId; url: string; highlightId: HighlightId }) => void;
 }
 
+export interface ReadingPlacesBundle {
+	saveReadingPlace: SaveReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
+	deleteAllReadingPlaces: DeleteAllReadingPlaces;
+	loadReadingPlaces: LoadReadingPlaces;
+}
+
 export interface RelatedArticlesBundle {
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
@@ -994,6 +1007,7 @@ export interface TestAppFixture {
 	summary: SummaryBundle;
 	relatedArticles: RelatedArticlesBundle;
 	highlights: HighlightsBundle;
+	readingPlaces: ReadingPlacesBundle;
 	pastReads: {
 		findPastReads: FindPastReads;
 		markPastReadsReady: MarkPastReadsReady;

@@ -5,6 +5,7 @@ export { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 export { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
 export { initDynamoDbReadlistFitOverrides } from "./dynamodb-readlist-fit-overrides";
 export { initDynamoDbHighlights } from "./dynamodb-highlights";
+export { initDynamoDbReadingPlaces } from "./dynamodb-reading-places";
 export { initDynamoDbHighlightAnchors } from "./dynamodb-highlight-anchors";
 export { initFindSavedArticleForLink } from "./find-saved-article-for-link";
 export { initDynamoDbArticleCrawl } from "./dynamodb-article-crawl";
