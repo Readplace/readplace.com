@@ -46,25 +46,25 @@ describe("importErrorMessageMapping", () => {
 
 	it("maps import_url_fetch_failed to the can't-fetch message", () => {
 		expect(importErrorMessageMapping({ error_code: "import_url_fetch_failed" })).toBe(
-			"We couldn't fetch that page. It might be down, blocking automated requests, or returned an error. If the page is slow, try saving its HTML and using the upload tab.",
+			"Readplace couldn't fetch that link. The site returned an error, or it might be down, slow or blocking automated requests. Check the link and try again. If it's a web page, you can also save its HTML and use the upload tab.",
 		);
 	});
 
-	it("maps import_url_unsupported to the non-HTML message", () => {
+	it("maps import_url_unsupported to the not-a-page-or-feed message", () => {
 		expect(importErrorMessageMapping({ error_code: "import_url_unsupported" })).toBe(
-			"That URL doesn't point at an HTML page. Paste a link to an article index or newsletter web view.",
+			"Readplace couldn't read that link as a web page or a feed. Paste a link to an article index, a newsletter web view, or an RSS or Atom feed.",
 		);
 	});
 
 	it("maps import_url_too_large to the too-large message", () => {
 		expect(importErrorMessageMapping({ error_code: "import_url_too_large" })).toBe(
-			"That page is too large to scan for links.",
+			"That page or feed is too large to scan for links. The limit is 5.2 MB. Paste a link to a smaller page or feed.",
 		);
 	});
 
 	it("maps import_url_no_links to the from-url no-links message", () => {
 		expect(importErrorMessageMapping({ error_code: "import_url_no_links" })).toBe(
-			"We couldn't find any outbound links on that page.",
+			"Readplace found no links to save on that page or in that feed. Paste a link to another page or feed.",
 		);
 	});
 
