@@ -404,6 +404,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			};
 	const crawlStore = initInMemoryArticleCrawl({ now: () => new Date() });
 	const summaryStore = initInMemoryGeneratedSummary({ findItemOwner: articleStore.findItemOwner });
+	articleStore.readSummariesFrom(summaryStore.findGeneratedSummary);
 	const { publishStaleCheckRequested } = initInMemoryStaleCheckRequested({ logger: consoleLogger });
 	const extractPdf = createPdfDeferralStub(publishStaleCheckRequested);
 	const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });

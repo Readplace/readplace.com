@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { SenderSelectionSchema, type SavedArticle, type SenderSelection } from "@packages/domain/article";
+import { SenderSelectionSchema, StoredGeneratedContentAccessSchema, type SavedArticle, type SenderSelection } from "@packages/domain/article";
 
 import { BULK_ARTICLE_JOB_PREFIX as BULK_PREFIX } from "@packages/article-store";
 export const BULK_CHUNK_SIZE = 32;
@@ -20,7 +20,7 @@ const PREVIEW_RENEWAL_SECONDS = 3600;
 const CONFIRMATION_WINDOW_SECONDS = 24 * 60 * 60;
 export const SelectionSpec = z.object({
 	origin: z.object({ slug: HomeReadlistSlugSchema, label: z.string(), createdAt: z.iso.datetime().optional() }).optional(),
-	discovery: z.object({ q: z.string().max(200).optional(), time: z.array(z.string()), saved: z.array(z.string()) }).optional(),
+	discovery: z.object({ q: z.string().max(200).optional(), time: z.array(z.string()), saved: z.array(z.string()), generatedContent: StoredGeneratedContentAccessSchema }).optional(),
 	source: z.enum(["all", "picked", "sender", "bulk", "unknown"]),
 	sender: z.string().max(320).optional(),
 	senders: SenderSelectionSchema.optional(),

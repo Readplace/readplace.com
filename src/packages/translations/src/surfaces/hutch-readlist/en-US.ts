@@ -183,7 +183,8 @@ export const enUS = {
 		},
 	},
 	readlistSearch: {
-		label: "Search this readlist tab by title, site, description, highlight or note",
+		label: "Search this readlist tab by title, site, description, summary, highlight or note",
+		labelWithoutSummary: "Search this readlist tab by title, site, description, highlight or note",
 		filters: "Filters",
 		filtersTicked: "Filters ({count})",
 		readingTime: "Reading time",
@@ -209,6 +210,7 @@ export const enUS = {
 	searchMatch: {
 		note: "Your note:",
 		highlight: "Your highlight:",
+		summary: "Summary:",
 	},
 	readlistOffline: {
 		download: "Download unread for offline",

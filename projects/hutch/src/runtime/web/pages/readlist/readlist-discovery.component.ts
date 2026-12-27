@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { READ_TIME_BUCKETS, SAVED_WINDOWS, type SenderSelection } from "@packages/domain/article";
+import { type GeneratedContentAccess, READ_TIME_BUCKETS, SAVED_WINDOWS, type SenderSelection } from "@packages/domain/article";
 import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
@@ -115,6 +115,7 @@ export interface ReadlistDiscoveryDisplayModel {
 	senderChoices?: SenderChoices;
 	loadedSenders: boolean;
 	cancelHref: string;
+	searchLabel: string;
 	query: string | undefined;
 	filterLabel: string;
 	filterStateClass: string;
@@ -160,6 +161,7 @@ function hiddenFieldsOf(href: string): HiddenField[] {
 export function buildReadlistDiscovery(input: {
 	filters: ReadlistUrlState;
 	tabHoldsRows: boolean;
+	generatedContent: GeneratedContentAccess;
 	sourcesEligible?: boolean;
 	openDrawer?: boolean;
 	senders?: string[];
@@ -194,6 +196,7 @@ export function buildReadlistDiscovery(input: {
 		senderChoices: input.sourcesEligible && newsletters ? senderChoicesOf({ applied: input.filters.senders, loaded: input.senders }) : undefined,
 		loadedSenders: input.senders !== undefined,
 		cancelHref: withInternalTracking(`${buildReadlistUrl(input.filters)}#readlist-filter-button`, { source: "queue-filter-drawer", content: "close" }),
+		searchLabel: input.generatedContent === "withheld" ? t("readlistSearch.labelWithoutSummary") : t("readlistSearch.label"),
 		query: discovery.q,
 		filterLabel: ticked === 0 ? t("readlistSearch.filters") : t("readlistSearch.filtersTicked", { count: ticked }),
 		filterStateClass: ticked === 0 ? FILTER_STATE_CLASSES.idle : FILTER_STATE_CLASSES.active,

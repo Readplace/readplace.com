@@ -4,6 +4,7 @@ import type {
 	ArticleDiscoveryQuery,
 	ArticleMetadata,
 	ArticleStatus,
+	GeneratedContentAccess,
 	PersonalPickRequest,
 	PersonalReadlist,
 	SaveProvenance,
@@ -117,6 +118,7 @@ export interface FindArticlesResult {
 export type FindSearchableText = (params: {
 	userId: UserId;
 	article: SavedArticle;
+	generatedContent: GeneratedContentAccess;
 }) => Promise<SearchableText>;
 
 export type SaveArticle = (

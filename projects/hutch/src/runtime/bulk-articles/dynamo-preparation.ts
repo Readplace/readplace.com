@@ -25,11 +25,13 @@ export function initBulkPreparation(deps: {
 		const personal = spec.origin?.slug === HAND_PICKED_SCOPE;
 		const partition = named ? readlistPartitionValue({ userId, readlist: named.slug }) : userId;
 		const cursor = Cursor.parse(job.cursor ? JSON.parse(job.cursor) : {});
-		const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(job.createdAt) });
+		const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(job.createdAt), generatedContent: spec.discovery.generatedContent });
 		const targets: SelectionTarget[] = [];
 		async function isDiscovered(article: SavedArticle) {
 			if (!discovery) return true;
-			const text = discovery.terms.length > 0 ? await deps.findSearchableText({ userId, article }) : searchableTextOf({ article, highlights: [] });
+			const text = discovery.terms.length > 0
+				? await deps.findSearchableText({ userId, article, generatedContent: discovery.generatedContent })
+				: searchableTextOf({ article, highlights: [], summary: undefined });
 			return matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discovery);
 		}
 		async function collect(id: ReaderArticleHashId) {

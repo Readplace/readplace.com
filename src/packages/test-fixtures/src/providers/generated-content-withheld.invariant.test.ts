@@ -1,4 +1,4 @@
-import { ANONYMOUS_VIEWER, SUMMARY_WITHHELD_REASON, generatedContentAccessFor } from "@packages/domain/article";
+import { ANONYMOUS_VIEWER, MinutesSchema, SUMMARY_WITHHELD_REASON, generatedContentAccessFor } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { initInMemoryArticleCrawl } from "./article-crawl/in-memory-article-crawl";
 import { initInMemoryClaimResolutionOnView } from "./article-crawl/in-memory-resolution-on-view";
@@ -47,6 +47,27 @@ describe("generated content withheld from a viewer in mainland China", () => {
 		const result = await claim({ url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER, generatedContent: WITHHELD, readerOpenedAttemptId: undefined });
 
 		expect(result).toMatchObject({ kind: "claimed", summary: WITHHELD_SUMMARY });
+		expect(JSON.stringify(result)).not.toContain(SENTINEL);
+	});
+
+	it("findSearchableText hands over the withheld skip for a ready summary", async () => {
+		const articleStore = initInMemoryArticleStore();
+		const summary = initInMemoryGeneratedSummary({ findItemOwner: articleStore.findItemOwner });
+		articleStore.readSummariesFrom(summary.findGeneratedSummary);
+		const { saved } = await articleStore.saveArticle({
+			userId: USER_ID,
+			url: URL,
+			metadata: { title: "Title", siteName: "Example", excerpt: "", wordCount: 100 },
+			estimatedReadTime: MinutesSchema.parse(1),
+			provenance: { kind: "web" },
+			savedAt: AT,
+			saveTrigger: "manual",
+		});
+		await summary.markSummaryReady({ url: URL, summary: SENTINEL, excerpt: SENTINEL });
+
+		const result = await articleStore.findSearchableText({ userId: USER_ID, article: saved, generatedContent: WITHHELD });
+
+		expect(result.summary).toEqual(WITHHELD_SUMMARY);
 		expect(JSON.stringify(result)).not.toContain(SENTINEL);
 	});
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readlistPartitionValue } from "@packages/article-store";
-import { MinutesSchema, personalReadlistPartition, ReaderArticleHashId, type SavedArticle, searchableTextOf } from "@packages/domain/article";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, type GeneratedContentAccess, generatedContentAccessFor, MinutesSchema, personalReadlistPartition, ReaderArticleHashId, type SavedArticle, searchableTextOf } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import type { DynamoDBDocumentClient } from "@packages/storage-client";
@@ -59,7 +59,7 @@ function harness(input: { pages: Page[]; articles: SavedArticle[]; readlistArtic
 	const queries: Input[] = [];
 	const lookups: string[] = [];
 	const readlistLookups: string[] = [];
-	const textReads: string[] = [];
+	const textReads: [string, GeneratedContentAccess][] = [];
 	const client = {
 		send: (async (command: { constructor: { name: string }; input: Input }) => {
 			assert.equal(command.constructor.name, "QueryCommand");
@@ -79,9 +79,9 @@ function harness(input: { pages: Page[]; articles: SavedArticle[]; readlistArtic
 			readlistLookups.push(id.value);
 			return readlistArticles.get(id.value) ?? null;
 		},
-		findSearchableText: async ({ article: saved }) => {
-			textReads.push(saved.id.value);
-			return searchableTextOf({ article: saved, highlights: [] });
+		findSearchableText: async ({ article: saved, generatedContent }) => {
+			textReads.push([saved.id.value, generatedContent]);
+			return searchableTextOf({ article: saved, highlights: [], summary: undefined });
 		},
 	});
 	return { prepare, queries, lookups, readlistLookups, textReads };
@@ -268,7 +268,8 @@ describe("initBulkPreparation", () => {
 		assert.equal(result.targets[0]?.picked, true);
 	});
 
-	it("reads an article's searchable text only when words were typed and every other condition passed", async () => {
+	it("reads an article's searchable text only when words were typed and every other condition passed, with the reader's own access", async () => {
+		const withheld = generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined });
 		const items = [row("example.org/harbour"), row("example.org/lamps"), row("example.org/read-harbour")];
 		const articles = [
 			article("example.org/harbour"),
@@ -281,11 +282,11 @@ describe("initBulkPreparation", () => {
 			return { urls: urls(result), textReads };
 		};
 
-		assert.deepEqual(await search({ q: "harbour", time: [], saved: [] }), {
+		assert.deepEqual(await search({ q: "harbour", time: [], saved: [], generatedContent: withheld }), {
 			urls: ["https://example.org/harbour"],
-			textReads: [idOf("example.org/harbour"), idOf("example.org/lamps")],
+			textReads: [[idOf("example.org/harbour"), withheld], [idOf("example.org/lamps"), withheld]],
 		});
-		assert.deepEqual(await search({ time: ["5-10"], saved: [] }), {
+		assert.deepEqual(await search({ time: ["5-10"], saved: [], generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }), {
 			urls: ["https://example.org/harbour", "https://example.org/lamps"],
 			textReads: [],
 		});

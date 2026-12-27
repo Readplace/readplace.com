@@ -250,7 +250,6 @@ export {
 	type SearchMatch,
 	type SearchMatches,
 	type SearchMatchPiece,
-	type SearchMatchPlace,
 } from "./search-match";
 export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
@@ -285,6 +284,7 @@ export {
 export {
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	SUMMARY_WITHHELD_REASON,
+	StoredGeneratedContentAccessSchema,
 	generatedContentAccessFor,
 	generatedContentAccessForRecipient,
 	parseStorefrontCountryCode,

@@ -145,15 +145,18 @@ export function toReadlistCardDisplayModel(
 		});
 	const toAction = (action: ArticleAction) => toDesignAction(action, { isProcessing, articleId: article.id });
 	const readTimeLabel = article.kindLabel ?? article.readTime?.label ?? "";
+	const excerptLine = article.matchLine ?? {
+		pieces: article.excerpt ? [{ text: article.excerpt, matched: false }] : [],
+		clamped: article.excerptSource === "parsed",
+	};
 	return {
 		...article,
 		suggestionHiddenClass:
 			article.suggestionLabel === undefined ? " readlist-article__suggestion--hidden" : "",
 		titleLinkUrl: openReaderLink("open-article-title"),
 		excerptLinkUrl: openReaderLink("open-article-excerpt"),
-		excerptPieces: article.matchLine ?? (article.excerpt ? [{ text: article.excerpt, matched: false }] : []),
-		excerptClampClass:
-			article.matchLine || article.excerptSource === "parsed" ? " readlist-article__excerpt--clamped" : "",
+		excerptPieces: excerptLine.pieces,
+		excerptClampClass: excerptLine.clamped ? " readlist-article__excerpt--clamped" : "",
 		isFirst: options.isFirst,
 		cardStatus: isProcessing ? "pending" : "terminal",
 		processingHiddenClass: isProcessing ? "" : " readlist-article__processing--hidden",

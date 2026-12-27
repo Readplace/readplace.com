@@ -552,6 +552,7 @@ export function createTestApp(
 		},
 		events: passwordResetRefusalEvents,
 	};
+	fixture.articleStore.readSummariesFrom(fixture.summary.findGeneratedSummary);
 	const app = express()
 		.disable("x-powered-by")
 		.use(createViewerIdentityMiddleware({ edgeSecret: TEST_EDGE_SECRET }))

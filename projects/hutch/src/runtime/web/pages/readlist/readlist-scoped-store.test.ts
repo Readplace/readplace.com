@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MinutesSchema, newSaveAttemptId, resolveArticleDiscovery } from "@packages/domain/article";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, newSaveAttemptId, resolveArticleDiscovery } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
@@ -188,7 +188,7 @@ describe("readlistScopedStore picked in a named readlist", () => {
 	it("reads candidates from page one in groups of 32 without asking the readlist for its total", async () => {
 		const { store, calls, deps } = subject();
 		await seed(store, 3, [2]);
-		const discovery = { terms: [], readTimeRanges: [], savedAtRanges: [] };
+		const discovery = { terms: [], generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readTimeRanges: [], savedAtRanges: [] };
 		const scoped = readlistScopedStore(deps, named, "picked");
 
 		await scoped.findArticlesByUser({ userId, status: "unread", sort: "savedAt", order: "desc", page: 4, pageSize: 5, excludeContent: true, includeTotal: true, discovery });
@@ -201,7 +201,7 @@ describe("readlistScopedStore picked in a named readlist", () => {
 	});
 
 	describe("a word search", () => {
-		const discovery = resolveArticleDiscovery({ q: "harbour", time: [], saved: [], now: new Date("2026-12-02T00:00:00.000Z") });
+		const discovery = resolveArticleDiscovery({ q: "harbour", time: [], saved: [], now: new Date("2026-12-02T00:00:00.000Z"), generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 		const seedDescribed = async (store: ReturnType<typeof initInMemoryArticleStore>, count: number) => {
 			for (let position = 1; position <= count; position++) {
 				await save(store, `https://example.com/${position}`, new Date(Date.UTC(2026, 11, 1) - position * 60_000), `Quay ${position} of the harbour`);

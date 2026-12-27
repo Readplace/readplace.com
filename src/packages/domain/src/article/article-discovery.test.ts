@@ -10,6 +10,7 @@ import {
 	resolveArticleDiscovery,
 } from "./article-discovery";
 import { articleDestinationUrl, articleDisplayMetadata } from "./article-site";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "./generated-content";
 import { MinutesSchema } from "./article.schema";
 import type { SavedArticle } from "./article.types";
 import { ReaderArticleHashId } from "./reader-article-hash-id";
@@ -56,10 +57,10 @@ function savedArticle(input: {
 }
 
 const query = (input: Partial<Parameters<typeof resolveArticleDiscovery>[0]>) =>
-	resolveArticleDiscovery({ time: [], saved: [], now: NOW, ...input });
+	resolveArticleDiscovery({ time: [], saved: [], now: NOW, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, ...input });
 
 const candidateOf = (article: SavedArticle) =>
-	discoveryCandidateOf({ article, text: searchableTextOf({ article, highlights: [] }) });
+	discoveryCandidateOf({ article, text: searchableTextOf({ article, highlights: [], summary: undefined }) });
 
 const matches = (article: SavedArticle, discovery: ReturnType<typeof query>) =>
 	matchesArticleDiscovery(candidateOf(article), discovery);
@@ -109,7 +110,7 @@ describe("matchesSavedAtRanges", () => {
 	});
 
 	it("passes a saved date inside any one of the ranges and fails one outside all of them", () => {
-		const ranges = resolveArticleDiscovery({ time: [], saved: ["today", "older"], now: NOW }).savedAtRanges;
+		const ranges = query({ saved: ["today", "older"] }).savedAtRanges;
 
 		assert.equal(matchesSavedAtRanges(savedAgo(1000), ranges), true);
 		assert.equal(matchesSavedAtRanges(savedAgo(31 * DAY_MS), ranges), true);
@@ -119,16 +120,16 @@ describe("matchesSavedAtRanges", () => {
 
 describe("discoveryNeedsArticle", () => {
 	it("needs the article for search terms or a reading time, and not for saved date alone", () => {
-		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ q: "deflate", time: [], saved: [], now: NOW })), true);
-		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: ["under-5"], saved: [], now: NOW })), true);
-		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: [], saved: ["week"], now: NOW })), false);
-		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: [], saved: [], now: NOW })), false);
+		assert.equal(discoveryNeedsArticle(query({ q: "deflate" })), true);
+		assert.equal(discoveryNeedsArticle(query({ time: ["under-5"] })), true);
+		assert.equal(discoveryNeedsArticle(query({ saved: ["week"] })), false);
+		assert.equal(discoveryNeedsArticle(query({})), false);
 	});
 });
 
 describe("resolveArticleDiscovery", () => {
 	it("resolves the saved windows against the clock it is given", () => {
-		assert.deepEqual(resolveArticleDiscovery({ time: [], saved: ["today"], now: NOW }).savedAtRanges, [
+		assert.deepEqual(query({ saved: ["today"] }).savedAtRanges, [
 			{ from: new Date("2026-10-09T12:00:00.000Z") },
 		]);
 	});

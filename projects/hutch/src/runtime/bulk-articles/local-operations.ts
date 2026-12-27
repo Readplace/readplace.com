@@ -108,7 +108,7 @@ export function initLocalBulkOperations(deps: {
 				const list: FindArticlesByUser = origin ? query => deps.articles.findReadlistArticles({ ...query, readlist: origin.slug }) : deps.articles.findArticlesByUser;
 				const senders = spec.source === "sender" ? selectedSenders(spec) : undefined;
 				assert(spec.source !== "sender" || senders, "a sender job always names its senders");
-				const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(current.createdAt) });
+				const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(current.createdAt), generatedContent: spec.discovery.generatedContent });
 				let page = current.cursor ? Number(current.cursor) : 1;
 				while (current?.state === "preparing") {
 					const rows = await list({ userId, status: spec.status, page, pageSize: BULK_CHUNK_SIZE, order: spec.order,

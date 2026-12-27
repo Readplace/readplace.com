@@ -10,6 +10,7 @@ import {
 	savedFromHostExcerpt,
 } from "./article-site";
 import type { SavedArticle } from "./article.types";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, generatedContentAccessFor } from "./generated-content";
 import { type Highlight, HighlightIdSchema } from "./highlight/highlight";
 import { ANONYMOUS_VIEWER } from "./private-item-access";
 import { ReaderArticleHashId } from "./reader-article-hash-id";
@@ -21,6 +22,7 @@ import {
 	searchMatchOf,
 	startsWordIn,
 } from "./search-match";
+import { type GeneratedSummary, shownSummary } from "./shown-summary";
 
 const NOW = new Date("2026-12-27T12:00:00.000Z");
 
@@ -84,12 +86,25 @@ function highlight(input: {
 	};
 }
 
-type Row = Parameters<typeof savedArticle>[0] & { highlights?: readonly Highlight[] };
+type Row = Parameters<typeof savedArticle>[0] & { highlights?: readonly Highlight[]; summary?: GeneratedSummary };
 
-const textOf = ({ highlights = [], ...article }: Row) =>
-	searchableTextOf({ article: savedArticle(article), highlights });
+function textOf({ highlights = [], summary, ...input }: Row) {
+	const article = savedArticle(input);
+	return searchableTextOf({
+		article,
+		highlights,
+		summary: shownSummary({
+			url: article.url,
+			summary,
+			viewer: ANONYMOUS_VIEWER,
+			ownerUserId: undefined,
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+		}),
+	});
+}
 
-const discoveryOf = (q: string) => resolveArticleDiscovery({ q, time: [], saved: [], now: NOW });
+const discoveryOf = (q: string) =>
+	resolveArticleDiscovery({ q, time: [], saved: [], now: NOW, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 const finds = (row: Row, q: string) =>
 	matchesArticleDiscovery(
@@ -100,10 +115,19 @@ const finds = (row: Row, q: string) =>
 const matchOf = (row: Row, q: string): SearchMatch | undefined =>
 	searchMatchOf({ text: textOf(row), terms: discoveryOf(q).terms });
 
+const marked = (pieces: SearchMatch["pieces"]) =>
+	pieces.map((piece) => (piece.matched ? `[${piece.text}]` : piece.text)).join("");
+
 function lineOf(row: Row, q: string): string {
 	const match = matchOf(row, q);
 	assert(match, "the search must match outside the title, site and host");
-	return match.pieces.map((piece) => (piece.matched ? `[${piece.text}]` : piece.text)).join("");
+	return marked(match.pieces);
+}
+
+function sentenceOf(row: Row, q: string): string {
+	const match = matchOf(row, q);
+	assert(match?.place === "summary", "the search must match in the summary");
+	return marked(match.sentence);
 }
 
 const NOTE_ABOUT_THE_WALL = "Ask Dad about the harbour wall story";
@@ -150,11 +174,49 @@ describe("which places a typed word may match", () => {
 		assert.equal(finds({ highlights }, "amps"), false);
 	});
 
-	it("needs every typed word, each in any place", () => {
-		const row = { title: "The old town", excerpt: "Silt closed it.", highlights: [highlight({ exact: "the harbour" })] };
+	it("finds the start of a word in a summary and in its teaser", () => {
+		const summary = { status: "ready", summary: "The airport moved.", excerpt: "Why the lamps went out" } as const;
 
-		assert.equal(finds(row, "town silt harbour"), true);
-		assert.equal(finds(row, "town silt lamps"), false);
+		assert.equal(finds({ summary }, "airp"), true);
+		assert.equal(finds({ summary }, "port"), false);
+		assert.equal(finds({ summary }, "lamps"), true);
+		assert.equal(finds({ summary }, "amps"), false);
+	});
+
+	it.each<{ name: string; summary: GeneratedSummary }>([
+		{ name: "pending", summary: { status: "pending" } },
+		{ name: "failed", summary: { status: "failed", reason: "harbour" } },
+		{ name: "skipped", summary: { status: "skipped", reason: "harbour" } },
+	])("finds nothing in a summary that is $name", ({ summary }) => {
+		assert.equal(finds({ summary }, "harbour"), false);
+		assert.equal(matchOf({ summary }, "harbour"), undefined);
+	});
+
+	it("finds nothing in a summary withheld from a reader in China mainland", () => {
+		const article = savedArticle({});
+		const summary = shownSummary({
+			url: article.url,
+			summary: { status: "ready", summary: "The harbour moved." },
+			viewer: ANONYMOUS_VIEWER,
+			ownerUserId: undefined,
+			generatedContent: generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined }),
+		});
+		const text = searchableTextOf({ article, highlights: [], summary });
+
+		assert.equal(matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discoveryOf("harbour")), false);
+		assert.equal(searchMatchOf({ text, terms: ["harbour"] }), undefined);
+	});
+
+	it("needs every typed word, each in any place", () => {
+		const row = {
+			title: "The old town",
+			excerpt: "Silt closed it.",
+			highlights: [highlight({ exact: "the harbour" })],
+			summary: { status: "ready", summary: "It moved twice." } as const,
+		};
+
+		assert.equal(finds(row, "town silt harbour twice"), true);
+		assert.equal(finds(row, "town silt harbour lamps"), false);
 	});
 
 	it("never lets a typed word span two places", () => {
@@ -210,14 +272,25 @@ describe("which place the match line names", () => {
 		assert.equal(matchOf({ title: "Harbour", excerpt: "Silt closed it." }, "harbour lamps"), undefined);
 	});
 
-	it("prefers the note, then the highlight, then the description on a tie", () => {
+	it("prefers the note, then the highlight, then the summary, then the description on a tie", () => {
 		const excerpt = "The harbour in the description";
+		const summary = { status: "ready", summary: "The harbour in the summary." } as const;
 		const quoted = highlight({ exact: "the harbour in the quote" });
 		const noted = highlight({ exact: "nothing", note: "the harbour in the note" });
 
-		assert.equal(matchOf({ excerpt, highlights: [quoted, noted] }, "harbour")?.place, "note");
-		assert.equal(matchOf({ excerpt, highlights: [quoted] }, "harbour")?.place, "highlight");
+		assert.equal(matchOf({ excerpt, summary, highlights: [quoted, noted] }, "harbour")?.place, "note");
+		assert.equal(matchOf({ excerpt, summary, highlights: [quoted] }, "harbour")?.place, "highlight");
+		assert.equal(matchOf({ excerpt, summary }, "harbour")?.place, "summary");
 		assert.equal(matchOf({ excerpt }, "harbour")?.place, "description");
+	});
+
+	it("counts the words of a summary and its teaser as one place", () => {
+		const row = {
+			highlights: [highlight({ exact: "the harbour" })],
+			summary: { status: "ready", summary: "The harbour moved.", excerpt: "Why the lamps went out" } as const,
+		};
+
+		assert.equal(matchOf(row, "harbour lamps")?.place, "summary");
 	});
 
 	it("prefers the place with the most of the words the title, site and host lack", () => {
@@ -361,6 +434,55 @@ describe("the passage the match line quotes", () => {
 		const note = `${family.repeat(30)}港`;
 
 		assert.equal(lineOf({ highlights: [highlight({ exact: "x", note })] }, "港"), `…${family.repeat(20)}[港]`);
+	});
+});
+
+describe("the sentence of a summary the match line quotes", () => {
+	const ready = (summary: string, excerpt?: string): Row => ({
+		summary: { status: "ready", summary, ...(excerpt === undefined ? {} : { excerpt }) },
+	});
+
+	it("quotes the whole sentence, however long, and cuts only the passage", () => {
+		const long = `The harbour ${Array.from({ length: 60 }, () => "word").join(" ")} and the lamps.`;
+		const row = ready(`Nothing happened first. ${long} Nothing happened after.`);
+
+		assert.equal(sentenceOf(row, "harbour lamps"), long.replace("harbour", "[harbour]").replace("lamps", "[lamps]"));
+		assert.equal(lineOf(row, "harbour lamps").startsWith("…happened first. The [harbour] word"), true);
+		assert.equal(lineOf(row, "harbour lamps").endsWith("word…"), true);
+	});
+
+	it("quotes the sentence with the most typed words, then the earliest", () => {
+		const row = ready("The harbour moved. The lamps and the harbour stayed. The harbour lamps went out.");
+
+		assert.equal(sentenceOf(row, "harbour"), "The [harbour] moved.");
+		assert.equal(sentenceOf(row, "harbour lamps"), "The [lamps] and the [harbour] stayed.");
+	});
+
+	it("quotes the summary before its teaser, unless a sentence of the teaser holds more typed words", () => {
+		const row = ready("The harbour moved. The lamps stayed.", "Lamps on the harbour, and why");
+
+		assert.equal(sentenceOf(row, "harbour"), "The [harbour] moved.");
+		assert.equal(sentenceOf(row, "harbour lamps"), "[Lamps] on the [harbour], and why");
+		assert.equal(lineOf(row, "harbour lamps"), "[Lamps] on the [harbour], and why");
+	});
+
+	it("counts a typed word the title has, and never quotes a sentence for that word alone", () => {
+		const row = { title: "The town", ...ready("The town slept. The harbour moved. The harbour of the town moved.") };
+
+		assert.equal(sentenceOf(row, "town harbour"), "The [harbour] of the [town] moved.");
+		assert.equal(sentenceOf({ title: "The town", ...ready("The town slept. The harbour moved.") }, "town harbour"), "The [harbour] moved.");
+	});
+
+	it("ends a sentence at a line break", () => {
+		assert.equal(sentenceOf(ready("The old town\nThe harbour wall\nThe lamps"), "harbour"), "The [harbour] wall");
+	});
+
+	it("quotes on to the end of the match when a typed word runs over the end of a sentence", () => {
+		assert.equal(sentenceOf(ready("It works on Yahoo!Mail today. The end."), "yahoo!mail"), "It works on [Yahoo!Mail] today.");
+	});
+
+	it("quotes a Japanese sentence whole", () => {
+		assert.equal(sentenceOf(ready("町は静かだった。港町は二度動いた。灯りは消えた。"), "港町"), "[港町]は二度動いた。");
 	});
 });
 

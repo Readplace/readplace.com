@@ -692,12 +692,15 @@ describe("renderReadlistCard", () => {
 		expect(excerpt.classList.contains("readlist-article__excerpt--clamped")).toBe(false);
 	});
 
-	it("shows where a search matched in place of the excerpt, clamped, with the found words marked", () => {
-		const matchLine = [
-			{ text: "Your note: Ask Dad about the ", matched: false },
-			{ text: "<harbour>", matched: true },
-			{ text: " wall", matched: false },
-		];
+	it.each([{ clamped: true }, { clamped: false }])("shows where a search matched in place of the excerpt, the found words marked (clamped: $clamped)", ({ clamped }) => {
+		const matchLine = {
+			pieces: [
+				{ text: "Your note: Ask Dad about the ", matched: false },
+				{ text: "<harbour>", matched: true },
+				{ text: " wall", matched: false },
+			],
+			clamped,
+		};
 		const linesFor = [makeViewModel({ matchLine }), makeViewModel({ matchLine, excerpt: "" })].map((vm) =>
 			parse(renderReadlistCard(display(vm, { isFirst: false }))).querySelector("[data-test-article-excerpt]"),
 		);
@@ -706,7 +709,7 @@ describe("renderReadlistCard", () => {
 			assert(line, "the match line must be rendered whether or not the article has an excerpt");
 			expect(line.textContent).toBe("Your note: Ask Dad about the <harbour> wall");
 			expect(Array.from(line.querySelectorAll("strong.readlist-article__match"), (match) => match.textContent)).toEqual(["<harbour>"]);
-			expect(line.classList.contains("readlist-article__excerpt--clamped")).toBe(true);
+			expect(line.classList.contains("readlist-article__excerpt--clamped")).toBe(clamped);
 			expect(line.getAttribute("tabindex")).toBe("-1");
 		}
 	});

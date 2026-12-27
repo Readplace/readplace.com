@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SavedArticle } from "./article.types";
 import { readTimeMinutes } from "./displayable-read-time";
+import type { GeneratedContentAccess } from "./generated-content";
 import { normalizeForSearch, type SearchableText, termsMissingFrom } from "./search-match";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -61,6 +62,7 @@ interface SavedAtRange {
 
 export interface ArticleDiscoveryQuery {
 	terms: readonly string[];
+	generatedContent: GeneratedContentAccess;
 	readTimeRanges: readonly MinutesRange[];
 	savedAtRanges: readonly SavedAtRange[];
 }
@@ -86,9 +88,11 @@ export function resolveArticleDiscovery(input: {
 	time: readonly ReadTimeBucketId[];
 	saved: readonly SavedWindowId[];
 	now: Date;
+	generatedContent: GeneratedContentAccess;
 }): ArticleDiscoveryQuery {
 	return {
 		terms: searchTerms(input.q),
+		generatedContent: input.generatedContent,
 		readTimeRanges: READ_TIME_BUCKETS.filter((bucket) => input.time.includes(bucket.id)),
 		savedAtRanges: SAVED_WINDOWS.filter((window) => input.saved.includes(window.id)).map((window) =>
 			savedAtRangeOf(window, input.now),

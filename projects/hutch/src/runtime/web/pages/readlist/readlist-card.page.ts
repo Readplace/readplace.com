@@ -167,7 +167,7 @@ export function initReadlistCardRoutes(
 		const tab = tabQuery(urlState.tab);
 		const order = urlState.order ?? tab.defaultOrder;
 		const pageSize = readlistPageSizeForClient(req.oauthClientId);
-		const discovery = storeDiscoveryOf(urlState);
+		const discovery = storeDiscoveryOf(req, urlState);
 		const probePage = (page: number) =>
 			store.findArticlesByUser({
 				userId,
@@ -244,11 +244,12 @@ export function initReadlistCardRoutes(
 		}
 
 		const searched = wantsSiren(req) ? findArticlesOf(req.query)?.discovery : parseReadlistUrl(req.query).discovery;
-		const terms = storeDiscoveryOf({ discovery: searched })?.terms ?? [];
+		const generatedContent = generatedContentOf(req);
+		const terms = storeDiscoveryOf(req, { discovery: searched })?.terms ?? [];
 		const [searchMatch, crawl, summary, readerProvenance] = await Promise.all([
-			terms.length > 0 ? deps.findSearchableText({ userId, article }).then((text) => searchMatchOf({ text, terms })) : undefined,
+			terms.length > 0 ? deps.findSearchableText({ userId, article, generatedContent }).then((text) => searchMatchOf({ text, terms })) : undefined,
 			article.bookmark === undefined ? deps.findArticleCrawlStatus(article.url) : undefined,
-			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }) : undefined,
+			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent }) : undefined,
 			deps.resolveReaderProvenance(article.provenance),
 		]);
 		if (wantsSiren(req)) {

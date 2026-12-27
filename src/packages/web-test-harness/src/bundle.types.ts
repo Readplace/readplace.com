@@ -639,6 +639,7 @@ export interface ArticleStoreBundle {
 	recordTranscriptOutcome: RecordTranscriptOutcome;
 	setArticleEnclosure: SetArticleEnclosure;
 	findSearchableText: FindSearchableText;
+	readSummariesFrom: (findGeneratedSummary: FindGeneratedSummary) => void;
 	readContent: ContentProvider;
 	writeContent: (params: { url: string; content: string }) => Promise<void>;
 	readArticleImage: ReadArticleImage;

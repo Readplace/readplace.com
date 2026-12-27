@@ -1,3 +1,4 @@
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { newSelection, type BulkSelection, type SelectionSpec } from "../../../bulk-articles/selection";
@@ -112,7 +113,7 @@ describe("bulk status counters", () => {
 describe("bulk status scope", () => {
 	it("lists the readlist, extent, source and tab, then the search and each ticked filter", () => {
 		const { scope } = buildBulkStatus(bulkJob(
-			{ extent: "page", source: "bulk", status: "read", discovery: { q: "index funds", time: ["5-10"], saved: ["month"] } },
+			{ extent: "page", source: "bulk", status: "read", discovery: { q: "index funds", time: ["5-10"], saved: ["month"], generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST } },
 			{ state: "preview", selected: 4 },
 		));
 

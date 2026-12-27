@@ -676,7 +676,7 @@ describe("/developers copy", () => {
 				"url: keeps only the article saved under that URL, if it's on the page you asked for. total and pages then count only that match, so the answer has one page and no next.",
 			],
 			q: [
-				"q: text to find in each article's title, site name, host and description, and in your highlights and notes. Every word must match, ignoring case and accents.",
+				"q: text to find in each article's title, site name, host, description and summary, and in your highlights and notes. Every word must match, ignoring case and accents.",
 			],
 			excerpt: ["excerpt: what to show. In a search answer it can say where the words matched."],
 			readTime: [

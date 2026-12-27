@@ -364,6 +364,74 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 			expect(excerptOf(cardOf(listing, HARBOUR.url)).text).toBe("How silt closed the harbour twice in one century.");
 		});
 
+		const SPENDING: SeededArticle = { url: "https://example.com/spending", title: "Spending plans", excerpt: "By the kitchen table." };
+		const FINANCE_SENTENCE = "A finance guide that walks through rent, food, savings and the bills that arrive once a year, and asks which of them a household on an uneven income can put off for a month without paying for it later.";
+
+		async function readerWithSummary() {
+			const summary = createFakeSummaryProvider({ findItemOwner: async () => undefined });
+			const harness = useApp(pinnedFixture(summary));
+			const agent = await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [
+				SPENDING,
+				{ url: "https://example.com/finance", title: "Personal finance basics", savedAt: new Date(NOW.getTime() - 2 * HOUR) },
+			]);
+			summary.markSummaryReady({
+				url: SPENDING.url,
+				summary: `Rent comes first. ${FINANCE_SENTENCE} Nobody budgets alone.`,
+				excerpt: "Plan the spending week by week.",
+			});
+			const token = await saveAccessTokenForUser(harness, await readerId(harness));
+			const findArticles = (q: string) =>
+				request(harness.server).get(`/queue?find=articles&q=${q}`).set("Authorization", `Bearer ${token}`).set("Accept", SIREN_MEDIA_TYPE);
+			return { agent, findArticles };
+		}
+
+		it("finds a word in the summary or its teaser", async () => {
+			const { agent, findArticles } = await readerWithSummary();
+
+			const listing = await page(agent, "/queue?q=finance");
+			const inTheTeaser = await page(agent, "/queue?q=week");
+			const collection = await findArticles("finance");
+
+			expect(listedUrls(listing)).toEqual([SPENDING.url, "https://example.com/finance"]);
+			expect(excerptOf(cardOf(listing, SPENDING.url))).toEqual({ text: `Summary: ${FINANCE_SENTENCE}`, matched: ["finance"], clamped: false });
+			expect(listedUrls(inTheTeaser)).toEqual([SPENDING.url]);
+			expect(excerptOf(cardOf(inTheTeaser, SPENDING.url))).toEqual({
+				text: "Summary: Plan the spending week by week.",
+				matched: ["week", "week"],
+				clamped: false,
+			});
+			expect(collection.body.entities[0].properties.excerpt).toBe(
+				"Summary: Rent comes first. A finance guide that walks through rent, food, savings and the bills that arrive once a year, and asks which of them a household on an uneven…",
+			);
+		});
+
+		it("never matches a summary for a China mainland reader", async () => {
+			const { agent, findArticles } = await readerWithSummary();
+			const spendingId = articleIdOf(await page(agent, "/queue"), SPENDING.url);
+			const fromChina = async (path: string) => {
+				const response = await agent.get(path).set("Cookie", "readplace_storefront=CHN");
+				expect(response.status).toBe(200);
+				return parse(response.text);
+			};
+
+			const listing = await fromChina("/queue?q=household");
+			const poll = await fromChina(`/queue/${spendingId}/card?q=household`);
+			const collection = await findArticles("household").set("x-readplace-storefront", "CHN");
+			const selectedBy = async (cookie: string) => {
+				const preview = await agent.post("/queue/manage/preview?q=household&saved=today").set("Cookie", cookie).type("form").send({ extent: "all", action: "read" });
+				return element(await page(agent, preview.headers.location), '[data-test-bulk-count="selected"]').textContent;
+			};
+
+			expect(listedUrls(listing)).toEqual([]);
+			expect(element(listing, 'label[for="readlist-search-input"]').textContent).toBe(
+				"Search this readlist tab by title, site, description, highlight or note",
+			);
+			expect(excerptOf(poll.querySelector("[data-test-article]"))).toEqual({ text: SPENDING.excerpt, matched: [], clamped: true });
+			expect([collection.status, collection.body.properties.total.label, collection.body.entities]).toEqual([200, "0 Saved Articles", []]);
+			expect([await selectedBy("readplace_storefront=CHN"), await selectedBy("readplace_storefront=AUS")]).toEqual(["0", "1"]);
+		});
+
 		it("keeps the excerpt when the title holds every word, and on a list nobody searched", async () => {
 			const fixture = pinnedFixture();
 			const harness = useApp(fixture);
@@ -437,21 +505,14 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 			expect(await listedOn(agent, "/queue?q=focus&time=5-10&saved=week")).toEqual(["https://example.com/match"]);
 		});
 
-		it("searches the title, never the generated summary, and ignores a topic filter carried by an old link", async () => {
-			const summary = createFakeSummaryProvider({ findItemOwner: async () => undefined });
-			const harness = useApp(pinnedFixture(summary));
+		it("ignores a topic filter carried by an old link", async () => {
+			const harness = useApp(pinnedFixture());
 			const agent = await loginAgent(harness.server, harness.auth);
 			await seedAll(harness, [
 				{ url: "https://example.com/finance", title: "Personal finance basics", savedAt: new Date(NOW.getTime() - HOUR) },
 				{ url: "https://example.com/spending", title: "Spending plans", savedAt: new Date(NOW.getTime() - 2 * HOUR) },
 			]);
-			summary.markSummaryReady({
-				url: "https://example.com/spending",
-				summary: "A finance guide to monthly budgets.",
-				excerpt: "Plan your finance month by month.",
-			});
 
-			expect(await listedOn(agent, "/queue?q=finance")).toEqual(["https://example.com/finance"]);
 			expect(await listedOn(agent, "/queue?topic=Focus&topic=others")).toEqual([
 				"https://example.com/finance",
 				"https://example.com/spending",

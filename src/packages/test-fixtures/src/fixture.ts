@@ -557,6 +557,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			recordTranscriptOutcome: articleStoreMemory.recordTranscriptOutcome,
 			setArticleEnclosure: articleStoreMemory.setArticleEnclosure,
 			findSearchableText: articleStoreMemory.findSearchableText,
+			readSummariesFrom: articleStoreMemory.readSummariesFrom,
 			readContent: articleStoreMemory.readContent,
 			writeContent: articleStoreMemory.writeContent,
 			readArticleImage: articleStoreMemory.readArticleImage,

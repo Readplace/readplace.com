@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, generatedContentAccessFor } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { JSDOM } from "jsdom";
 import {
@@ -16,6 +17,7 @@ function discoveryDoc(input: Partial<Parameters<typeof buildReadlistDiscovery>[0
 	const model = buildReadlistDiscovery({
 		filters: UNFILTERED,
 		tabHoldsRows: true,
+		generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 		...input,
 	});
 	return new JSDOM(`<main>${renderReadlistDiscovery(model)}${renderReadlistFiltersDrawer(model)}</main>`).window
@@ -101,7 +103,7 @@ describe("buildReadlistDiscovery", () => {
 			input.getAttribute("autocomplete"),
 		]).toEqual(["readlist-search-input", "search", "q", "São Paulo", "Search titles or notes", null, "search", "off"]);
 		const label = element(doc, 'label[for="readlist-search-input"]');
-		expect(label.textContent).toBe("Search this readlist tab by title, site, description, highlight or note");
+		expect(label.textContent).toBe("Search this readlist tab by title, site, description, summary, highlight or note");
 		expect(label.classList.contains("sr-only")).toBe(true);
 		expect(doc.querySelectorAll('label[for="readlist-search-input"]').length).toBe(1);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
@@ -123,29 +125,39 @@ describe("buildReadlistDiscovery", () => {
 		});
 
 		expect(element(doc, 'label[for="readlist-search-input"]').textContent).toBe(
-			"Search this readlist tab by title, site, description, highlight or note",
+			"Search this readlist tab by title, site, description, summary, highlight or note",
 		);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
 		expect(element(doc, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
 	});
 
+	it("does not promise a reader in China mainland that search reads the summary", () => {
+		const doc = discoveryDoc({
+			generatedContent: generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined }),
+		});
+
+		expect(element(doc, 'label[for="readlist-search-input"]').textContent).toBe(
+			"Search this readlist tab by title, site, description, highlight or note",
+		);
+	});
+
 	it("names the newsletter sender in the summary and carries it into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["news@example.com"] };
-		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 		expect(model.applied).toEqual([{ label: "Newsletter from news@example.com" }]);
 		expect(model.searchFields).toContainEqual({ name: "sender", value: "news@example.com" });
 	});
 
 	it("counts several senders in the summary and carries each into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["a@example.com", "b@example.com", "c@example.com"] };
-		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 		expect(model.applied).toEqual([{ label: "Newsletters from 3 senders" }]);
 		expect(model.searchFields.filter(field => field.name === "sender").map(field => field.value)).toEqual(["a@example.com", "b@example.com", "c@example.com"]);
 	});
 
 	it("names every sender in the summary when all are selected and carries that into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: "all" as const };
-		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 		expect(model.applied).toEqual([{ label: "All newsletter senders" }]);
 		expect(model.searchFields).toContainEqual({ name: "senders", value: "all" });
 	});

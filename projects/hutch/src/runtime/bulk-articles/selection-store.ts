@@ -107,8 +107,10 @@ export function initDynamoBulkSelections(client: DynamoDBDocumentClient, tableNa
 		const next = change(job);
 		if (!next) return false;
 		const result = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
-			{ Put: { TableName: tableName, Item: header(next), ConditionExpression: "#job = :previous",
-				ExpressionAttributeNames: { "#job": "selection" }, ExpressionAttributeValues: { ":previous": JSON.parse(JSON.stringify(job)) } } },
+			{ Put: { TableName: tableName, Item: header(next),
+				ConditionExpression: "#job.#state = :state AND #job.generation = :generation AND #job.completed = :completed AND #job.skipped = :skipped AND #job.restorable = :restorable",
+				ExpressionAttributeNames: { "#job": "selection", "#state": "state" },
+				ExpressionAttributeValues: { ":state": job.state, ":generation": job.generation, ":completed": job.completed, ":skipped": job.skipped, ":restorable": job.restorable } } },
 		] })));
 		return result.kind === "written";
 	};

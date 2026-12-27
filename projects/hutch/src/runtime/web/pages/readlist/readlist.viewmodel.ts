@@ -8,7 +8,6 @@ import {
 	type SavedArticle,
 	type SavedBookmark,
 	type SearchMatch,
-	type SearchMatchPiece,
 	type SaveableUrlErrorCode,
 } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -56,7 +55,7 @@ import type { ContentState } from "./readlist-card/content-state";
 import { type CardKind, cardKindLabel, cardKindOf } from "./readlist-card/card-kind-label";
 import { readlistCardVia } from "./readlist-card/readlist-card-via";
 import { cardSuggestionLabel } from "./readlist-card/card-suggestion";
-import { searchMatchLine } from "./search-match-line";
+import { type SearchMatchLine, searchMatchLine } from "./search-match-line";
 import type {
 	ProvenanceLabel,
 	ReaderProvenance,
@@ -108,7 +107,7 @@ export interface ReadlistArticleViewModel {
 	siteName: string;
 	excerpt: string;
 	excerptSource: PickedExcerpt["source"];
-	matchLine?: readonly SearchMatchPiece[];
+	matchLine?: SearchMatchLine;
 	url: string;
 	status: string;
 	readTime: DisplayableReadTime | undefined;

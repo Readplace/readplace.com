@@ -8,6 +8,7 @@ import { currentReaderLocale, readerTranslator } from "@packages/translations/re
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { ALERT_STYLES, render, renderAlert, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
 import { Base } from "../../base.component";
+import { generatedContentOf } from "../../generated-content-of";
 import { newSelection, namedOrigin, selectedSenders, selectionTarget, SelectionSpec, type BulkSelectionStore, type BulkSelection } from "../../../bulk-articles/selection";
 import type { UserId } from "@packages/domain/user";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
@@ -60,7 +61,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 			return;
 		}
 		const spec = SelectionSpec.safeParse({ origin: { slug: filters.readlist, label: context.activeReadlist.label, createdAt: origin?.createdAt.toISOString() }, source: filters.managedSource ?? "all", senders: filters.senders, extent, page: filters.page,
-			discovery: filters.discovery, status: tab.status, order: filters.order ?? tab.defaultOrder,
+			discovery: filters.discovery && { ...filters.discovery, generatedContent: generatedContentOf(req) }, status: tab.status, order: filters.order ?? tab.defaultOrder,
 			action: destination ? { kind: "file", destination: destination.slug, label: destination.label, createdAt: destination.createdAt.toISOString() } : { kind: action } });
 		if (!spec.success) { res.sendStatus(400); return; }
 		const job = newSelection(req.userId, spec.data, deps.now());
@@ -69,7 +70,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 			const listed = new Set(typeof visible === "string" ? [visible] : visible);
 			const store = shared.storeFor(filters.readlist, filters.managedSource, filters.senders);
 			const page = await store.findArticlesByUser({ userId: req.userId, status: tab.status, sort: tab.sort, order: spec.data.order,
-				page: filters.page, pageSize: READLIST_PAGE_SIZE, includeTotal: false, discovery: shared.storeDiscoveryOf(filters, new Date(job.createdAt)) });
+				page: filters.page, pageSize: READLIST_PAGE_SIZE, includeTotal: false, discovery: shared.storeDiscoveryOf(req, filters, new Date(job.createdAt)) });
 			const selected = page.articles.filter(article => listed.has(article.id.value) && article.savedAt <= new Date(job.createdAt));
 			const targets = await Promise.all(selected.map(async article => {
 				const target = selectionTarget(article);

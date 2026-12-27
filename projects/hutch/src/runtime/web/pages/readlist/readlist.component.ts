@@ -1,7 +1,7 @@
 import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered } from "./built-in-readlists";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
+import { type GeneratedContentAccess, READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
 import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
@@ -142,6 +142,7 @@ export interface ReadlistPageOptions {
 	purpose: string | undefined;
 	query: Record<string, unknown>;
 	minutesHtml: string;
+	generatedContent: GeneratedContentAccess;
 }
 
 interface EmptyActionField {
@@ -503,6 +504,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 	const discovery = buildReadlistDiscovery({
 		filters,
 		tabHoldsRows: options.tabHoldsRows,
+		generatedContent: options.generatedContent,
 		sourcesEligible: options.bulkEnabled,
 		openDrawer: options.query?.openFilters === "1",
 		senders: options.senders,

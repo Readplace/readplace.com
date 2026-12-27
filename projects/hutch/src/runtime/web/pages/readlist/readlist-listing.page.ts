@@ -151,8 +151,8 @@ export function initReadlistListingRoutes(deps: Pick<
 		tagPageviewSortOrder(res, urlState.order);
 		const order = urlState.order ?? tab.defaultOrder;
 		const discovery = siren
-			? storeDiscoveryOf({ ...urlState, discovery: findArticles?.discovery }, at)
-			: storeDiscoveryOf(urlState);
+			? storeDiscoveryOf(req, { ...urlState, discovery: findArticles?.discovery }, at)
+			: storeDiscoveryOf(req, urlState);
 		const pageSize = readlistPageSizeForClient(req.oauthClientId);
 		const result = lookup ? await savedArticleUrlPage({
 			url: filterUrl, userId, status, page: urlState.page, pageSize,
@@ -324,7 +324,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		const tabTotal = await store.countArticlesByUser({
 			userId,
 			status: tab.status,
-			discovery: storeDiscoveryOf(urlState),
+			discovery: storeDiscoveryOf(req, urlState),
 		});
 		const counts = { filters: urlState, tabTotal, pageSize: READLIST_PAGE_SIZE };
 		res.type("html").send(renderReadlistCounts(toReadlistCountsDisplayModel(counts)));
@@ -342,6 +342,7 @@ export function initReadlistListingRoutes(deps: Pick<
 				sourcesEligible: await shared.sourcesEligible(req.userId, place.readlist),
 				senders: await deps.listReceivedSenders(req.userId),
 				pending: filter,
+				generatedContent: generatedContentOf(req),
 			});
 			res.type("html").send(renderReadlistFilters(model, "popoverSenders"));
 			return;

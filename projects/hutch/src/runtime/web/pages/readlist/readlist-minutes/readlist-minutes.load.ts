@@ -1,5 +1,6 @@
 import {
 	type DisplayableReadTime,
+	type GeneratedContentAccess,
 	ownedEnclosure,
 	type ReaderArticleHashId,
 	type SavedArticle,
@@ -40,8 +41,12 @@ export function initFindMinutesToSpare(deps: {
 	findArticlesByUser: FindArticlesByUser;
 	loadCrawls: (articles: readonly SavedArticle[]) => Promise<ReadonlyMap<string, ArticleCrawl | undefined>>;
 }) {
-	return async (request: { userId: UserId; limit: MinutesToSpare }): Promise<MinutesToSpareArticle[]> => {
-		const { userId, limit } = request;
+	return async (request: {
+		userId: UserId;
+		limit: MinutesToSpare;
+		generatedContent: GeneratedContentAccess;
+	}): Promise<MinutesToSpareArticle[]> => {
+		const { userId, limit, generatedContent } = request;
 		const { status, sort } = tabQuery("queue");
 		const viewer = viewerFor(userId);
 		const { articles } = await deps.findArticlesByUser({
@@ -51,7 +56,7 @@ export function initFindMinutesToSpare(deps: {
 			page: 1,
 			pageSize: Number.MAX_SAFE_INTEGER,
 			excludeContent: true,
-			discovery: { terms: [], readTimeRanges: [{ belowMinutes: limit + 1 }], savedAtRanges: [] },
+			discovery: { terms: [], readTimeRanges: [{ belowMinutes: limit + 1 }], savedAtRanges: [], generatedContent },
 		});
 		const candidates = articles.flatMap((article): MinutesToSpareArticle[] => {
 			if (article.servedBody.kind === "withheld") return [];

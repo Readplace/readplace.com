@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
+import type { FindGeneratedSummary } from "@packages/provider-contracts/article-summary";
 import type { MarkRelatedPassesRequestedOutcome } from "@packages/provider-contracts/related-articles";
 import assert from "node:assert";
 import { createHash } from "node:crypto";
@@ -8,6 +9,7 @@ import type {
 	ArticleMetadata,
 	CandidateId,
 	ArticleStatus,
+	GeneratedContentAccess,
 	ItemMedia,
 	Minutes,
 	NewsletterLinkRow,
@@ -312,6 +314,7 @@ export function initInMemoryArticleStore(options: {
 	highlights?: Pick<InMemoryHighlights, "listArticleHighlights" | "listAllUserHighlights">;
 } = {}): {
 	findSearchableText: FindSearchableText;
+	readSummariesFrom: (findGeneratedSummary: FindGeneratedSummary) => void;
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
@@ -462,6 +465,10 @@ export function initInMemoryArticleStore(options: {
 	}) => Promise<void>;
 } {
 	const { listArticleHighlights, listAllUserHighlights } = options.highlights ?? initInMemoryHighlights();
+	let findGeneratedSummary: FindGeneratedSummary = async () => undefined;
+	const readSummariesFrom = (find: FindGeneratedSummary) => {
+		findGeneratedSummary = find;
+	};
 	const articles = new Map<string, GlobalArticle>();
 	const articleImages = new Map<string, { body: Buffer; contentType: string }>();
 	const userArticles = new Map<string, UserArticle>();
@@ -1056,27 +1063,37 @@ export function initInMemoryArticleStore(options: {
 		};
 	};
 
+	const summaryOf = (params: { article: SavedArticle; userId: UserId; generatedContent: GeneratedContentAccess }) =>
+		params.article.bookmark
+			? undefined
+			: findGeneratedSummary({ url: params.article.url, viewer: viewerFor(params.userId), generatedContent: params.generatedContent });
+
 	const discoveredRows = async (params: {
 		userId: UserId;
 		userArts: UserArticle[];
 		discovery: ArticleDiscoveryQuery;
 	}): Promise<{ article: SavedArticle; text: SearchableText }[]> => {
 		const { userId, userArts, discovery } = params;
-		const highlightsOf = groupHighlightsByArticle(discovery.terms.length > 0 ? await listAllUserHighlights(userId) : []);
-		return userArts
-			.map((ua) => {
-				const article = articles.get(ua.url);
-				assert(article, "every saved row has a global article");
-				const saved = toSavedArticle(article, ua);
-				return { article: saved, text: searchableTextOf({ article: saved, highlights: highlightsOf(saved) }) };
-			})
-			.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
+		const { generatedContent } = discovery;
+		const searchesWords = discovery.terms.length > 0;
+		const highlightsOf = groupHighlightsByArticle(searchesWords ? await listAllUserHighlights(userId) : []);
+		const candidates = await Promise.all(
+			userArts.map(async (ua) => {
+				const global = articles.get(ua.url);
+				assert(global, "every saved row has a global article");
+				const article = toSavedArticle(global, ua);
+				const summary = searchesWords ? await summaryOf({ article, userId, generatedContent }) : undefined;
+				return { article, text: searchableTextOf({ article, highlights: highlightsOf(article), summary }) };
+			}),
+		);
+		return candidates.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
 	};
 
-	const findSearchableText: FindSearchableText = async ({ userId, article }) =>
+	const findSearchableText: FindSearchableText = async ({ userId, article, generatedContent }) =>
 		searchableTextOf({
 			article,
 			highlights: await listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }),
+			summary: await summaryOf({ article, userId, generatedContent }),
 		});
 
 	const matchesManagedOrigin = (row: UserArticle, origin: FindArticlesQuery["managedOrigin"]) => {
@@ -2446,6 +2463,7 @@ export function initInMemoryArticleStore(options: {
 		turnOffSmartReadlistMatching,
 		getSummaryToggleState,
 		findSearchableText,
+		readSummariesFrom,
 		readContent,
 		findItemOwner,
 		recordItemOwner,

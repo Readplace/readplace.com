@@ -3,6 +3,9 @@ import { initDynamoDbHighlights, initDynamoDbSavedArticleStore } from "@packages
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
 	discoveryCandidateOf,
+	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+	type GeneratedContentAccess,
+	generatedContentAccessFor,
 	type Highlight,
 	HighlightIdSchema,
 	MinutesSchema,
@@ -11,7 +14,7 @@ import {
 	readlistFilterOf,
 	resolveArticleDiscovery,
 } from "@packages/domain/article";
-import { UserIdSchema } from "@packages/domain/user";
+import { type UserId, UserIdSchema } from "@packages/domain/user";
 import { Logger, noopLogger } from "@packages/logger";
 import type {
 	CountArticlesByUser,
@@ -20,8 +23,10 @@ import type {
 	FindReadlistArticleById,
 	FindSearchableText,
 } from "@packages/provider-contracts/article-store";
+import { PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import type { DynamoDBDocumentClient } from "@packages/storage-client";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
+import { initInMemoryGeneratedSummary } from "@packages/test-fixtures/providers/article-summary";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
 import { initBulkPreparation } from "./dynamo-preparation";
 import { newSelection } from "./selection";
@@ -29,13 +34,17 @@ import { newSelection } from "./selection";
 const USER = UserIdSchema.parse("search-contract-user");
 const NOW = new Date("2026-12-27T12:00:00.000Z");
 const SAVED_AT = new Date("2026-12-20T12:00:00.000Z");
+const BODY_HASH = "hash-of-the-body";
 const WEBMAIL = "https://mail.google.com/mail/u/0/";
+const WITHHELD = generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined });
 
 interface SavedPage {
 	url: string;
 	title?: string;
 	excerpt?: string;
 	highlight?: Pick<Highlight, "exact" | "basisQuote" | "note">;
+	summary?: { text: string; teaser?: string; bodyHash?: string };
+	owner?: UserId;
 }
 
 interface SearchedStore {
@@ -88,8 +97,9 @@ function fakeTables() {
 					saves.push(Object(command.input.Item));
 					return {};
 				case "GetCommand": {
+					const table = command.input.TableName === "articles" ? articles : saves;
 					const key = Object(command.input.Key);
-					return { Item: saves.find((item) => item.url === key.url) };
+					return { Item: table.find((item) => item.url === key.url) };
 				}
 				case "BatchGetCommand": {
 					const { Keys, ProjectionExpression } = Object(command.input.RequestItems).articles;
@@ -122,6 +132,14 @@ async function dynamoDbStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 			wordCount: 1000,
 			estimatedReadTime: 5,
 			savedAt: SAVED_AT.toISOString(),
+			ownerUserId: page.owner,
+			canonicalContentHash: BODY_HASH,
+			...(page.summary && {
+				summaryStatus: "ready",
+				summary: page.summary.text,
+				summaryExcerpt: page.summary.teaser,
+				summarySourceContentHash: page.summary.bodyHash ?? BODY_HASH,
+			}),
 		});
 		saves.push({ userId: USER, url: keyOf(page.url), status: "unread", savedAt: SAVED_AT.toISOString() });
 		if (page.highlight) {
@@ -141,6 +159,8 @@ async function dynamoDbStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 async function inMemoryStore(pages: readonly SavedPage[]): Promise<{ store: SearchedStore; client: DynamoDBDocumentClient }> {
 	const highlights = initInMemoryHighlights();
 	const store = initInMemoryArticleStore({ highlights });
+	const summaries = initInMemoryGeneratedSummary({ findItemOwner: store.findItemOwner });
+	store.readSummariesFrom(summaries.findGeneratedSummary);
 	for (const page of pages) {
 		await store.saveArticle({
 			userId: USER,
@@ -151,6 +171,8 @@ async function inMemoryStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 			savedAt: SAVED_AT,
 			saveTrigger: "manual",
 		});
+		if (page.owner) await store.recordItemOwner({ url: page.url, ownerUserId: page.owner });
+		if (page.summary) await summaries.markSummaryReady({ url: page.url, summary: page.summary.text, excerpt: page.summary.teaser });
 		if (page.highlight) {
 			await highlights.createHighlight({ userId: USER, highlights: [highlightOn(page, page.highlight)], replacedIds: [] });
 		}
@@ -162,17 +184,19 @@ async function foundEverywhere(input: {
 	open: (pages: readonly SavedPage[]) => Promise<{ store: SearchedStore; client: DynamoDBDocumentClient }>;
 	pages: readonly SavedPage[];
 	q: string;
+	generatedContent: GeneratedContentAccess;
 }) {
+	const { generatedContent } = input;
 	const { store, client } = await input.open(input.pages);
-	const filters = { q: input.q, time: [], saved: [] };
-	const discovery = resolveArticleDiscovery({ ...readlistFilterOf(filters), q: input.q, now: NOW });
+	const filters = { q: input.q, time: [], saved: [], generatedContent };
+	const discovery = resolveArticleDiscovery({ ...readlistFilterOf(filters), q: input.q, now: NOW, generatedContent });
 
 	const listed = await store.findArticlesByUser({ userId: USER, discovery });
 	const throughThePort: string[] = [];
 	for (const page of input.pages) {
 		const article = await store.findArticleById(ReaderArticleHashId.from(page.url), USER);
 		assert(article, "every page was saved");
-		const text = await store.findSearchableText({ userId: USER, article });
+		const text = await store.findSearchableText({ userId: USER, article, generatedContent });
 		if (matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discovery)) throughThePort.push(page.url);
 	}
 	const prepare = initBulkPreparation({ client, saves: "user-articles", ...store });
@@ -210,7 +234,7 @@ describe.each([
 		];
 
 		assert.deepEqual(
-			await foundEverywhere({ open, pages, q: "harbour" }),
+			await foundEverywhere({ open, pages, q: "harbour", generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
 			everywhere([
 				"https://example.com/titled",
 				"https://example.com/described",
@@ -218,6 +242,39 @@ describe.each([
 				"https://example.com/edited",
 				"https://example.com/noted",
 			]),
+		);
+	});
+
+	it("finds an article by its ready summary or its teaser, unless the reader may not see that summary", async () => {
+		const summary = { text: "The town moved its harbour twice." };
+		const upload = (id: string) => `https://${PRIVATE_ITEM_HOST}/${id}`;
+		const pages: SavedPage[] = [
+			{ url: "https://example.com/summarised", summary },
+			{ url: "https://example.com/teased", summary: { text: "Silt closed it.", teaser: "How the harbour moved." } },
+			{ url: "https://example.com/no-summary" },
+			{ url: upload("mine"), owner: USER, summary },
+			{ url: upload("theirs"), owner: UserIdSchema.parse("another-reader"), summary },
+			{ url: WEBMAIL, summary },
+		];
+
+		assert.deepEqual(
+			await foundEverywhere({ open, pages, q: "harbour", generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
+			everywhere(["https://example.com/summarised", "https://example.com/teased", upload("mine")]),
+		);
+		assert.deepEqual(await foundEverywhere({ open, pages, q: "harbour", generatedContent: WITHHELD }), everywhere([]));
+	});
+});
+
+describe("a word search over DynamoDB", () => {
+	it("leaves out a summary written for an older body", async () => {
+		const pages: SavedPage[] = [
+			{ url: "https://example.com/current", summary: { text: "The harbour moved." } },
+			{ url: "https://example.com/older", summary: { text: "The harbour moved.", bodyHash: "hash-of-an-older-body" } },
+		];
+
+		assert.deepEqual(
+			await foundEverywhere({ open: dynamoDbStore, pages, q: "harbour", generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
+			everywhere(["https://example.com/current"]),
 		);
 	});
 });

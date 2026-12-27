@@ -48,6 +48,11 @@ describe("account-owned bulk article selections", () => {
 		expect(selectedSenders(spec)).toBeUndefined();
 		expect(SelectionSpec.safeParse({ ...spec, source: "sender" }).success).toBe(false);
 	});
+	it("reads a stored search without an access value as withheld", () => {
+		const search = { q: "harbour", time: [], saved: [] };
+		const accessOf = (discovery: Record<string, unknown>) => SelectionSpec.parse({ ...spec, discovery }).discovery?.generatedContent;
+		expect([accessOf(search), accessOf({ ...search, generatedContent: "shown" })]).toEqual(["withheld", "shown"]);
+	});
 	it("refuses expired and unfinished selections", async () => {
 		const store = initInMemoryBulkSelections();
 		const job = newSelection(user, spec, now);

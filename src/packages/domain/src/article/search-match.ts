@@ -9,7 +9,9 @@ import {
 } from "./article-site";
 import type { Highlight } from "./highlight/highlight";
 import { PUNCTUATION_FOLDS } from "./highlight/punctuation-folds";
+import { sentenceBoundsAt } from "./highlight/sentence-bounds";
 import { isNonArticleHost } from "./non-article-host";
+import type { ShownSummary } from "./shown-summary";
 
 const PASSAGE_LENGTH = 160;
 const PASSAGE_OPENING_LENGTH = 55;
@@ -23,17 +25,23 @@ const LONGEST_CHARACTER = 2;
 
 const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-export type SearchMatchPlace = "note" | "highlight" | "description";
-
 export interface SearchMatchPiece {
 	text: string;
 	matched: boolean;
 }
 
-export interface SearchMatch {
-	place: SearchMatchPlace;
+interface PassageMatch {
+	place: "note" | "highlight" | "description";
 	pieces: readonly SearchMatchPiece[];
 }
+
+interface SummaryMatch {
+	place: "summary";
+	pieces: readonly SearchMatchPiece[];
+	sentence: readonly SearchMatchPiece[];
+}
+
+export type SearchMatch = PassageMatch | SummaryMatch;
 
 export type SearchMatches = Pick<ReadonlyMap<string, SearchMatch>, "get">;
 
@@ -42,6 +50,7 @@ export interface SearchableText {
 	siteLabel: string;
 	destinationHost: string;
 	description: string;
+	summary: ShownSummary | undefined;
 	highlights: readonly Pick<Highlight, "exact" | "basisQuote" | "note">[];
 }
 
@@ -80,8 +89,9 @@ function isStandInDescription(params: { description: string; host: string }): bo
 export function searchableTextOf(source: {
 	article: SavedArticle;
 	highlights: readonly Highlight[];
+	summary: ShownSummary | undefined;
 }): SearchableText {
-	const { article } = source;
+	const { article, summary } = source;
 	const destinationHost = articleDestinationHost(article.destinationUrl);
 	const description = article.metadata.excerpt;
 	return {
@@ -89,26 +99,13 @@ export function searchableTextOf(source: {
 		siteLabel: article.metadata.siteName,
 		destinationHost,
 		description: isStandInDescription({ description, host: destinationHost }) ? "" : description,
+		summary,
 		highlights: isNonArticleHost(article.url)
 			? []
 			: [...source.highlights]
 					.sort((a, b) => a.orderKey - b.orderKey || a.highlightId.localeCompare(b.highlightId))
 					.map(({ exact, basisQuote, note }) => ({ exact, basisQuote, note })),
 	};
-}
-
-interface SearchedPlace {
-	place: SearchMatchPlace;
-	text: string;
-}
-
-function placesOf(text: SearchableText): readonly SearchedPlace[] {
-	const notes = text.highlights.map(({ note }) => ({ place: "note" as const, text: note }));
-	const quotes = text.highlights
-		.flatMap(({ exact, basisQuote }) => [exact, basisQuote])
-		.map((quote) => ({ place: "highlight" as const, text: quote }));
-	const description = { place: "description" as const, text: text.description };
-	return [...notes, ...quotes, description].flatMap(({ place, text }) => (text === undefined ? [] : [{ place, text }]));
 }
 
 function termsOutsideTitle(search: { text: SearchableText; terms: readonly string[] }): readonly string[] {
@@ -120,11 +117,7 @@ function termsOutsideTitle(search: { text: SearchableText; terms: readonly strin
 export function termsMissingFrom(search: { text: SearchableText; terms: readonly string[] }): readonly string[] {
 	const lacking = termsOutsideTitle(search);
 	if (lacking.length === 0) return lacking;
-	const folded = normalizeForSearch(
-		placesOf(search.text)
-			.map((place) => place.text)
-			.join("\n"),
-	);
+	const folded = foldedTextOf(placesOf(search.text).flatMap(({ texts }) => texts));
 	return lacking.filter((term) => !startsWordIn({ text: folded, term }));
 }
 
@@ -153,17 +146,17 @@ function joinRuns(pieces: readonly SearchMatchPiece[]): readonly SearchMatchPiec
 	return runs;
 }
 
-function passageOf(search: {
-	text: string;
-	terms: readonly string[];
-	lacking: readonly string[];
-}): readonly SearchMatchPiece[] {
-	const text = search.text.replace(/\s+/g, " ").trim();
-	const letters = Array.from(characters.segment(text), ({ segment }) => segment);
+interface MarkedText {
+	letters: readonly string[];
+	found: readonly { term: string; start: number; end: number }[];
+}
+
+function markedTextOf(search: { text: string; terms: readonly string[] }): MarkedText {
+	const letters = Array.from(characters.segment(search.text), ({ segment }) => segment);
 	const letterAt = letters.flatMap((letter, index) =>
 		Array.from({ length: normalizeForSearch(letter).length }, () => index),
 	);
-	const folded = normalizeForSearch(text);
+	const folded = normalizeForSearch(search.text);
 	const found = [...new Set(search.terms)].flatMap((term) =>
 		Array.from(occurrencesOf({ text: folded, term }), (at) => ({
 			term,
@@ -171,6 +164,25 @@ function passageOf(search: {
 			end: letterAt[at + term.length - 1] + 1,
 		})),
 	);
+	return { letters, found };
+}
+
+function piecesBetween(params: { marked: MarkedText; start: number; end: number }): readonly SearchMatchPiece[] {
+	const { marked, start, end } = params;
+	return marked.letters.slice(start, end).map((letter, offset) => ({
+		text: letter,
+		matched: marked.found.some((match) => match.start <= start + offset && start + offset < match.end),
+	}));
+}
+
+interface MatchedWords {
+	terms: readonly string[];
+	lacking: readonly string[];
+}
+
+function passageOf(search: MatchedWords & { text: string }): readonly SearchMatchPiece[] {
+	const marked = markedTextOf({ text: search.text.replace(/\s+/g, " ").trim(), terms: search.terms });
+	const { letters, found } = marked;
 	const [{ start, matchEnd }] = found
 		.filter(({ term }) => search.lacking.includes(term))
 		.map((match) => {
@@ -184,12 +196,79 @@ function passageOf(search: {
 	const end = passageEnd({ letters, start, matchEnd });
 	return joinRuns([
 		...(start > 0 ? [CUT] : []),
-		...letters.slice(start, end).map((letter, offset) => ({
-			text: letter,
-			matched: found.some((match) => match.start <= start + offset && start + offset < match.end),
-		})),
+		...piecesBetween({ marked, start, end }),
 		...(end < letters.length ? [CUT] : []),
 	]);
+}
+
+function sentencesHolding(search: { text: string; terms: readonly string[] }): readonly string[] {
+	const { text } = search;
+	const { letters, found } = markedTextOf(search);
+	const offsets = [0];
+	for (const letter of letters) offsets.push(offsets[offsets.length - 1] + letter.length);
+	const sentenceAt = (offset: number) => {
+		const bounds = sentenceBoundsAt({ text, offset });
+		assert(bounds, "a word that matched stands in a sentence");
+		return bounds;
+	};
+	const sentences: string[] = [];
+	let reached = 0;
+	for (const match of [...found].sort((a, b) => a.start - b.start)) {
+		if (offsets[match.end] <= reached) continue;
+		const { start } = sentenceAt(offsets[match.start]);
+		const { end } = sentenceAt(offsets[match.end] - 1);
+		sentences.push(text.slice(start, end));
+		reached = end;
+	}
+	return sentences;
+}
+
+function summaryMatchOf(search: MatchedWords & { texts: readonly string[] }): SummaryMatch {
+	const { texts, terms, lacking } = search;
+	const [{ text, marked }] = texts
+		.flatMap((text) => sentencesHolding({ text, terms: lacking }).map((sentence) => ({ text, sentence })))
+		.map(({ text, sentence }) => ({ text, marked: markedTextOf({ text: sentence, terms }) }))
+		.sort((a, b) => typedWordsIn(b.marked) - typedWordsIn(a.marked));
+	return {
+		place: "summary",
+		pieces: passageOf({ text, terms, lacking }),
+		sentence: joinRuns(piecesBetween({ marked, start: 0, end: marked.letters.length })),
+	};
+}
+
+function typedWordsIn(marked: MarkedText): number {
+	return new Set(marked.found.map(({ term }) => term)).size;
+}
+
+interface SearchedPlace {
+	texts: readonly string[];
+	matchOf: (search: MatchedWords) => SearchMatch;
+}
+
+function passagePlace(searched: { place: PassageMatch["place"]; text: string }): SearchedPlace {
+	const { place, text } = searched;
+	return { texts: [text], matchOf: (search) => ({ place, pieces: passageOf({ text, ...search }) }) };
+}
+
+function summaryPlace(summary: ShownSummary | undefined): SearchedPlace {
+	const texts = summary?.status === "ready" ? [summary.summary, summary.excerpt].filter((text) => text !== undefined) : [];
+	return { texts, matchOf: (search) => summaryMatchOf({ texts, ...search }) };
+}
+
+function placesOf(text: SearchableText): readonly SearchedPlace[] {
+	const notes = text.highlights
+		.map(({ note }) => note)
+		.filter((note) => note !== undefined)
+		.map((note) => passagePlace({ place: "note", text: note }));
+	const quotes = text.highlights
+		.flatMap(({ exact, basisQuote }) => [exact, basisQuote])
+		.filter((quote) => quote !== undefined)
+		.map((quote) => passagePlace({ place: "highlight", text: quote }));
+	return [...notes, ...quotes, summaryPlace(text.summary), passagePlace({ place: "description", text: text.description })];
+}
+
+function foldedTextOf(texts: readonly string[]): string {
+	return normalizeForSearch(texts.join("\n"));
 }
 
 export function searchMatchOf(search: {
@@ -199,13 +278,12 @@ export function searchMatchOf(search: {
 	const lacking = termsOutsideTitle(search);
 	const [best] = placesOf(search.text)
 		.map((place) => {
-			const folded = normalizeForSearch(place.text);
-			return { ...place, holds: lacking.filter((term) => startsWordIn({ text: folded, term })).length };
+			const folded = foldedTextOf(place.texts);
+			return { place, holds: lacking.filter((term) => startsWordIn({ text: folded, term })).length };
 		})
 		.filter(({ holds }) => holds > 0)
 		.sort((a, b) => b.holds - a.holds);
-	if (best === undefined) return undefined;
-	return { place: best.place, pieces: passageOf({ text: best.text, terms: search.terms, lacking }) };
+	return best?.place.matchOf({ terms: search.terms, lacking });
 }
 
 export function groupHighlightsByArticle(
