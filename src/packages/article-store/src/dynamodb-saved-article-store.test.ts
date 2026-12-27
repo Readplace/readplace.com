@@ -1,3 +1,4 @@
+import { emailIssueKeyPrefix } from "@packages/domain/inbox";
 import { canonicalRemovalKey } from "./user-readlist-partition";
 import { bookmarkKey, bookmarkKeyForId, SaveAttemptIdSchema } from "@packages/domain/article";
 import assert from "node:assert/strict";
@@ -429,6 +430,33 @@ describe("initDynamoDbSavedArticleStore reader-ready columns", () => {
 		await expect(
 			initStore(client).markReaderReadyEmailSent({ userId: USER, url: URL, at: new Date() }),
 		).rejects.toThrow("throttled");
+	});
+
+	it("markSavesInWeeklyBook writes each save once and cannot recreate a deleted row", async () => {
+		const { client, commands } = createFakeClient({
+			UpdateCommand: {
+				default: () => {
+					throw new ConditionalCheckFailedException({ $metadata: {}, message: "marked before" });
+				},
+			},
+		});
+
+		await initStore(client).markSavesInWeeklyBook({
+			userId: USER,
+			urls: ["https://example.com/one", "https://example.com/two"],
+			at: new Date("2026-05-30T10:05:00.000Z"),
+		});
+
+		const updates = commands.filter((c) => c.name === "UpdateCommand");
+		expect(updates.map((c) => c.input.Key)).toEqual([
+			{ userId: USER, url: "example.com/one" },
+			{ userId: USER, url: "example.com/two" },
+		]);
+		for (const update of updates) {
+			expect(update.input.UpdateExpression).toContain("weeklyBookAt = :weeklyBookAt");
+			expect(update.input.ExpressionAttributeValues).toEqual({ ":weeklyBookAt": "2026-05-30T10:05:00.000Z" });
+			expect(update.input.ConditionExpression).toBe("attribute_exists(savedAt) AND attribute_not_exists(weeklyBookAt)");
+		}
 	});
 });
 
@@ -2033,6 +2061,35 @@ describe("initDynamoDbSavedArticleStore findUnreadSavesForDigest", () => {
 			":unread": "unread",
 			":suggestion": "hn-suggestion",
 			":seed": "founder-seed",
+		});
+	});
+
+	it("keeps only unread rows in no weekly book, leaving the reader's newsletter issues out", async () => {
+		const { client, commands } = createFakeClient({
+			QueryCommand: { readlist: [{ Items: [userArticleItem()], Count: 1 }] },
+			BatchGetCommand: { default: { Responses: { articles: [articleItem()] } } },
+		});
+
+		await initStore(client).findUnreadSavesForDigest({
+			userId: USER,
+			savedAtOrBefore: SEND_INSTANT,
+			emailFilter: { kind: "not-in-weekly-book" },
+			limit: 11,
+			cursor: undefined,
+		});
+
+		const [query] = queryCommands(commands);
+		expect(query?.input.FilterExpression).toBe(
+			"#status = :unread AND (attribute_not_exists(provenance.#kind) OR (provenance.#kind <> :suggestion AND provenance.#kind <> :seed)) AND attribute_not_exists(weeklyBookAt) AND NOT begins_with(#url, :issuePrefix)",
+		);
+		expect(query?.input.ExpressionAttributeNames).toEqual({ "#status": "status", "#kind": "kind", "#url": "url" });
+		expect(query?.input.ExpressionAttributeValues).toEqual({
+			":userId": USER,
+			":cutoff": "2026-05-30T12:00:00.000Z",
+			":unread": "unread",
+			":suggestion": "hn-suggestion",
+			":seed": "founder-seed",
+			":issuePrefix": emailIssueKeyPrefix(USER),
 		});
 	});
 
@@ -3760,6 +3817,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 							status: "read",
 							readAt: "2026-06-01T08:00:00.000Z",
 							viewedAt: "2026-06-01T07:00:00.000Z",
+							weeklyBookAt: "2026-05-31T06:00:00.000Z",
 							provenance: { kind: "client", clientName: "chrome" },
 						}),
 					],
@@ -3784,6 +3842,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			savedAt: "2026-05-30T09:00:00.000Z",
 			readAt: "2026-06-01T08:00:00.000Z",
 			viewedAt: "2026-06-01T07:00:00.000Z",
+			weeklyBookAt: "2026-05-31T06:00:00.000Z",
 			provenance: { kind: "client", clientName: "chrome" },
 		});
 		expect(put.ConditionExpression).toContain("attribute_not_exists");

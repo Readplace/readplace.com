@@ -80,6 +80,7 @@ const SURFACES = z.enum({
 	reader: "reader",
 	"reader-capture-gave-up": "reader-capture-gave-up",
 	"queue-digest": "queue-digest",
+	"weekly-book": "weekly-book",
 } satisfies { [Surface in ResolveOnViewSurface]: Surface });
 
 type ArticleMatch = {

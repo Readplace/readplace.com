@@ -1606,6 +1606,27 @@ describe("initInMemoryArticleStore", () => {
 			]);
 		});
 
+		it("leaves out saves already in a weekly book", async () => {
+			const store = initInMemoryArticleStore();
+			await store.saveArticle(makeArticleParams({ url: "https://example.com/new", savedAt: new Date("2026-05-30T11:00:00.000Z") }));
+			await store.saveArticle(makeArticleParams({ url: "https://example.com/in-a-book", savedAt: new Date("2026-05-30T10:00:00.000Z") }));
+			await store.markSavesInWeeklyBook({
+				userId: USER_A,
+				urls: ["https://example.com/in-a-book", "https://example.com/never-saved"],
+				at: SEND_INSTANT,
+			});
+			const query = { userId: USER_A, savedAtOrBefore: SEND_INSTANT, limit: 10, cursor: undefined };
+
+			const notInWeeklyBook = await store.findUnreadSavesForDigest({ ...query, emailFilter: { kind: "not-in-weekly-book" } });
+			const any = await store.findUnreadSavesForDigest({ ...query, emailFilter: { kind: "any" } });
+
+			expect(notInWeeklyBook.candidates.map((candidate) => candidate.article.url)).toEqual(["https://example.com/new"]);
+			expect(any.candidates.map((candidate) => candidate.article.url)).toEqual([
+				"https://example.com/new",
+				"https://example.com/in-a-book",
+			]);
+		});
+
 		it("pages through the matches with an opaque cursor, and reports no cursor after the last page", async () => {
 			const store = initInMemoryArticleStore();
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/first", savedAt: new Date("2026-05-30T11:00:00.000Z") }));

@@ -36,6 +36,7 @@ const READER_OPENS_A_PAGE: Record<ResolveOnViewSurface, boolean> = {
 	reader: true,
 	"reader-capture-gave-up": true,
 	"queue-digest": false,
+	"weekly-book": false,
 };
 
 const COOLS_DOWN: ReadonlySet<ResolutionOnViewNeed> = new Set(["crawl-and-summary", "summary"]);

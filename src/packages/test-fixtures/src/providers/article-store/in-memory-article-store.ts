@@ -57,6 +57,7 @@ import {
 	articleDisplayMetadata,
 	discoveryCandidateOf,
 	matchesArticleDiscovery,
+	isNewsletterIssueKey,
 	isSavedFromSelectedSender,
 	viewerFor,
 	keepsProvenanceAgainstAutomaticSave,
@@ -133,6 +134,7 @@ import type {
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
 	MarkReaderReadyEmailSent,
+	MarkSavesInWeeklyBook,
 	MarkOcrPagesHeld,
 	OcrPagesHold,
 	MarkRelatedDismissed,
@@ -214,6 +216,7 @@ interface UserArticle {
 	readAt?: Date;
 	viewedAt?: Date;
 	emailSentAt?: Date;
+	weeklyBookAt?: Date;
 	lastSummaryOpenedAt?: Date;
 	lastSummaryClosedAt?: Date;
 	provenance?: SaveProvenance;
@@ -358,6 +361,7 @@ export function initInMemoryArticleStore(options: {
 	markRelatedDismissed: MarkRelatedDismissed;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	markReaderReadyEmailSent: MarkReaderReadyEmailSent;
+	markSavesInWeeklyBook: MarkSavesInWeeklyBook;
 	findUnreadSavesForDigest: FindUnreadSavesForDigest;
 	saveReadlistArticle: SaveReadlistArticle;
 	saveArticleAsRequested: SaveArticleAsRequested;
@@ -2000,6 +2004,13 @@ export function initInMemoryArticleStore(options: {
 		if (ua.emailSentAt === undefined) ua.emailSentAt = at;
 	};
 
+	const markSavesInWeeklyBook: MarkSavesInWeeklyBook = async ({ userId, urls, at }) => {
+		for (const url of urls) {
+			const ua = userArticles.get(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value));
+			if (ua) ua.weeklyBookAt ??= at;
+		}
+	};
+
 	const getSummaryToggleState = async ({ userId, url }: { userId: UserId; url: string }) => {
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
 		const ua = userArticles.get(userArticleKey(userId, articleResourceUniqueId.value));
@@ -2017,10 +2028,16 @@ export function initInMemoryArticleStore(options: {
 		limit,
 		cursor,
 	}) => {
-		const passesEmailFilter = (ua: UserArticle): boolean =>
-			emailFilter.kind === "any" ||
-			ua.emailSentAt === undefined ||
-			ua.emailSentAt.getTime() === emailFilter.sendInstant.getTime();
+		const passesEmailFilter = (ua: UserArticle): boolean => {
+			switch (emailFilter.kind) {
+				case "not-emailed-before":
+					return ua.emailSentAt === undefined || ua.emailSentAt.getTime() === emailFilter.sendInstant.getTime();
+				case "not-in-weekly-book":
+					return ua.weeklyBookAt === undefined && !isNewsletterIssueKey({ storedKey: ua.url, userId });
+				case "any":
+					return true;
+			}
+		};
 		const matching = [...userArticles.values()]
 			.filter(
 				(ua) =>
@@ -2360,6 +2377,7 @@ export function initInMemoryArticleStore(options: {
 		markRelatedDismissed,
 		markOcrPagesHeld,
 		markReaderReadyEmailSent,
+		markSavesInWeeklyBook,
 		findUnreadSavesForDigest,
 		saveReadlistArticle,
 		saveArticleAsRequested,

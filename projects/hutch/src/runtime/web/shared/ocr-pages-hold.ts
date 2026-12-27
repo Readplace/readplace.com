@@ -4,7 +4,7 @@ import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 
 export type OcrPagesHold = NonNullable<SavedArticle["ocrPagesHold"]>;
 
-function isAwaitingReader(rawReason: string): boolean {
+export function isAwaitingReader(rawReason: string): boolean {
 	if (!rawReason.startsWith("{")) return false;
 	return CrawlUnsupportedReasonSchema.safeParse(JSON.parse(rawReason)).data?.kind === "awaiting-reader";
 }

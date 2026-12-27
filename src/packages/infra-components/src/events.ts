@@ -176,6 +176,7 @@ const ResolveOnViewSurfaceSchema = z.enum([
 	"reader",
 	"reader-capture-gave-up",
 	"queue-digest",
+	"weekly-book",
 ]);
 
 export const ResolveArticleOnViewCommand = defineEvent({
