@@ -9,6 +9,7 @@ import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import {
 	type ReaderSectionInput,
 	WEB_BOOK_THRESHOLD_BYTES,
+	type ReaderSectionRequest,
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
@@ -124,7 +125,7 @@ import type {
 import type { InstallableClientOnboarding, OnboardingContext } from "../../onboarding/onboarding.types";
 import type { AdvertisedClientNameInCategory } from "@packages/supported-clients";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
+import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, ReadingPlace, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
 import { generatedContentOf } from "../../generated-content-of";
 import { offersEpubDownload, ownedEnclosuresByUrl, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
 import type { IssueLinksOnViewSurface } from "@packages/provider-contracts/events";
@@ -455,9 +456,12 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		formatDocumentTitle: formatReaderDocumentTitle,
 		requestResolutionOnView: deps.requestResolutionOnView,
 	});
-	function pollUrlBuilderFor(req: Request, articleId: string): PollUrlBuilder {
+	function pollUrlBuilderFor(
+		req: Request,
+		articleId: string,
+		section: ReaderSectionRequest = requestedReaderSection(req.query.section),
+	): PollUrlBuilder {
 		const readlist = readlistReturnQuery(parseReadlistUrl(req.query)).slice(1);
-		const section = requestedReaderSection(req.query.section);
 		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(surfaceQuery(surfaceOf(req)))}${section === undefined ? "" : `&section=${section}`}`;
 		return {
 			summary: (n) => `${READLIST_PATH}/${articleId}/summary?poll=${n}${surface}`,
@@ -466,12 +470,17 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		};
 	}
 
-	const readOwnerBookSection = async (req: Request, article: SavedArticle): ReturnType<ReadBookSection> => {
+	const readOwnerBookSection = async (
+		req: Request,
+		article: SavedArticle,
+		place: ReadingPlace | undefined,
+	): ReturnType<ReadBookSection> => {
 		const request = { req, wordCount: article.metadata.wordCount };
 		if (!mayReadInSections(request)) return undefined;
 		const part = await deps.readBookSection({
 			url: article.url,
 			requested: requestedReaderSection(req.query.section),
+			place,
 			viewer: viewerFor(req.userId),
 		});
 		if (part === undefined || !readsInSections({ ...request, text: part.book.text })) return undefined;

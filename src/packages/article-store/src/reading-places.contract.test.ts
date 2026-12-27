@@ -38,11 +38,13 @@ function dynamoDbStore() {
 		}
 		if (command.constructor.name === "PutCommand") {
 			const item = Object(input.Item);
+			const pageFields = ["heading", "part", "parts"];
 			assert.deepEqual(
-				Object.keys(item).sort(),
+				Object.keys(item).filter((name) => !pageFields.includes(name)).sort(),
 				["block", "url", "userId", "within", "words"],
 				"a place carries no index or expiry key",
 			);
+			assert(Object.values(item).every((value) => value !== undefined), "DynamoDB refuses an undefined value");
 			items.set(idOf(item), item);
 			return {};
 		}
@@ -80,6 +82,17 @@ describe.each([
 		assert.deepEqual(await store.findReadingPlace({ userId: READER, url: `${URL}?utm_source=newsletter` }), PLACE);
 		assert.equal(await store.findReadingPlace({ userId: READER, url: `${URL}/2` }), undefined);
 		assert.equal(await store.findReadingPlace({ userId: OTHER, url: URL }), undefined);
+	});
+
+	it("keeps the page fields, and reads a place without them", async () => {
+		const store = initStore();
+		const paged: ReadingPlace = { ...PLACE, heading: "section-chapter-2", part: 2, parts: 3 };
+		await store.saveReadingPlace({ userId: READER, url: URL, place: paged });
+		await store.saveReadingPlace({ userId: READER, url: `${URL}/2`, place: PLACE });
+
+		assert.deepEqual(await store.findReadingPlace({ userId: READER, url: URL }), paged);
+		assert.deepEqual(await store.findReadingPlace({ userId: READER, url: `${URL}/2` }), PLACE);
+		assert.deepEqual((await store.loadReadingPlaces(READER))(URL), paged);
 	});
 
 	it("deletes one article's place", async () => {

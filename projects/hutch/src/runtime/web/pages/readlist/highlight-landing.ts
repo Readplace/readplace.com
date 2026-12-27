@@ -35,7 +35,7 @@ export function initHighlightLanding(
 		if (!leavesWholeCopy({ req, article })) return { scope, reload: false };
 		const [rows, opening] = await Promise.all([
 			deps.listArticleHighlights({ userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value }),
-			deps.readBookSection({ url: article.url, requested: 1, viewer: viewerFor(article.userId) }),
+			deps.readBookSection({ url: article.url, requested: 1, place: undefined, viewer: viewerFor(article.userId) }),
 		]);
 		const text = opening?.book.text;
 		if (text === undefined || !opensOnSmallSection(text)) return { scope, reload: false };

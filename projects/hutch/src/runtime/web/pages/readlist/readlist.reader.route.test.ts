@@ -2668,7 +2668,7 @@ describe("The reader's place in an article", () => {
 	const URL_IN_WORK = "https://example.com/half-read";
 	const ID = ReaderArticleHashId.from(URL_IN_WORK).value;
 
-	async function openInWork(input: { place: { words: string; block: number; within: number } | undefined; query: string }) {
+	async function openInWork(input: { place: { words: string; block: number; within: number; heading?: string; part?: number; parts?: number } | undefined; query: string }) {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const harness = useApp(fixture);
 		const agent = await loginAgent(harness.server, harness.auth);
@@ -2710,19 +2710,19 @@ describe("The reader's place in an article", () => {
 	}
 
 	it.each(["queue=work", "queue=work&platform=ios"])("prints the stored place in a hidden form: %s", async (query) => {
-		const place = { words: 'The "saved" paragraph', block: 0, within: 30 };
+		const place = { words: 'The "saved" paragraph', block: 0, within: 30, heading: "section-two", part: 2, parts: 3 };
 
 		expect(await openInWork({ place, query })).toEqual({
 			hidden: true,
 			path: `/queue/${ID}/place`,
 			readlist: "work",
-			fields: { words: 'The "saved" paragraph', block: "0", within: "30" },
+			fields: { words: 'The "saved" paragraph', block: "0", within: "30", heading: "section-two", part: "2", parts: "3" },
 		});
 	});
 
 	it("prints empty fields when none is stored", async () => {
 		const { fields } = await openInWork({ place: undefined, query: "queue=work" });
 
-		expect(fields).toEqual({ words: "", block: "", within: "" });
+		expect(fields).toEqual({ words: "", block: "", within: "", heading: "", part: "", parts: "" });
 	});
 });

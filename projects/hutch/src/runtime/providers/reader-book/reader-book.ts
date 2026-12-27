@@ -8,6 +8,7 @@ import {
 	storedArticleBody,
 	type Viewer,
 	type ArticleBody,
+	type ReadingPlace,
 } from "@packages/domain/article";
 import { parseEmailIssueArticleUrl } from "@packages/domain/inbox";
 import type { CanonicalSnapshot, ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
@@ -106,6 +107,7 @@ export type PreparedBookSection = BookSection & { revision: string };
 export type ReadBookSection = (input: {
 	url: string;
 	requested: number | undefined;
+	place: ReadingPlace | undefined;
 	viewer: Viewer;
 }) => Promise<{ content: ArticleBody; book: PreparedBookSection } | undefined>;
 
@@ -117,11 +119,11 @@ export function initReadBookSection(deps: {
 	readLocation: ReadLocation;
 	readSection: Storage["readSection"];
 }): ReadBookSection {
-	return async ({ url, viewer, requested }) => {
+	return async ({ url, viewer, requested, place }) => {
 		if (!eligible(url)) return undefined;
 		const source = await deps.readLocation(ArticleResourceUniqueId.parse(url));
 		if (!source) return undefined;
-		const book = await deps.readSection({ ...source, requested });
+		const book = await deps.readSection({ ...source, requested, place });
 		if (!book) return undefined;
 		const stored = storedArticleBody({ url, html: book.html, viewer, ownerUserId: undefined });
 		// Only sections of the same immutable candidate can be joined in the browser.

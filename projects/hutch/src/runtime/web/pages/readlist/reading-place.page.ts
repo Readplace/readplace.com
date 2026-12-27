@@ -13,7 +13,18 @@ import type { ReadlistDependencies } from "./readlist-dependencies.types";
 const WholeNumber = z.string().regex(/^\d+$/).transform(Number);
 
 const PlaceBodySchema = z
-	.object({ words: z.string(), block: WholeNumber, within: WholeNumber })
+	.record(z.string(), z.unknown())
+	.transform((body) => Object.fromEntries(Object.entries(body).filter(([, value]) => value !== "")))
+	.pipe(
+		z.object({
+			words: z.string(),
+			block: WholeNumber,
+			within: WholeNumber,
+			heading: z.string().optional(),
+			part: WholeNumber.optional(),
+			parts: WholeNumber.optional(),
+		}),
+	)
 	.pipe(ReadingPlaceSchema);
 
 const EmptyPlaceBodySchema = z.object({ words: z.literal("") });

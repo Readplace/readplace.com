@@ -27,6 +27,8 @@ function preparer(input: { html: string; snapshots?: (CanonicalSnapshot | undefi
 	return { prepare, books };
 }
 
+const place = { words: "Where the reader stopped", block: 1, within: 0 };
+
 it("prepares global anchors once, then reads one section and the compact outline", async () => {
 	const { prepare, books } = preparer({ html: LONG });
 	await prepare(url);
@@ -37,11 +39,11 @@ it("prepares global anchors once, then reads one section and the compact outline
 	const read = initReadBookSection({
 		readLocation,
 		readSection: async (input) => {
-			assert.deepEqual(input, { ...source, requested: 2 });
+			assert.deepEqual(input, { ...source, requested: 2, place });
 			return { html: book.pages[1], anchors: book.anchors, outlineHtml: book.outlineHtml, current: 2, total: 2, wholeBytes: 400 };
 		},
 	});
-	const part = await read({ url, requested: 2, viewer: ANONYMOUS_VIEWER });
+	const part = await read({ url, requested: 2, place, viewer: ANONYMOUS_VIEWER });
 	assert.equal(part?.content, book.pages[1]);
 	assert.equal(part?.book.total, 2);
 });
@@ -100,7 +102,7 @@ it("skips unavailable sources, private identities, small bodies and missing inde
 		const read = initReadBookSection({ readLocation: location, readSection: missing });
 		const text = initReadBookHighlightSource({ readLocation: location, readText: missing });
 		for (const address of [url, "https://mail.google.com/mail/u/0"]) {
-			expect(await read({ url: address, requested: 1, viewer: ANONYMOUS_VIEWER })).toBeUndefined();
+			expect(await read({ url: address, requested: 1, place: undefined, viewer: ANONYMOUS_VIEWER })).toBeUndefined();
 			expect(await text(address)).toBeUndefined();
 			for (const html of ["", "<p>short</p>", `<p>${"x".repeat(1_000_001)}</p>`]) {
 				await initPrepareBook({
@@ -111,7 +113,7 @@ it("skips unavailable sources, private identities, small bodies and missing inde
 		}
 	}
 	const empty = initReadBookSection({ readLocation, readSection: async () => ({ html: "", current: 1, total: 1, wholeBytes: 0, anchors: [], outlineHtml: "" }) });
-	expect(await empty({ url, requested: 1, viewer: ANONYMOUS_VIEWER })).toBeUndefined();
+	expect(await empty({ url, requested: 1, place: undefined, viewer: ANONYMOUS_VIEWER })).toBeUndefined();
 });
 
 it("reads the prepared text of the served candidate with the same revision as its sections", async () => {
@@ -129,5 +131,5 @@ it("reads the prepared text of the served candidate with the same revision as it
 	});
 	const prepared = await read(url);
 	assert.deepEqual(prepared && { text: prepared.text, index: prepared.index }, { text: "One", index });
-	assert.equal(prepared?.revision, (await sections({ url, requested: 1, viewer: ANONYMOUS_VIEWER }))?.book.revision);
+	assert.equal(prepared?.revision, (await sections({ url, requested: 1, place: undefined, viewer: ANONYMOUS_VIEWER }))?.book.revision);
 });

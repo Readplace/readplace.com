@@ -2,7 +2,8 @@ import { hasBox, readingBlocks, readingContent, wordsOf } from "./reading-blocks
 
 export interface ReadingPlaceDeps {
 	document: Document;
-	address: () => Pick<Location, "hash" | "search">;
+	address: () => Pick<Location, "hash" | "search" | "href">;
+	history: Pick<History, "state" | "replaceState">;
 	navigationType: () => string;
 	edge: () => number;
 	scrollY: () => number;
@@ -17,10 +18,11 @@ export interface ReadingPlaceDeps {
 	addHiddenListener: (listener: () => void) => void;
 	addReaderInputListener: (listener: () => void) => void;
 	send: (form: Element) => void;
+	announceAddress: (path: string) => void;
 }
 
 interface Target {
-	content: HTMLElement;
+	page: HTMLElement;
 	block: number;
 	within: number;
 }
@@ -37,14 +39,18 @@ interface Noted {
 	fields: Fields;
 }
 
-type Fields = Record<"words" | "block" | "within", string>;
+type Fields = Record<"words" | "block" | "within" | "heading" | "part" | "parts", string>;
 
+const FOLLOWING = 4;
 const REST_MS = 3_000;
 const BETWEEN_SENDS_MS = 15_000;
-const NO_PLACE: Fields = { words: "", block: "", within: "" };
+const NO_PLACE: Fields = { words: "", block: "", within: "", heading: "", part: "", parts: "" };
 const FORM = "[data-reading-place]";
-const SPLIT_TEXT = ".article-body__section-pager";
-const TARGET_PARAMS = ["section", "t", "note"];
+const PAGER = ".article-body__section-pager";
+const PAGE = "[data-book-page]";
+const SECTION_HEADING = 'h2[id^="section-"], h3[id^="section-"]';
+const SECTION = "section";
+const TARGET_PARAMS = ["t", "note"];
 
 function assert(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message);
@@ -77,24 +83,36 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		const { hash, search } = deps.address();
 		if (hash !== "" && hash !== "#top") return true;
 		const params = new URLSearchParams(search);
-		return TARGET_PARAMS.some((name) => params.has(name));
+		const linksToSection = params.has(SECTION) && params.get("platform") !== "ios";
+		return linksToSection || TARGET_PARAMS.some((name) => params.has(name));
+	}
+
+	function nameOpenedPage(): void {
+		const pager = document.querySelector<HTMLElement>(PAGER);
+		const url = new URL(deps.address().href);
+		if (path === undefined || pager === null) return;
+		if ([SECTION, ...TARGET_PARAMS].some((name) => url.searchParams.has(name))) return;
+		url.searchParams.set(SECTION, String(pager.dataset.sectionCurrent));
+		deps.history.replaceState(deps.history.state, "", url.href);
+		deps.announceAddress(url.pathname + url.search);
 	}
 
 	function storedTarget(form: Element): Target | undefined {
 		const words = storedValue(form, "words");
 		const content = readingContent(document);
 		if (words === "" || content === null) return undefined;
-		const texts = readingBlocks(content).map(wordsOf);
+		const page = content.querySelector<HTMLElement>(PAGE) ?? content;
+		const texts = readingBlocks(page).map(wordsOf);
 		const within = Number(storedValue(form, "within"));
 		const block = Number(storedValue(form, "block"));
-		if (texts[block] === words) return { content, block, within };
+		if (texts[block] === words) return { page, block, within };
 		const only = texts.indexOf(words);
 		if (only === -1 || only !== texts.lastIndexOf(words)) return undefined;
-		return { content, block: only, within };
+		return { page, block: only, within };
 	}
 
 	function jumpTo(target: Target): HTMLElement | undefined {
-		const blocks = readingBlocks(target.content);
+		const blocks = readingBlocks(target.page);
 		const shown = blocks.slice(target.block).find(hasBox);
 		if (shown === undefined) return undefined;
 		const box = shown.getBoundingClientRect();
@@ -144,7 +162,15 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		return target !== null && Math.abs(target.getBoundingClientRect().top - deps.edge()) <= 1;
 	}
 
-	function placeAtEdge(content: HTMLElement): Fields | undefined {
+	function headingAt(input: { content: HTMLElement; block: HTMLElement }): string {
+		const above = Array.from(input.content.querySelectorAll(SECTION_HEADING)).filter(
+			(heading) => heading === input.block || heading.compareDocumentPosition(input.block) & FOLLOWING,
+		);
+		return String(above.at(-1)?.id ?? "");
+	}
+
+	function placeAtEdge(input: { content: HTMLElement; pager: HTMLElement | null }): Fields | undefined {
+		const { content, pager } = input;
 		const edge = deps.edge();
 		const blocks = readingBlocks(content);
 		const shown = blocks.filter(hasBox).map((block) => ({ block, box: block.getBoundingClientRect() }));
@@ -152,11 +178,15 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		const spanning = shown.filter(({ box }) => box.top <= edge && box.bottom > edge);
 		const line = spanning.at(-1) ?? shown.find(({ box }) => box.top > edge);
 		if (line === undefined) return undefined;
+		const page = line.block.closest<HTMLElement>(PAGE);
 		const above = Math.max(0, edge - line.box.top) / line.box.height;
 		return {
 			words: wordsOf(line.block),
-			block: String(blocks.indexOf(line.block)),
+			block: String(readingBlocks(page ?? content).indexOf(line.block)),
 			within: String(Math.min(99, Math.floor(above * 100))),
+			heading: headingAt({ content, block: line.block }),
+			part: pager === null ? "" : String(page?.dataset.bookPage ?? pager.dataset.sectionCurrent),
+			parts: pager === null ? "" : String(pager.dataset.sectionTotal),
 		};
 	}
 
@@ -183,13 +213,15 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		const form = document.querySelector(FORM);
 		const content = readingContent(document);
 		if (form === null || pathOf(form) !== path || content === null || !hasBox(content)) return;
-		if (document.querySelector(SPLIT_TEXT) !== null || linkHoldsLine()) return;
-		if (content.getBoundingClientRect().bottom <= deps.windowBottom()) {
+		if (linkHoldsLine()) return;
+		const pager = document.querySelector<HTMLElement>(PAGER);
+		const lastPage = pager === null || pager.querySelector('[rel="next"]') === null;
+		if (lastPage && content.getBoundingClientRect().bottom <= deps.windowBottom()) {
 			waiting = undefined;
 			if (storedValue(form, "words") !== "") send(form, NO_PLACE);
 			return;
 		}
-		const fields = placeAtEdge(content);
+		const fields = placeAtEdge({ content, pager });
 		if (fields === undefined) return;
 		const stored = Object.entries(fields).every(([name, value]) => storedValue(form, name) === value);
 		waiting = stored ? undefined : { path: pathOf(form), fields };
@@ -210,6 +242,11 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		if (hold === undefined) return;
 		hold = hold.shown.isConnected ? holdAt(hold.target) : undefined;
 	});
-	deps.addSettleListener(() => deps.requestFrame(() => open({ browserPlaces: false })));
-	open({ browserPlaces: deps.navigationType() !== "navigate" });
+	function show(input: { browserPlaces: boolean }): void {
+		open(input);
+		nameOpenedPage();
+	}
+
+	deps.addSettleListener(() => deps.requestFrame(() => show({ browserPlaces: false })));
+	show({ browserPlaces: deps.navigationType() !== "navigate" });
 }

@@ -74,7 +74,8 @@ function open(input: PageInput = {}) {
 	if (input.focused) document.querySelector("button")?.focus();
 	const frames: (() => void)[] = [];
 	const clock = { now: 0, nextTimer: 1, timers: new Map<number, { at: number; callback: () => void }>() };
-	const sent: { path: string; words: string; block: string; within: string }[] = [];
+	const sent: Record<string, string>[] = [];
+	const announced: string[] = [];
 	const wait = (ms: number) => {
 		const until = clock.now + ms;
 		for (;;) {
@@ -94,6 +95,7 @@ function open(input: PageInput = {}) {
 	initReadingPlace({
 		document,
 		address: () => dom.window.location,
+		history: dom.window.history,
 		navigationType: () => input.navigationType ?? "navigate",
 		edge: () => input.edge ?? 0,
 		scrollY: () => page.scrollY,
@@ -130,8 +132,10 @@ function open(input: PageInput = {}) {
 				words: value("words"),
 				block: value("block"),
 				within: value("within"),
+				...Object.fromEntries(["heading", "part", "parts"].map((name) => [name, value(name)]).filter(([, set]) => set !== "")),
 			});
 		},
+		announceAddress: (path) => announced.push(path),
 	});
 	const rest = (top: number) => {
 		scrollTo(top);
@@ -158,7 +162,7 @@ function open(input: PageInput = {}) {
 		scrollTo(page.scrollY + height);
 		listeners.resize();
 	};
-	return { document, page, scrollTo, swap, lateContent, lateContentTheBrowserFollows, wait, rest, sent, hide: () => listeners.hidden(), touch: () => listeners.input() };
+	return { document, page, scrollTo, swap, announced, window: dom.window, lateContent, lateContentTheBrowserFollows, wait, rest, sent, hide: () => listeners.hidden(), touch: () => listeners.input() };
 }
 
 function element(document: Document, id: string): HTMLElement {
@@ -499,7 +503,6 @@ describe("Noting nothing", () => {
 	it.each([
 		{ title: "a page without a form", main: CONTENT },
 		{ title: "an article without text", main: form({ place: SAVED }) },
-		{ title: "a split text", main: `${CONTENT}<nav class="article-body__section-pager"></nav>${form({ place: undefined })}` },
 		{ title: "a text whose blocks have no box", main: `<div class="article-body__content" id="content"><p>Hidden</p></div>${form({ place: SAVED })}` },
 	])("on $title", ({ main }) => {
 		const { rest, sent } = open({ main });
@@ -577,5 +580,141 @@ describe("Noting nothing", () => {
 		hide();
 
 		expect(sent).toEqual([SAVED_AT_HALF]);
+	});
+});
+
+function pager(input: { current: number; total: number; next: boolean }): string {
+	const next = input.next ? '<a rel="next" href="/queue/abc/view?section=next">Next</a>' : "";
+	return `<nav class="article-body__section-pager" data-section-current="${input.current}" data-section-total="${input.total}">${next}</nav>`;
+}
+
+const TWO_PAGES = `<div class="article-body__content" id="content">
+	<div data-book-page="2"><h2 id="section-two">Two</h2><p id="first">The first paragraph.</p></div>
+	<div data-book-page="3"><p id="cell">Crawl</p><p id="saved">The saved paragraph.</p><h3 id="section-three">Three</h3><p id="last">The last paragraph.</p></div>
+</div>`;
+const PAGES_LAYOUT: Layout = {
+	content: { top: 100, height: 900 },
+	"section-two": { top: 100, height: 50 },
+	first: { top: 150, height: 150 },
+	cell: { top: 300, height: 50 },
+	saved: { top: 400, height: 200 },
+	"section-three": { top: 600, height: 100 },
+	last: { top: 800, height: 100 },
+};
+
+function openPages(input: { next: boolean; place?: ReadingPlace }) {
+	const opened = open({ main: TWO_PAGES + pager({ current: 3, total: 5, next: input.next }) + form({ place: input.place }) });
+	opened.page.layout = structuredClone(PAGES_LAYOUT);
+	return opened;
+}
+
+describe("Noting a place in a split text", () => {
+	it("counts paragraphs within their page", () => {
+		const { rest, sent } = openPages({ next: true });
+
+		rest(SAVED_LINE);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, heading: "section-two", part: "3", parts: "5" }]);
+	});
+
+	it("counts paragraphs in the whole text when the page names no book page", () => {
+		const { rest, sent } = open({ main: CONTENT + pager({ current: 2, total: 4, next: true }) + form({ place: undefined }) });
+
+		rest(SAVED_LINE);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, part: "2", parts: "4" }]);
+	});
+
+	it("clears only after the last page", () => {
+		const place: ReadingPlace = { words: "Crawl", block: 0, within: 0 };
+		const before = openPages({ next: true, place });
+		before.rest(END);
+		expect(before.sent).toEqual([{ path: PLACE_PATH, words: "The last paragraph.", block: "3", within: "0", heading: "section-three", part: "3", parts: "5" }]);
+
+		const last = openPages({ next: false, place });
+		last.rest(END);
+
+		expect(last.sent).toEqual([CLEARED]);
+	});
+
+	it.each([
+		{ title: "the paragraph's own section- id when it is an h3", line: 650, heading: "section-three" },
+		{ title: "the nearest one above the paragraph", line: 450, heading: "section-two" },
+	])("records $title, on split and unsplit text", ({ line, heading }) => {
+		for (const nav of [pager({ current: 3, total: 5, next: true }), ""]) {
+			const { page, rest, sent } = open({ main: TWO_PAGES + nav + form({ place: undefined }) });
+			page.layout = structuredClone(PAGES_LAYOUT);
+
+			rest(line);
+
+			expect(sent).toEqual([expect.objectContaining({ heading })]);
+		}
+	});
+});
+
+describe("Naming the opened page in the address", () => {
+	const PAGED = (input: { place?: ReadingPlace }) => CONTENT + pager({ current: 1, total: 3, next: true }) + form(input);
+
+	it("names the opened page in the address and keeps the history state", () => {
+		const { window, page, swap, announced } = open();
+		window.history.replaceState({ htmx: true }, "");
+
+		window.history.pushState({ htmx: true }, "", "/queue/next/view?queue=work#top");
+		swap({ main: CONTENT + pager({ current: 3, total: 5, next: true }) + form({ article: "next", place: SAVED }), scrolledTo: 0 });
+
+		expect(window.location.href).toBe("https://readplace.com/queue/next/view?queue=work&section=3#top");
+		expect(window.history.state).toEqual({ htmx: true });
+		expect(announced).toEqual(["/queue/next/view?queue=work&section=3"]);
+		expect(page.scrollY).toBe(SAVED_LINE);
+	});
+
+	it("names page 1 on the first load, after opening at the place", () => {
+		const { window, page } = open({ main: PAGED({ place: SAVED }) });
+
+		expect(window.location.search).toBe("?section=1");
+		expect(page.scrollY).toBe(SAVED_LINE);
+	});
+
+	it("names the page when the pager arrives in a later settle of the same path", () => {
+		const { window, swap } = open({ main: form({ place: undefined }) });
+		expect(window.location.search).toBe("");
+
+		swap({ main: PAGED({ place: undefined }) });
+
+		expect(window.location.search).toBe("?section=1");
+	});
+
+	it.each(["?section=2", "?t=90", "?note=1"])("leaves an address with %s alone", (search) => {
+		const { window, announced } = open({ main: PAGED({ place: SAVED }), search });
+
+		expect(window.location.search).toBe(search);
+		expect(announced).toEqual([]);
+	});
+
+	it("leaves an unsplit article's address alone", () => {
+		const { window, announced } = open();
+
+		expect(window.location.search).toBe("");
+		expect(announced).toEqual([]);
+	});
+
+	it("leaves a page without the reading place form alone", () => {
+		expect(open({ main: CONTENT + pager({ current: 1, total: 3, next: true }) }).window.location.search).toBe("");
+	});
+});
+
+describe("Opening the page the server's redirect named", () => {
+	it("opens the stored line on an iPhone address that names its section", () => {
+		expect(open({ search: "?platform=ios&section=2" }).page.scrollY).toBe(SAVED_LINE);
+	});
+
+	it("leaves the position to a highlight link on the same address", () => {
+		expect(open({ search: "?platform=ios&section=2", hash: "#highlight-1" }).page.scrollY).toBe(TOP);
+	});
+
+	it("finds the paragraph by its number within the opened page", () => {
+		const main = `<div class="article-body__content"><p id="first">Same</p><div data-book-page="3"><p id="cell">Same</p><p id="saved">Same</p></div></div>`;
+
+		expect(open({ main: main + form({ place: { words: "Same", block: 1, within: 0 } }) }).page.scrollY).toBe(400);
 	});
 });

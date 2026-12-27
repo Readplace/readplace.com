@@ -236,7 +236,7 @@ test.describe("Table of contents in the reader's rail", () => {
 		await expect(page.locator("[data-test-section-pager]")).toHaveAttribute("data-section-current", "2");
 		await expect(page.locator('[data-book-page="3"]')).toHaveCount(0);
 		const section = () => new URL(page.url()).searchParams.get("section");
-		expect(section()).toBeNull();
+		expect(section()).toBe("1");
 		await second.evaluate((element) => window.scrollBy({ top: element.getBoundingClientRect().top + 8, behavior: "instant" }));
 		await expect.poll(section).toBe("2");
 		await expect(page.locator('[data-book-page="1"]')).toHaveCount(1);

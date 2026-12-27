@@ -2,7 +2,9 @@ import assert from "node:assert";
 import { createHash } from "node:crypto";
 import { GetObjectCommand, NoSuchKey, PutObjectCommand } from "@aws-sdk/client-s3";
 import type { S3GetObject } from "@packages/article-store";
+import type { ReadingPlace } from "@packages/domain/article";
 import { z } from "zod";
+import { pageOfPlace } from "../../web/shared/article-body/reader-slot/section-pages";
 
 export interface ReaderBook {
 	pages: string[];
@@ -121,11 +123,12 @@ export function initS3ReaderBook(deps: { get: S3GetObject; put: (command: PutObj
 		return BookIndex.parse(JSON.parse(await index.Body.transformToString("utf-8")));
 	};
 
-	const readSection = async ({ bucket, key, requested = 1 }: Location & { requested: number | undefined }): Promise<BookSection | undefined> => {
+	const readSection = async ({ bucket, key, ...asked }: Location & { requested: number | undefined; place: ReadingPlace | undefined }): Promise<BookSection | undefined> => {
 		const keys = bookKeys(key);
 		try {
 			const { offsets, anchors, outlineHtml, text } = await readIndex({ bucket, key });
 			const total = offsets.length - 1;
+			const requested = asked.requested ?? pageOfPlace({ place: asked.place, total, pageOfAnchor: new Map(anchors) });
 			const current = Number.isInteger(requested) && requested >= 1 && requested <= total ? requested : 1;
 			const range = `bytes=${offsets[current - 1]}-${offsets[current] - 1}`;
 			const section = await deps.get(new GetObjectCommand({ Bucket: bucket, Key: keys.pages, Range: range }));

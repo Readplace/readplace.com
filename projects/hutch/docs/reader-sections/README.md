@@ -13,7 +13,7 @@ With scripts unavailable or the next request interrupted, the pager stays usable
 
 ## Continuous reading
 
-The web reader requests the next section as the pager comes within two screens of the viewport. Earlier sections stay in place. The browser updates the address as each section reaches the top, so copying the URL opens that section. Reloading in the same tab also restores the distance into the section. A fresh visit from the queue starts at the beginning.
+The web reader requests the next section as the pager comes within two screens of the viewport. Earlier sections stay in place. The browser updates the address as each section reaches the top, so copying the URL opens that section. Reloading in the same tab also restores the distance into the section. A fresh visit from the queue opens the page where the reader stopped, or else the beginning.
 
 | Screen | Light | Dark |
 | --- | --- | --- |

@@ -19,8 +19,8 @@ function keyOf(url: string): string {
 	return readingPlaceKey(ArticleResourceUniqueId.parse(url).value);
 }
 
-function placeOf({ words, block, within }: ReadingPlaceRow): ReadingPlace {
-	return { words, block, within };
+function placeOf({ userId: _userId, url: _url, ...place }: ReadingPlaceRow): ReadingPlace {
+	return place;
 }
 
 export function initDynamoDbReadingPlaces(deps: { client: DynamoDBDocumentClient; userArticlesTableName: string }): {

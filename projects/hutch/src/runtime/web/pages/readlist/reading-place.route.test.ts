@@ -52,7 +52,7 @@ async function saveInWork({ harness, userId }: Setup): Promise<void> {
 	});
 }
 
-function send(agent: Agent, path: string, body: Partial<Record<"url" | "words" | "block" | "within", string | number>>) {
+function send(agent: Agent, path: string, body: Partial<Record<"url" | "words" | "block" | "within" | "heading" | "part" | "parts", string | number>>) {
 	return agent.post(path).type("form").send(body);
 }
 
@@ -64,6 +64,17 @@ describe("POST /queue/:id/place", () => {
 		expect((await send(app.agent, `/queue/${ID}/place?queue=work`, PLACE)).status).toBe(204);
 
 		expect(await app.placeIn(URL)).toEqual(PLACE);
+	});
+
+	it("stores the page fields, and reads an empty one as absent", async () => {
+		const { agent, placeIn } = await setup();
+		await send(agent, "/queue/save", { url: URL });
+
+		await send(agent, `/queue/${ID}/place`, { ...PLACE, heading: "section-chapter-2", part: 2, parts: 3 });
+		expect(await placeIn(URL)).toStrictEqual({ ...PLACE, heading: "section-chapter-2", part: 2, parts: 3 });
+
+		await send(agent, `/queue/${ID}/place`, { ...PLACE, heading: "", part: "", parts: "" });
+		expect(await placeIn(URL)).toStrictEqual(PLACE);
 	});
 
 	it("an empty place deletes it", async () => {
@@ -90,6 +101,8 @@ describe("POST /queue/:id/place", () => {
 			{ ...PLACE, words: "Another paragraph", block: -1 },
 			{ ...PLACE, words: "Another paragraph", within: 100 },
 			{ ...PLACE, words: "Another paragraph", within: 1.5 },
+			{ ...PLACE, words: "Another paragraph", part: 0, parts: 3 },
+			{ ...PLACE, words: "Another paragraph", part: 1, parts: "many" },
 		]) {
 			expect((await send(agent, `/queue/${ID}/place`, body)).status).toBe(204);
 			expect(await placeIn(URL)).toEqual(PLACE);

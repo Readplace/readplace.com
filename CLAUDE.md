@@ -216,7 +216,7 @@ An article's body is shared by everyone who saves its URL and is replaced whenev
 
 ### The iPhone app opens a huge book one section at a time
 
-On 2026-12-25 a 564,000-word book took 5.8 s to open in the iPhone app with no highlights and 7.6 to 12.1 s with 1 to 50, because the server rendered the whole book on every open. The web opened the same book in 0.6 to 1.1 s from the section prepared at save time. A live iPhone open of such a book is now redirected to its first prepared section (grep the hutch route tests for "one section at a time").
+On 2026-12-25 a 564,000-word book took 5.8 s to open in the iPhone app with no highlights and 7.6 to 12.1 s with 1 to 50, because the server rendered the whole book on every open. The web opened the same book in 0.6 to 1.1 s from the section prepared at save time. A live iPhone open of such a book is redirected to the prepared section that holds the reader's saved place, or else to the first (grep the hutch route tests for "one section at a time").
 
 **Owner decision, 2026-12-25.** The owner accepted what this costs on the iPhone: a huge book that was opened but never downloaded does not open offline; a new highlight reaches a downloaded copy only at the next download; a downloaded copy stops opening offline 30 days after its download; and later sections do not load once the connection drops. The app downloads a book again only when its listing version changes, and that version holds no highlight, so a highlight in an unchanged book stays out of the downloaded copy.
 

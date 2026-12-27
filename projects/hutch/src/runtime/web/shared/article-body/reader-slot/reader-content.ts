@@ -48,6 +48,11 @@ function highlightsToMark(highlights: ReaderHighlights | undefined): ReaderHighl
 	return highlights === undefined || highlights.rows.length === 0 ? NO_HIGHLIGHTS : highlights;
 }
 
+function highlightsKey(highlights: ReaderHighlights | undefined): readonly unknown[] {
+	const { rows, canonicalContentHash } = highlightsToMark(highlights);
+	return [rows, canonicalContentHash];
+}
+
 function readerLayoutFor(url: string): ReaderLayout {
 	return parseEmailIssueArticleUrl(url) === undefined ? "article" : "email";
 }
@@ -58,7 +63,7 @@ const preparedWholeHtml = rememberLastCall({
 		input.appOrigin,
 		readerLayoutFor(input.url),
 		input.presentation,
-		highlightsToMark(input.highlights),
+		...highlightsKey(input.highlights),
 		input.section.highlights,
 	],
 	compute: (input: PrepareReaderContentInput) => {
@@ -104,7 +109,7 @@ export const prepareReaderContent = rememberLastCall({
 		input.section.readerPath,
 		input.section.thresholdBytes,
 		input.presentation,
-		highlightsToMark(input.highlights),
+		...highlightsKey(input.highlights),
 	],
 	compute: (input: PrepareReaderContentInput): PreparedReaderContent => {
 		const whole = preparedWholeHtml(input);
