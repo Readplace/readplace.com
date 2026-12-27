@@ -1136,6 +1136,24 @@ export const ReaderReadyEmailSentEvent = defineEvent({
 	}),
 });
 
+export const SendWeeklyBookCommand = defineCommand({
+	detailSchema: z.object({
+		userId: UserIdSchema,
+		dueAt: z.string(),
+	}),
+});
+
+export const WeeklyBookSentEvent = defineEvent({
+	name: "weekly-book-sent",
+	source: "hutch.weekly-book",
+	detailType: "WeeklyBookSent",
+	detailSchema: z.object({
+		userId: UserIdSchema,
+		articleCount: z.number(),
+		sentAt: z.string(),
+	}),
+});
+
 /** Published once a forwarded email is parsed, sanitized, stored, and a row
  * written. The irreversible "an email arrived" fact. M2 has no consumer; M3
  * subscribes to extract links from the stored body without touching this

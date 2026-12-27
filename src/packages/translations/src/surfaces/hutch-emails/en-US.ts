@@ -109,6 +109,8 @@ export const enUS = {
 		attached: "The EPUB of “{title}” is attached to this email.",
 		kindleReason: "Readplace sent it to your Send to Kindle address because you pressed Send to Kindle.",
 		selfReason: "Readplace sent it to you because you pressed Email me the EPUB.",
+		weeklyBookName: "Readplace weekly book",
+		weeklyBookReason: "Readplace sent it to your Send to Kindle address because you turned on the weekly book.",
 		koboHeading: "Getting it onto a Kobo",
 		koboSteps: {
 			connect: "Connect your Kobo to your computer with its USB cable.",

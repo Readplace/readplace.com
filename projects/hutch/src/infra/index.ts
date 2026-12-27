@@ -94,6 +94,7 @@ import { META_CONVERSIONS_PARAMETER_NAME } from "../runtime/meta-conversions";
 import { RECORD_MEDIA_INSPECTION_ENV } from "../runtime/record-media-inspection.env";
 import { USER_DATA_JOBS_ENV } from "../runtime/user-data-jobs.env";
 import { SEND_USER_DIGEST_ENV } from "../runtime/send-user-digest.env";
+import { SEND_WEEKLY_BOOK_ENV } from "../runtime/send-weekly-book.env";
 import { DIGEST_SCAN_ENV } from "../runtime/digest-scan.env";
 import { MEDIA_RELEASE_ENV } from "../runtime/media-release.env";
 import { SETTLE_MEDIA_FAILURE_ENV } from "../runtime/settle-media-failure.env";
@@ -1171,6 +1172,76 @@ eventBus.grantPublish(sendUserDigestLambda);
 new SqsBackedLambda("send-user-digest", {
 	lambda: sendUserDigestLambda,
 	queue: sendUserDigestQueue,
+	alertEmailDLQEntry: alertEmail,
+	batchSize: 1,
+});
+
+const sendWeeklyBookQueue = new Sqs("send-weekly-book", {
+	visibilityTimeoutSeconds: 120,
+});
+
+const sendWeeklyBookSavesDynamodb = new DynamoDBAccess("send-weekly-book-saves", {
+	tables: [
+		{ arn: storage.usersTable.arn, includeIndexes: true },
+		{ arn: storage.userArticlesTable.arn, includeIndexes: true },
+	],
+	actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
+});
+
+const sendWeeklyBookArticlesDynamodb = new DynamoDBAccess("send-weekly-book-articles", {
+	tables: [{ arn: storage.articlesTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:UpdateItem"],
+});
+
+const sendWeeklyBookSubscriptionsDynamodb = new DynamoDBAccess("send-weekly-book-subscriptions", {
+	tables: [{ arn: storage.subscriptionProvidersTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem"],
+});
+
+const sendWeeklyBookLambda = new Lambda("send-weekly-book", {
+	entryPoint: "./src/runtime/send-weekly-book.main.ts",
+	outputDir: ".lib/send-weekly-book",
+	assetDir: "./src/runtime",
+	memorySize: 512,
+	timeout: 60,
+	environmentNames: SEND_WEEKLY_BOOK_ENV,
+	environment: {
+		APP_ORIGIN: appOrigin,
+		RESEND_API_KEY: pulumi.secret(requireEnv("RESEND_API_KEY")),
+		DYNAMODB_ARTICLES_TABLE: storage.articlesTable.name,
+		DYNAMODB_USER_ARTICLES_TABLE: storage.userArticlesTable.name,
+		DYNAMODB_USERS_TABLE: storage.usersTable.name,
+		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: storage.subscriptionProvidersTable.name,
+		EVENT_BUS_NAME: eventBus.eventBusName,
+		CONTENT_BUCKET_NAME: contentBucketName,
+		MEDIA_BUCKET_NAME: mediaBucketName,
+	},
+	policies: [
+		...sendWeeklyBookSavesDynamodb.policies,
+		...sendWeeklyBookArticlesDynamodb.policies,
+		...sendWeeklyBookSubscriptionsDynamodb.policies,
+		...S3ReadWrite.readPoliciesForBucket("send-weekly-book-content", contentBucketName),
+		{
+			name: "send-weekly-book-media-images-read",
+			policy: JSON.stringify({
+				Version: "2012-10-17",
+				Statement: [
+					{
+						Effect: "Allow",
+						Action: ["s3:GetObject"],
+						Resource: `arn:aws:s3:::${mediaBucketName}/images/*`,
+					},
+				],
+			}),
+		},
+	],
+});
+
+eventBus.grantPublish(sendWeeklyBookLambda);
+
+new SqsBackedLambda("send-weekly-book", {
+	lambda: sendWeeklyBookLambda,
+	queue: sendWeeklyBookQueue,
 	alertEmailDLQEntry: alertEmail,
 	batchSize: 1,
 });

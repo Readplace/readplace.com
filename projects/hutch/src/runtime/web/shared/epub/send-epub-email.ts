@@ -13,9 +13,11 @@ const { t } = readerTranslator(hutchEmails);
 
 export type SendEpubDestination = "kindle" | "self";
 
+type EpubEmailDestination = SendEpubDestination | "weekly-book";
+
 interface SendEpubEmailParams {
 	locale: SupportedLocale;
-	destination: SendEpubDestination;
+	destination: EpubEmailDestination;
 	title: string;
 	guideUrl: string;
 }
@@ -25,10 +27,11 @@ interface SendEpubEmailComponent {
 	to: (mediaType: "text/html" | "text/plain") => string;
 }
 
-function reasonOf(destination: SendEpubDestination): string {
-	const reasons: Record<SendEpubDestination, string> = {
+function reasonOf(destination: EpubEmailDestination): string {
+	const reasons: Record<EpubEmailDestination, string> = {
 		kindle: t("sendEpubEmail.kindleReason"),
 		self: t("sendEpubEmail.selfReason"),
+		"weekly-book": t("sendEpubEmail.weeklyBookReason"),
 	};
 	return reasons[destination];
 }

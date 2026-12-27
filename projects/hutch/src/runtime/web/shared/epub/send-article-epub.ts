@@ -17,7 +17,7 @@ import { currentReaderLocale } from "@packages/translations/reader-locale";
 
 export const SEND_EPUB_FROM_ADDRESS = "readplace@readplace.com";
 
-const SEND_EPUB_FROM = `Readplace <${SEND_EPUB_FROM_ADDRESS}>`;
+export const SEND_EPUB_FROM = `Readplace <${SEND_EPUB_FROM_ADDRESS}>`;
 
 export type SendArticleEpubOutcome =
 	| { kind: "sent" }
