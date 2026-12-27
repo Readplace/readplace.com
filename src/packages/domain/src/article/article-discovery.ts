@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { SavedArticle } from "./article.types";
+import { listedWords } from "./article-words";
 import { readTimeMinutes } from "./displayable-read-time";
 import type { GeneratedContentAccess } from "./generated-content";
-import { normalizeForSearch, type SearchableText, termsMissingFrom } from "./search-match";
+import { normalizeForSearch, type SearchableText, startsWordIn, termsMissingFrom } from "./search-match";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -132,6 +133,16 @@ export function matchesArticleDiscovery(
 		matchesReadTime(candidate.readTimeMinutes, query.readTimeRanges) &&
 		matchesSavedAtRanges(candidate.savedAt, query.savedAtRanges)
 	);
+}
+
+export function foundOnlyInText(candidate: ArticleDiscoveryCandidate, query: ArticleDiscoveryQuery): boolean {
+	const { text, readTimeMinutes: minutes, savedAt } = candidate;
+	if (text.words === undefined) return false;
+	if (!matchesReadTime(minutes, query.readTimeRanges) || !matchesSavedAtRanges(savedAt, query.savedAtRanges)) return false;
+	const missing = termsMissingFrom({ text, terms: query.terms });
+	if (missing.length === 0) return false;
+	const listed = listedWords(text.words);
+	return missing.every((term) => startsWordIn({ text: listed, term }));
 }
 
 export function discoveryNeedsArticle(query: ArticleDiscoveryQuery): boolean {

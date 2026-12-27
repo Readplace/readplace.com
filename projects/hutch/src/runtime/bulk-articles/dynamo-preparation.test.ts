@@ -81,7 +81,7 @@ function harness(input: { pages: Page[]; articles: SavedArticle[]; readlistArtic
 		},
 		findSearchableText: async ({ article: saved, generatedContent }) => {
 			textReads.push([saved.id.value, generatedContent]);
-			return searchableTextOf({ article: saved, highlights: [], summary: undefined });
+			return searchableTextOf({ article: saved, highlights: [], summary: undefined, words: undefined });
 		},
 	});
 	return { prepare, queries, lookups, readlistLookups, textReads };

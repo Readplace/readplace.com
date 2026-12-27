@@ -93,6 +93,7 @@ function textOf({ highlights = [], summary, ...input }: Row) {
 	return searchableTextOf({
 		article,
 		highlights,
+		words: undefined,
 		summary: shownSummary({
 			url: article.url,
 			summary,
@@ -201,7 +202,7 @@ describe("which places a typed word may match", () => {
 			ownerUserId: undefined,
 			generatedContent: generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined }),
 		});
-		const text = searchableTextOf({ article, highlights: [], summary });
+		const text = searchableTextOf({ article, highlights: [], summary, words: undefined });
 
 		assert.equal(matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discoveryOf("harbour")), false);
 		assert.equal(searchMatchOf({ text, terms: ["harbour"] }), undefined);

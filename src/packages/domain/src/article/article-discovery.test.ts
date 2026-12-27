@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { ANONYMOUS_VIEWER } from "./private-item-access";
 import {
 	ReadlistFilterSchema,
 	discoveryCandidateOf,
 	discoveryNeedsArticle,
+	foundOnlyInText,
 	isSenderSelected,
 	matchesArticleDiscovery,
 	matchesSavedAtRanges,
 	resolveArticleDiscovery,
 } from "./article-discovery";
 import { articleDestinationUrl, articleDisplayMetadata } from "./article-site";
+import { articleWords, storedArticleWords } from "./article-words";
 import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "./generated-content";
 import { MinutesSchema } from "./article.schema";
 import type { SavedArticle } from "./article.types";
@@ -59,8 +62,8 @@ function savedArticle(input: {
 const query = (input: Partial<Parameters<typeof resolveArticleDiscovery>[0]>) =>
 	resolveArticleDiscovery({ time: [], saved: [], now: NOW, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, ...input });
 
-const candidateOf = (article: SavedArticle) =>
-	discoveryCandidateOf({ article, text: searchableTextOf({ article, highlights: [], summary: undefined }) });
+const candidateOf = (article: SavedArticle, words?: ReturnType<typeof storedArticleWords>) =>
+	discoveryCandidateOf({ article, text: searchableTextOf({ article, highlights: [], summary: undefined, words }) });
 
 const matches = (article: SavedArticle, discovery: ReturnType<typeof query>) =>
 	matchesArticleDiscovery(candidateOf(article), discovery);
@@ -182,6 +185,38 @@ describe("matchesArticleDiscovery: search", () => {
 		const article = savedArticle({ title: "Deep", siteName: "Work" });
 
 		assert.equal(matches(article, query({ q: "deepwork" })), false);
+	});
+});
+
+describe("foundOnlyInText", () => {
+	const wordsOf = (body: string) =>
+		storedArticleWords({
+			url: "https://example.com/article",
+			words: deflateSync(articleWords(body)),
+			wordsHash: "hash",
+			canonicalContentHash: "hash",
+			wordCount: 1000,
+			servedBody: { kind: "legacy" },
+			viewer: ANONYMOUS_VIEWER,
+			ownerUserId: undefined,
+		});
+
+	it.each<{ row: string; body: string; input: Parameters<typeof query>[0]; found: boolean }>([
+		{ row: "one word is in the title and one in the text", body: "Silt closed the Café.", input: { q: "harbour cafe" }, found: true },
+		{ row: "the title is enough", body: "The old harbour.", input: { q: "old harbour" }, found: false },
+		{ row: "a word is nowhere", body: "Silt closed the café.", input: { q: "harbour cafe lamps" }, found: false },
+		{ row: "the text holds the letters inside a word only", body: "The airport closed.", input: { q: "harbour port" }, found: false },
+		{ row: "the reading time is filtered out", body: "Silt closed the café.", input: { q: "harbour cafe", time: ["20-plus"] }, found: false },
+		{ row: "the saved date is filtered out", body: "Silt closed the café.", input: { q: "harbour cafe", saved: ["older"] }, found: false },
+		{ row: "nothing is typed", body: "Silt closed the café.", input: {}, found: false },
+	])("says when only the article text completes a search: $row", ({ body, input, found }) => {
+		const candidate = candidateOf(savedArticle({ title: "The old harbour" }), wordsOf(body));
+
+		assert.equal(foundOnlyInText(candidate, query(input)), found);
+	});
+
+	it("finds nothing in an article without words", () => {
+		assert.equal(foundOnlyInText(candidateOf(savedArticle({ title: "The old harbour" })), query({ q: "harbour cafe" })), false);
 	});
 });
 

@@ -7,6 +7,7 @@ import {
 	imageSavedFromHostExcerpt,
 	savedFromHostExcerpt,
 } from "./article-site";
+import type { ArticleWords } from "./article-words";
 import type { Highlight } from "./highlight/highlight";
 import { PUNCTUATION_FOLDS } from "./highlight/punctuation-folds";
 import { sentenceBoundsAt } from "./highlight/sentence-bounds";
@@ -51,6 +52,7 @@ export interface SearchableText {
 	destinationHost: string;
 	description: string;
 	summary: ShownSummary | undefined;
+	words: ArticleWords | undefined;
 	highlights: readonly Pick<Highlight, "exact" | "basisQuote" | "note">[];
 }
 
@@ -90,8 +92,9 @@ export function searchableTextOf(source: {
 	article: SavedArticle;
 	highlights: readonly Highlight[];
 	summary: ShownSummary | undefined;
+	words: ArticleWords | undefined;
 }): SearchableText {
-	const { article, summary } = source;
+	const { article, summary, words } = source;
 	const destinationHost = articleDestinationHost(article.destinationUrl);
 	const description = article.metadata.excerpt;
 	return {
@@ -100,6 +103,7 @@ export function searchableTextOf(source: {
 		destinationHost,
 		description: isStandInDescription({ description, host: destinationHost }) ? "" : description,
 		summary,
+		words,
 		highlights: isNonArticleHost(article.url)
 			? []
 			: [...source.highlights]

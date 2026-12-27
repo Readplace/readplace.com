@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { initDynamoDbHighlights, initDynamoDbSavedArticleStore } from "@packages/article-store";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
+	articleWords,
 	discoveryCandidateOf,
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	type GeneratedContentAccess,
@@ -32,6 +34,7 @@ import { initBulkPreparation } from "./dynamo-preparation";
 import { newSelection } from "./selection";
 
 const USER = UserIdSchema.parse("search-contract-user");
+const ANOTHER_READER = UserIdSchema.parse("another-reader");
 const NOW = new Date("2026-12-27T12:00:00.000Z");
 const SAVED_AT = new Date("2026-12-20T12:00:00.000Z");
 const BODY_HASH = "hash-of-the-body";
@@ -44,6 +47,9 @@ interface SavedPage {
 	excerpt?: string;
 	highlight?: Pick<Highlight, "exact" | "basisQuote" | "note">;
 	summary?: { text: string; teaser?: string; bodyHash?: string };
+	body?: string;
+	hashless?: true;
+	wordCount?: number;
 	owner?: UserId;
 }
 
@@ -58,6 +64,12 @@ interface SearchedStore {
 type Item = Record<string, unknown>;
 
 const keyOf = (url: string) => ArticleResourceUniqueId.parse(url).value;
+
+const uploadUrl = (id: string) => `https://${PRIVATE_ITEM_HOST}/${id}`;
+
+const packedWordsOf = (body: string) => deflateSync(articleWords(body));
+
+const hashOf = (page: SavedPage) => (page.hashless ? undefined : BODY_HASH);
 
 const highlightOn = (page: SavedPage, words: NonNullable<SavedPage["highlight"]>): Highlight => ({
 	highlightId: HighlightIdSchema.parse(crypto.randomUUID()),
@@ -74,6 +86,11 @@ const highlightOn = (page: SavedPage, words: NonNullable<SavedPage["highlight"]>
 	anchorRevision: 0,
 	...words,
 });
+
+function refuseRepeatedColumns(projection: unknown) {
+	const projected = String(projection).split(", ");
+	assert.equal(new Set(projected).size, projected.length, "DynamoDB refuses a projection that names a column twice");
+}
 
 function fakeTables() {
 	const saves: Item[] = [];
@@ -97,14 +114,14 @@ function fakeTables() {
 					saves.push(Object(command.input.Item));
 					return {};
 				case "GetCommand": {
+					refuseRepeatedColumns(command.input.ProjectionExpression);
 					const table = command.input.TableName === "articles" ? articles : saves;
 					const key = Object(command.input.Key);
 					return { Item: table.find((item) => item.url === key.url) };
 				}
 				case "BatchGetCommand": {
 					const { Keys, ProjectionExpression } = Object(command.input.RequestItems).articles;
-					const projected = String(ProjectionExpression).split(", ");
-					assert.equal(new Set(projected).size, projected.length, "DynamoDB refuses a projection that names a column twice");
+					refuseRepeatedColumns(ProjectionExpression);
 					return { Responses: { articles: articles.filter((item) => Keys.some((key: Item) => key.url === item.url)) } };
 				}
 				default: {
@@ -129,17 +146,18 @@ async function dynamoDbStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 			title: page.title ?? "Untitled",
 			siteName: "Example",
 			excerpt: page.excerpt ?? "",
-			wordCount: 1000,
+			wordCount: page.wordCount ?? 1000,
 			estimatedReadTime: 5,
 			savedAt: SAVED_AT.toISOString(),
 			ownerUserId: page.owner,
-			canonicalContentHash: BODY_HASH,
+			canonicalContentHash: hashOf(page),
 			...(page.summary && {
 				summaryStatus: "ready",
 				summary: page.summary.text,
 				summaryExcerpt: page.summary.teaser,
 				summarySourceContentHash: page.summary.bodyHash ?? BODY_HASH,
 			}),
+			...(page.body && { searchWords: packedWordsOf(page.body), searchWordsHash: hashOf(page) }),
 		});
 		saves.push({ userId: USER, url: keyOf(page.url), status: "unread", savedAt: SAVED_AT.toISOString() });
 		if (page.highlight) {
@@ -165,7 +183,7 @@ async function inMemoryStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 		await store.saveArticle({
 			userId: USER,
 			url: page.url,
-			metadata: { title: page.title ?? "Untitled", siteName: "Example", excerpt: page.excerpt ?? "", wordCount: 1000 },
+			metadata: { title: page.title ?? "Untitled", siteName: "Example", excerpt: page.excerpt ?? "", wordCount: page.wordCount ?? 1000 },
 			estimatedReadTime: MinutesSchema.parse(5),
 			provenance: { kind: "web" },
 			savedAt: SAVED_AT,
@@ -173,6 +191,10 @@ async function inMemoryStore(pages: readonly SavedPage[]): Promise<{ store: Sear
 		});
 		if (page.owner) await store.recordItemOwner({ url: page.url, ownerUserId: page.owner });
 		if (page.summary) await summaries.markSummaryReady({ url: page.url, summary: page.summary.text, excerpt: page.summary.teaser });
+		if (page.body) {
+			if (!page.hashless) await store.setCanonicalContentHash({ url: page.url, canonicalContentHash: BODY_HASH });
+			await store.setArticleWords({ url: page.url, words: packedWordsOf(page.body), wordsHash: hashOf(page) });
+		}
 		if (page.highlight) {
 			await highlights.createHighlight({ userId: USER, highlights: [highlightOn(page, page.highlight)], replacedIds: [] });
 		}
@@ -247,21 +269,71 @@ describe.each([
 
 	it("finds an article by its ready summary or its teaser, unless the reader may not see that summary", async () => {
 		const summary = { text: "The town moved its harbour twice." };
-		const upload = (id: string) => `https://${PRIVATE_ITEM_HOST}/${id}`;
 		const pages: SavedPage[] = [
 			{ url: "https://example.com/summarised", summary },
 			{ url: "https://example.com/teased", summary: { text: "Silt closed it.", teaser: "How the harbour moved." } },
 			{ url: "https://example.com/no-summary" },
-			{ url: upload("mine"), owner: USER, summary },
-			{ url: upload("theirs"), owner: UserIdSchema.parse("another-reader"), summary },
+			{ url: uploadUrl("mine"), owner: USER, summary },
+			{ url: uploadUrl("theirs"), owner: ANOTHER_READER, summary },
 			{ url: WEBMAIL, summary },
 		];
 
 		assert.deepEqual(
 			await foundEverywhere({ open, pages, q: "harbour", generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
-			everywhere(["https://example.com/summarised", "https://example.com/teased", upload("mine")]),
+			everywhere(["https://example.com/summarised", "https://example.com/teased", uploadUrl("mine")]),
 		);
 		assert.deepEqual(await foundEverywhere({ open, pages, q: "harbour", generatedContent: WITHHELD }), everywhere([]));
+	});
+
+	it("never hands over a webmail page's, another reader's upload's or a removed copy's words", async () => {
+		const body = "The town moved its harbour twice.";
+		const pages: SavedPage[] = [
+			{ url: "https://example.com/ordinary", body },
+			{ url: "https://example.com/older", body, hashless: true },
+			{ url: "https://example.com/book-of-pictures", body, wordCount: 0 },
+			{ url: "https://example.com/removed", body, hashless: true, wordCount: 0 },
+			{ url: "https://example.com/no-words" },
+			{ url: uploadUrl("mine"), owner: USER, body },
+			{ url: uploadUrl("theirs"), owner: ANOTHER_READER, body },
+			{ url: WEBMAIL, body },
+		];
+		const { store } = await open(pages);
+
+		const handedOver = await Promise.all(
+			pages.map(async ({ url }) => {
+				const article = await store.findArticleById(ReaderArticleHashId.from(url), USER);
+				assert(article, "every page was saved");
+				const { words } = await store.findSearchableText({
+					userId: USER,
+					article,
+					generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				});
+				return [url, words] as const;
+			}),
+		);
+
+		assert.deepEqual(new Map(handedOver), new Map([
+			["https://example.com/ordinary", packedWordsOf(body)],
+			["https://example.com/older", packedWordsOf(body)],
+			["https://example.com/book-of-pictures", packedWordsOf(body)],
+			["https://example.com/removed", undefined],
+			["https://example.com/no-words", undefined],
+			[uploadUrl("mine"), packedWordsOf(body)],
+			[uploadUrl("theirs"), undefined],
+			[WEBMAIL, undefined],
+		]));
+	});
+
+	it("a word found only in the article text selects nothing yet", async () => {
+		const pages: SavedPage[] = [
+			{ url: "https://example.com/titled", title: "Old Harbour", body: "Silt closed it." },
+			{ url: "https://example.com/written-about", body: "The town moved its harbour twice." },
+		];
+
+		assert.deepEqual(
+			await foundEverywhere({ open, pages, q: "harbour", generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
+			everywhere(["https://example.com/titled"]),
+		);
 	});
 });
 

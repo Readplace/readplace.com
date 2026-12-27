@@ -31,7 +31,7 @@ export function initBulkPreparation(deps: {
 			if (!discovery) return true;
 			const text = discovery.terms.length > 0
 				? await deps.findSearchableText({ userId, article, generatedContent: discovery.generatedContent })
-				: searchableTextOf({ article, highlights: [], summary: undefined });
+				: searchableTextOf({ article, highlights: [], summary: undefined, words: undefined });
 			return matchesArticleDiscovery(discoveryCandidateOf({ article, text }), discovery);
 		}
 		async function collect(id: ReaderArticleHashId) {

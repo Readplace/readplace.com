@@ -657,6 +657,7 @@ export interface ArticleStoreBundle {
 	setContentSourceTier: (params: { url: string; tier: "tier-0" | "tier-1" | "tier-2" }) => Promise<void>;
 	setContentFetchedAt: (params: { url: string; at: string }) => Promise<void>;
 	setCanonicalContentHash: (params: { url: string; canonicalContentHash: string }) => Promise<void>;
+	setArticleWords: (params: { url: string; words: Uint8Array; wordsHash: string | undefined }) => Promise<void>;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	replaceCanonicalContent: (params: {
 		url: string;
