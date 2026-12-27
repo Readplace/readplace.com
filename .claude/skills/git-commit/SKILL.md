@@ -59,6 +59,7 @@ pnpm check  # Run on clean main
 | `TS2307: Cannot find module` for a workspace package | The `node_modules` symlink may be stale: `pnpm install`, then retry |
 | Coverage shows 0% for new files | `pnpm nx run <project>:test-with-coverage` for the project the hook reported (`pnpm nx show projects --with-target test-with-coverage` lists them); run `pnpm compile` first only when a stale `dist` is the cause |
 | Tests pass with `--skip-nx-cache` but fail in the hook | The Nx cache may be stale: `pnpm nx reset`, then retry the commit |
+| `TS2305` or `TS2724`: a workspace package has no exported member that its source does export, after the worktree moved between commits | Nx compares file times to the second, so a file written twice within one second keeps its old fingerprint and Nx replays its old result, a pass included. `touch` the files `git diff --name-only <old> <new>` lists, then retry |
 | Tests fail after your change | Update the tests to match the new behavior rather than asking to bypass hooks |
 
 ### Never Bypass Hooks Without User Approval
