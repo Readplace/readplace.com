@@ -985,6 +985,9 @@ test.describe("A highlighted passage in the reader holds its WCAG contrast in bo
 				`${theme}/reader-highlight: the audit must measure the marked passage's ink`,
 			);
 			assertContrast(measurements, { theme, view: "reader-highlight" });
+			await page.goto(`${BASE_URL}/highlights`, { waitUntil: "domcontentloaded" });
+			await expect(page.locator("[data-test-highlights-state]")).toHaveAttribute("data-test-highlights-state", "list");
+			await auditRoot(page, { root: "main.highlights-page", theme, view: "highlights" });
 		}
 	});
 

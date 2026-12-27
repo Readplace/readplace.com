@@ -421,6 +421,19 @@ export const enUS = {
 			descriptionFallback: "View on Readplace.",
 		},
 	},
+	highlightsPage: {
+		seoTitle: "Highlights — Readplace",
+		seoDescription: "Your Readplace highlights and notes.",
+		title: "Highlights",
+		count: {
+			one: "{formatted} Highlight",
+			other: "{formatted} Highlights",
+		},
+		empty: {
+			title: "No highlights yet",
+			text: "Select text in an article to highlight it or add a note.",
+		},
+	},
 	saveError: {
 		noArticleUrl: "No article URL provided",
 		toReadlist: "Go to your readlist",

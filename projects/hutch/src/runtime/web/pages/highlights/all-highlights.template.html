@@ -1,0 +1,39 @@
+    <main class="highlights-page">
+      <div class="highlights-page__layout">
+        <h1 class="highlights-page__title">{{t "highlightsPage.title"}}</h1>
+        <div class="highlights-page__card" data-test-highlights-state="{{state}}">
+          {{#if isList}}
+          <p class="highlights-page__count" data-test-highlights-count>{{countLabel}}</p>
+          <ol class="highlights-page__runs" role="list">
+            {{#each runs}}
+            <li class="highlights-page__run" data-test-highlight-run>
+              <h2 class="highlights-page__article"><a class="highlights-page__article-link" href="{{href}}" data-test-highlight-article>{{title}}</a></h2>
+              {{#if site}}<p class="highlights-page__site" title="{{site}}" data-test-highlight-site>{{icon "globe"}}<span class="highlights-page__site-name">{{site}}</span></p>{{/if}}
+              <ol class="highlights-page__highlights" role="list">
+                {{#each highlights}}
+                <li class="highlights-page__highlight" data-test-highlight="{{id}}" data-test-highlight-state="{{state}}">
+                  <blockquote class="highlights-page__quote" data-test-highlight-quote>{{quote}}</blockquote>
+                  {{#if edited}}<p class="highlights-page__chip" data-test-highlight-edited>{{edited}}</p>{{/if}}
+                  {{#if note}}<p class="highlight-note" data-test-highlight-note>{{note}}</p>{{/if}}
+                  {{#if notFound}}<p class="highlights-page__chip" data-test-highlight-orphan>{{t "articleBody.highlightsRail.notFound"}}</p>{{/if}}
+                  <div class="highlights-page__footer">
+                    <p class="highlights-page__date" data-test-highlight-date>{{t "articleBody.highlightsRail.highlightedOn"}} <time datetime="{{highlightedOn.iso}}" data-local-time="{{highlightedOn.mode}}">{{highlightedOn.label}}</time></p>
+                  </div>
+                </li>
+                {{/each}}
+              </ol>
+            </li>
+            {{/each}}
+          </ol>
+          {{/if}}
+          {{#if isEmpty}}
+          <div class="highlights-page__empty">
+            <div class="highlights-page__empty-illustration">{{{emptyIllustrationHtml}}}</div>
+            <h2 class="highlights-page__empty-title" data-test-highlights-empty-title>{{t "highlightsPage.empty.title"}}</h2>
+            <p class="highlights-page__empty-text">{{t "highlightsPage.empty.text"}}</p>
+            <a class="btn btn--neutral highlights-page__empty-action" href="{{readlistHref}}" data-test-highlights-empty-action>{{t "saveError.toReadlist"}}</a>
+          </div>
+          {{/if}}
+        </div>
+      </div>
+    </main>

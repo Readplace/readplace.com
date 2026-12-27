@@ -10,7 +10,7 @@ const TEMPLATE = readFileSync(join(__dirname, "readlist-tab-total.template.html"
 
 const TAB_TOTAL_CAP = 9999;
 
-function formatTabTotal(total: number): string {
+export function formatTabTotal(total: number): string {
 	return total > TAB_TOTAL_CAP ? `${TAB_TOTAL_CAP}+` : String(total);
 }
 

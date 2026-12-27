@@ -602,6 +602,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		}),
 		deleteArticleHighlights: highlights.deleteArticleHighlights,
 		listArticleHighlights: highlights.listArticleHighlights,
+		listAllUserHighlights: highlights.listAllUserHighlights,
 		readCanonicalSnapshot: initReadCanonicalSnapshot({ client, tableName: articlesTable }),
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
