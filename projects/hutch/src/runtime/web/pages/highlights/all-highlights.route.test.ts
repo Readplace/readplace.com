@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
+import { initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { type Highlight, HighlightIdSchema, MinutesSchema, type ReaderArticleHashId } from "@packages/domain/article";
+import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { emailIssueArticleUrl } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
-import { createDefaultTestAppFixture, type TestAppFixture } from "@packages/test-fixtures";
+import {
+	createDefaultTestAppFixture,
+	createFakeApplyParseResult,
+	createFakePublishLinkSaved,
+	createFakePublishRecrawlLinkInitiated,
+	createFakePublishSaveAnonymousLink,
+	createNoopLogError,
+	initCrawlThenParse,
+	type TestAppFixture,
+} from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
 import request from "supertest";
 import { loginAgent, TEST_APP_ORIGIN, useTestServer } from "../../../test-app";
@@ -40,7 +51,83 @@ async function save(
 	return saved.id;
 }
 
-async function createReadlist(agent: Awaited<ReturnType<typeof loginAgent>>, label: string): Promise<string> {
+const ARTICLE_HTML = `
+<html><head><title>Highlight Post</title></head>
+<body><article>
+	<h1>Highlight Post</h1>
+	<p>Long enough body text for the readability parser to extract a clean article from.</p>
+	<p>A second paragraph so the parser has more than the minimum word count to work with.</p>
+</article></body></html>`;
+
+function parsedFixture(html = ARTICLE_HTML): TestAppFixture {
+	const crawlArticle = async () => ({
+		status: "fetched" as const,
+		html,
+		bodyHash: "sha256-stub",
+	});
+	const base = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
+		logWarn: jest.fn(),
+		coverageRules: { inspect: () => [] },
+		siteRules: [],
+		readabilityAdditions,
+		logError: createNoopLogError(),
+	}).parseHtml });
+	const applyParseResult = createFakeApplyParseResult({
+		articleStore: base.articleStore,
+		articleCrawl: base.articleCrawl,
+		parseArticle,
+	});
+	return {
+		...base,
+		parser: { parseArticle, crawlArticle },
+		events: {
+			...base.events,
+			publishLinkSaved: createFakePublishLinkSaved(applyParseResult),
+			publishRecrawlLinkInitiated:
+				createFakePublishRecrawlLinkInitiated(applyParseResult),
+			publishSaveAnonymousLink:
+				createFakePublishSaveAnonymousLink(applyParseResult),
+		},
+	};
+}
+
+type Harness = ReturnType<typeof useApp>;
+type Agent = Awaited<ReturnType<typeof loginAgent>>;
+
+async function saveArticle(
+	harness: Harness,
+	url: string,
+): Promise<{ agent: Agent; articleId: string }> {
+	const agent = await loginAgent(harness.server, harness.auth);
+	await agent.post("/queue/save").type("form").send({ url });
+	const card = doc((await agent.get("/queue")).text).querySelector(
+		"[data-test-article-list] .readlist-article",
+	);
+	const articleId = card?.getAttribute("data-test-article");
+	assert(articleId, "the saved article must show up in the listing");
+	return { agent, articleId };
+}
+
+async function rangeOf(
+	agent: Agent,
+	{ articleId, exact }: { articleId: string; exact: string },
+) {
+	const page = doc((await agent.get(`/queue/${articleId}/view`)).text);
+	const content = page.querySelector(".article-body__content");
+	assert(content, "the reader must render its content");
+	const { text } = normaliseText(collectTextChunks<Node>(content));
+	const start = text.indexOf(exact);
+	assert(start >= 0, `the served text must hold "${exact}"`);
+	return {
+		exact,
+		start: String(start),
+		end: String(start + exact.length),
+		origin: "mouse",
+	};
+}
+
+async function createReadlist(agent: Agent, label: string): Promise<string> {
 	const created = await agent.post("/queue/queues").type("form").send({ label });
 	const slug = new URL(created.headers.location, TEST_APP_ORIGIN).searchParams.get("queue");
 	assert(slug, "creating a readlist must land the reader on it");
@@ -129,6 +216,14 @@ async function highlightEachOf(
 		await save(fixture, { userId: input.userId, url, title: `Article ${position}` });
 		await highlight(fixture, { userId: input.userId, url, exact: `highlight ${position}`, day: -position });
 	}
+}
+
+function jumpOf(page: Document) {
+	const jump = page.querySelector("[data-test-action='highlight-jump']");
+	assert(jump, "the highlight must have a Jump");
+	const href = jump.getAttribute("href");
+	assert(href, "the Jump must lead somewhere");
+	return { href, name: jump.textContent?.replace(/\s+/g, " ").trim() };
 }
 
 describe("GET /highlights", () => {
@@ -409,5 +504,47 @@ describe("GET /highlights", () => {
 
 		expect(pagerOf(twenty)).toEqual({ visible: false, hidden: true, info: "Showing 20 of 20" });
 		expect(pagerOf(twentyOne)).toEqual({ visible: true, hidden: false, info: "Showing 20 of 21" });
+	});
+
+	it("Jump opens the reader at the passage", async () => {
+		const harness = useApp(parsedFixture());
+		const { agent, articleId } = await saveArticle(harness, "https://example.com/jump-to-passage");
+		await agent
+			.post(`/queue/${articleId}/highlights`)
+			.type("form")
+			.send(await rangeOf(agent, { articleId, exact: "readability parser" }))
+			.expect(303);
+
+		const { href } = jumpOf(doc((await agent.get("/highlights")).text));
+		const reader = await agent.get(href);
+
+		expect(reader.status).toBe(200);
+		const passage = doc(reader.text).getElementById(new URL(href, TEST_APP_ORIGIN).hash.slice(1));
+		expect(passage?.textContent).toBe("readability parser");
+	});
+
+	it("Jump from an article held only in a named readlist opens the reader", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		const url = "https://example.com/named-only";
+		const articleId = await save(fixture, { userId, url, title: "Named only" });
+		await highlight(fixture, { userId, url, exact: "named" });
+		const slug = await createReadlist(agent, "Research");
+		await agent.post(`/queue/${articleId.value}/assign`).type("form").send({ queue: slug, returnTo: "/queue" }).expect(303);
+		await fixture.articleStore.deleteArticle(articleId, userId);
+
+		const { href } = jumpOf(doc((await agent.get("/highlights")).text));
+
+		expect((await agent.get(href)).status).toBe(200);
+	});
+
+	it("Jump carries the article's title in its name", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		const url = "https://example.com/named-jump";
+		await save(fixture, { userId, url, title: "The keeper's log" });
+		await highlight(fixture, { userId, url, exact: "words" });
+
+		expect(jumpOf(doc((await agent.get("/highlights")).text)).name).toBe("Jump The keeper's log");
 	});
 });

@@ -1,12 +1,14 @@
+import type { HighlightId } from "@packages/domain/article";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { type LocalTime, toAbsoluteDate, withInternalTracking } from "@packages/web-shell";
+import { highlightReaderLocation } from "../readlist/highlight-surface";
 import { readerPermalinkPathInReadlist } from "../readlist/owner-reader-link";
 import { buildReadlistPageLinks, type ReadlistPageLink, showingLabel } from "../readlist/readlist-counts.component";
 import { READLIST_PAGE_SIZE } from "../readlist/readlist-page-size";
 import { formatTabTotal } from "../readlist/readlist-tab-total.component";
 import { READLIST_PATH } from "../readlist/readlist.url";
-import type { HighlightRun, ShownHighlight } from "./highlight-runs";
+import type { HighlightedArticle, HighlightRun, ShownHighlight } from "./highlight-runs";
 
 const { t, tPlural } = readerTranslator(hutchReader);
 
@@ -21,6 +23,8 @@ interface HighlightView {
 	note: string | undefined;
 	notFound: boolean;
 	highlightedOn: LocalTime;
+	jumpHref: string;
+	cutClass: string;
 }
 
 interface HighlightRunView {
@@ -54,7 +58,28 @@ export function allHighlightsPath(page: number): string {
 	return page === 1 ? ALL_HIGHLIGHTS_PATH : `${ALL_HIGHLIGHTS_PATH}?page=${page}`;
 }
 
-function toHighlightView({ highlight, shown }: ShownHighlight): HighlightView {
+const PLACED: Record<ShownHighlight["shown"]["state"], boolean> = {
+	anchored: true,
+	moved: true,
+	orphaned: false,
+	pending: false,
+};
+
+function jumpHrefOf(input: { article: HighlightedArticle; highlightId: HighlightId }): string {
+	const { article, highlightId } = input;
+	return withInternalTracking(
+		highlightReaderLocation({
+			articleId: article.id.value,
+			readlist: article.readlist === undefined ? [] : [["queue", article.readlist]],
+			surface: [],
+			fragment: { highlightId },
+		}),
+		{ source: ALL_HIGHLIGHTS_SOURCE, content: "jump" },
+	);
+}
+
+function toHighlightView(article: HighlightedArticle, { highlight, shown }: ShownHighlight): HighlightView {
+	const placed = PLACED[shown.state];
 	return {
 		id: highlight.highlightId,
 		state: shown.state,
@@ -63,6 +88,8 @@ function toHighlightView({ highlight, shown }: ShownHighlight): HighlightView {
 		note: highlight.note,
 		notFound: shown.state === "orphaned",
 		highlightedOn: toAbsoluteDate({ iso: highlight.createdAt.toISOString(), locale: currentReaderLocale() }),
+		jumpHref: placed ? jumpHrefOf({ article, highlightId: highlight.highlightId }) : "",
+		cutClass: placed ? "highlights-page__highlight--cut" : "highlights-page__highlight--whole",
 	};
 }
 
@@ -74,7 +101,7 @@ function toRunView({ article, highlights }: HighlightRun): HighlightRunView {
 			source: ALL_HIGHLIGHTS_SOURCE,
 			content: "article",
 		}),
-		highlights: highlights.map(toHighlightView),
+		highlights: highlights.map((listed) => toHighlightView(article, listed)),
 	};
 }
 

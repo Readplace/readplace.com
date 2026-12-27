@@ -133,6 +133,20 @@
   color: var(--color-text-secondary);
 }
 
+.highlights-page__highlight--cut .highlights-page__quote,
+.highlights-page__highlight--cut .highlights-page__edited {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.highlights-page__highlight--whole .highlights-page__quote,
+.highlights-page__highlight--whole .highlights-page__edited {
+  display: block;
+}
+
 .highlights-page__footer {
   display: flex;
   align-items: center;

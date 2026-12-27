@@ -11,13 +11,14 @@
               {{#if site}}<p class="highlights-page__site" title="{{site}}" data-test-highlight-site>{{icon "globe"}}<span class="highlights-page__site-name">{{site}}</span></p>{{/if}}
               <ol class="highlights-page__highlights" role="list">
                 {{#each highlights}}
-                <li class="highlights-page__highlight" data-test-highlight="{{id}}" data-test-highlight-state="{{state}}">
+                <li class="highlights-page__highlight {{cutClass}}" data-test-highlight="{{id}}" data-test-highlight-state="{{state}}">
                   <blockquote class="highlights-page__quote" data-test-highlight-quote>{{quote}}</blockquote>
-                  {{#if edited}}<p class="highlights-page__chip" data-test-highlight-edited>{{edited}}</p>{{/if}}
+                  {{#if edited}}<p class="highlights-page__chip highlights-page__edited" data-test-highlight-edited>{{edited}}</p>{{/if}}
                   {{#if note}}<p class="highlight-note" data-test-highlight-note>{{note}}</p>{{/if}}
                   {{#if notFound}}<p class="highlights-page__chip" data-test-highlight-orphan>{{t "articleBody.highlightsRail.notFound"}}</p>{{/if}}
                   <div class="highlights-page__footer">
                     <p class="highlights-page__date" data-test-highlight-date>{{t "articleBody.highlightsRail.highlightedOn"}} <time datetime="{{highlightedOn.iso}}" data-local-time="{{highlightedOn.mode}}">{{highlightedOn.label}}</time></p>
+                    {{#if jumpHref}}<a class="btn btn--neutral btn--s" href="{{jumpHref}}" data-test-action="highlight-jump">{{t "articleBody.highlightsRail.jump"}} <span class="sr-only">{{../title}}</span></a>{{/if}}
                   </div>
                 </li>
                 {{/each}}
