@@ -425,6 +425,7 @@ export const enUS = {
 		seoTitle: "Highlights — Readplace",
 		seoDescription: "Your Readplace highlights and notes.",
 		title: "Highlights",
+		paginationLabel: "Highlights pages",
 		count: {
 			one: "{formatted} Highlight",
 			other: "{formatted} Highlights",

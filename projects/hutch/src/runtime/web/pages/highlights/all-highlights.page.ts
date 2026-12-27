@@ -9,10 +9,12 @@ import type { ListAllUserHighlights } from "@packages/provider-contracts/highlig
 import { sendComponent } from "@packages/web-shell";
 import type { Request, Response, Router } from "express";
 import express from "express";
+import { z } from "zod";
 import { Base } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { AllHighlightsPage } from "./all-highlights.component";
-import { toAllHighlightsViewModel } from "./all-highlights.view-model";
+import { READLIST_PAGE_SIZE } from "../readlist/readlist-page-size";
+import { allHighlightsPath, toAllHighlightsViewModel } from "./all-highlights.view-model";
 import { type ArticleDetails, highlightRuns, newestFirst } from "./highlight-runs";
 
 interface AllHighlightsDependencies {
@@ -22,6 +24,8 @@ interface AllHighlightsDependencies {
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	buildBannerState: BuildBannerState;
 }
+
+const PageSchema = z.coerce.number().int().min(1).catch(1);
 
 type SavedIn = { readlist?: ReadlistSlug };
 
@@ -91,15 +95,28 @@ export function initAllHighlightsRoutes(deps: AllHighlightsDependencies): Router
 		const all = await deps.listAllUserHighlights(userId);
 		const saves = await savesOf({ userId, highlights: all });
 		const highlights = newestFirst(all.filter((highlight) => saves.has(highlight.highlightOf)));
-		const articles = await detailsOf({ userId, highlights, saves });
 		res.set("Cache-Control", "private, no-cache");
 		res.vary("Cookie");
+		const total = highlights.length;
+		const totalPages = Math.max(1, Math.ceil(total / READLIST_PAGE_SIZE));
+		const page = PageSchema.parse(req.query.page);
+		if (page > totalPages) {
+			res.redirect(303, allHighlightsPath(totalPages));
+			return;
+		}
+		const listed = highlights.slice((page - 1) * READLIST_PAGE_SIZE, page * READLIST_PAGE_SIZE);
+		const articles = await detailsOf({ userId, highlights: listed, saves });
 		sendComponent(
 			req,
 			res,
 			Base(
 				AllHighlightsPage(
-					toAllHighlightsViewModel({ runs: highlightRuns({ highlights, articles }), total: highlights.length }),
+					toAllHighlightsViewModel({
+						runs: highlightRuns({ highlights: listed, articles }),
+						total,
+						page,
+						totalPages,
+					}),
 				),
 				await deps.buildBannerState(req),
 			),

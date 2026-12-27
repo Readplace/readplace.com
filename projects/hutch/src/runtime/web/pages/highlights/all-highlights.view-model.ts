@@ -2,12 +2,15 @@ import { hutchReader } from "@packages/translations/hutch-reader";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { type LocalTime, toAbsoluteDate, withInternalTracking } from "@packages/web-shell";
 import { readerPermalinkPathInReadlist } from "../readlist/owner-reader-link";
+import { buildReadlistPageLinks, type ReadlistPageLink, showingLabel } from "../readlist/readlist-counts.component";
+import { READLIST_PAGE_SIZE } from "../readlist/readlist-page-size";
 import { formatTabTotal } from "../readlist/readlist-tab-total.component";
 import { READLIST_PATH } from "../readlist/readlist.url";
 import type { HighlightRun, ShownHighlight } from "./highlight-runs";
 
 const { t, tPlural } = readerTranslator(hutchReader);
 
+const ALL_HIGHLIGHTS_PATH = "/highlights";
 const ALL_HIGHLIGHTS_SOURCE = "highlights-page";
 
 interface HighlightView {
@@ -27,6 +30,16 @@ interface HighlightRunView {
 	highlights: HighlightView[];
 }
 
+export type AllHighlightsPagerState = "visible" | "hidden";
+
+interface AllHighlightsPager {
+	state: AllHighlightsPagerState;
+	showingLabel: string;
+	pages: readonly ReadlistPageLink[];
+	previousHref: string | undefined;
+	nextHref: string | undefined;
+}
+
 export interface AllHighlightsViewModel {
 	state: "list" | "empty";
 	isList: boolean;
@@ -34,6 +47,11 @@ export interface AllHighlightsViewModel {
 	countLabel: string;
 	runs: HighlightRunView[];
 	readlistHref: string;
+	pager: AllHighlightsPager;
+}
+
+export function allHighlightsPath(page: number): string {
+	return page === 1 ? ALL_HIGHLIGHTS_PATH : `${ALL_HIGHLIGHTS_PATH}?page=${page}`;
 }
 
 function toHighlightView({ highlight, shown }: ShownHighlight): HighlightView {
@@ -60,9 +78,33 @@ function toRunView({ article, highlights }: HighlightRun): HighlightRunView {
 	};
 }
 
+function toPager(input: {
+	runs: readonly HighlightRun[];
+	total: number;
+	page: number;
+	totalPages: number;
+}): AllHighlightsPager {
+	const { page, total, totalPages } = input;
+	const pageHref = (target: { page: number; content: string }): string =>
+		withInternalTracking(allHighlightsPath(target.page), { source: ALL_HIGHLIGHTS_SOURCE, content: target.content });
+	return {
+		state: total > READLIST_PAGE_SIZE ? "visible" : "hidden",
+		showingLabel: showingLabel({ rowsOnPage: input.runs.reduce((rows, run) => rows + run.highlights.length, 0), total }),
+		pages: buildReadlistPageLinks({
+			page,
+			totalPages,
+			hrefFor: (number) => pageHref({ page: number, content: `page-${number}` }),
+		}),
+		previousHref: page > 1 ? pageHref({ page: page - 1, content: "previous" }) : undefined,
+		nextHref: page < totalPages ? pageHref({ page: page + 1, content: "next" }) : undefined,
+	};
+}
+
 export function toAllHighlightsViewModel(input: {
 	runs: readonly HighlightRun[];
 	total: number;
+	page: number;
+	totalPages: number;
 }): AllHighlightsViewModel {
 	const isEmpty = input.total === 0;
 	return {
@@ -72,5 +114,6 @@ export function toAllHighlightsViewModel(input: {
 		countLabel: tPlural("highlightsPage.count", { count: input.total, formatted: formatTabTotal(input.total) }),
 		runs: input.runs.map(toRunView),
 		readlistHref: withInternalTracking(READLIST_PATH, { source: ALL_HIGHLIGHTS_SOURCE, content: "empty" }),
+		pager: toPager(input),
 	};
 }

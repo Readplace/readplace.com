@@ -14,7 +14,7 @@ const PAGE_WINDOW = 1;
 
 const { t } = readerTranslator(hutchReadlist);
 
-interface ReadlistPageLink {
+export interface ReadlistPageLink {
 	number: number;
 	label: string;
 	href?: string;
@@ -43,12 +43,13 @@ function pageNumbersToShow(current: number, totalPages: number): number[] {
 	return [...wanted].sort((a, b) => a - b);
 }
 
-function buildReadlistPageLinks(input: {
-	filters: ReadlistUrlState;
+export function buildReadlistPageLinks(input: {
+	page: number;
 	totalPages: number;
+	hrefFor: (page: number) => string;
 }): ReadlistPageLink[] {
 	assert(input.totalPages >= 1, "a listing always has at least one page");
-	const current = Math.min(input.filters.page, input.totalPages);
+	const current = Math.min(input.page, input.totalPages);
 	const links: ReadlistPageLink[] = [];
 	let previous = 0;
 	for (const number of pageNumbersToShow(current, input.totalPages)) {
@@ -68,14 +69,7 @@ function buildReadlistPageLinks(input: {
 			isCurrent,
 			isGap: false,
 			spanClass: "pagination__page pagination__page--current",
-			...(isCurrent
-				? {}
-				: {
-						href: withInternalTracking(
-							buildReadlistUrl({ ...input.filters, page: number }),
-							{ source: "queue-pagination", content: `page-${number}` },
-						),
-					}),
+			...(isCurrent ? {} : { href: input.hrefFor(number) }),
 		});
 		previous = number;
 	}
@@ -94,7 +88,15 @@ export function toReadlistCountsDisplayModel(input: {
 	return {
 		countHtml: renderReadlistTabTotal({ total: input.tabTotal, oob: true }),
 		showingLabel: showingLabel({ rowsOnPage, total: input.tabTotal }),
-		pages: buildReadlistPageLinks({ filters: input.filters, totalPages }),
+		pages: buildReadlistPageLinks({
+			page: input.filters.page,
+			totalPages,
+			hrefFor: (page) =>
+				withInternalTracking(buildReadlistUrl({ ...input.filters, page }), {
+					source: "queue-pagination",
+					content: `page-${page}`,
+				}),
+		}),
 	};
 }
 

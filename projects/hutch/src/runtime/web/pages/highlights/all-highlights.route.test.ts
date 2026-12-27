@@ -103,6 +103,34 @@ function titleHrefsOf(page: Document): (string | null)[] {
 	return Array.from(page.querySelectorAll("[data-test-highlight-article]"), (link) => link.getAttribute("href"));
 }
 
+function quotesOf(page: Document): string[] {
+	return runsOf(page).flatMap((run) => run.quotes);
+}
+
+function pagerOf(page: Document) {
+	const pager = page.querySelector("[data-test-pagination]");
+	assert(pager, "the pager must be rendered");
+	return {
+		visible: pager.classList.contains("pagination--visible"),
+		hidden: pager.classList.contains("pagination--hidden"),
+		info: textOf(pager, "[data-test-pagination-info]"),
+	};
+}
+
+const numbered = (from: number, to: number): string[] =>
+	Array.from({ length: to - from + 1 }, (_, index) => `highlight ${from + index}`);
+
+async function highlightEachOf(
+	fixture: TestAppFixture,
+	input: { userId: UserId; count: number },
+): Promise<void> {
+	for (let position = input.count; position >= 1; position -= 1) {
+		const url = `https://example.com/article-${position}`;
+		await save(fixture, { userId: input.userId, url, title: `Article ${position}` });
+		await highlight(fixture, { userId: input.userId, url, exact: `highlight ${position}`, day: -position });
+	}
+}
+
 describe("GET /highlights", () => {
 	it("sends a signed-out reader to login", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
@@ -284,5 +312,102 @@ describe("GET /highlights", () => {
 		const action = page.querySelector("[data-test-highlights-empty-action]");
 		expect(action?.textContent).toBe("Go to your readlist");
 		expect(action?.getAttribute("href")).toBe("/queue?utm_source=highlights-page&utm_medium=internal&utm_content=empty");
+	});
+
+	it("lists the newest 20 first and the oldest 5 on page 3", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		await highlightEachOf(fixture, { userId, count: 45 });
+
+		const pages: Document[] = [];
+		for (const path of ["/highlights", "/highlights?page=2", "/highlights?page=3"]) {
+			pages.push(doc((await agent.get(path).expect(200)).text));
+		}
+
+		expect(pages.map(quotesOf)).toEqual([numbered(1, 20), numbered(21, 40), numbered(41, 45)]);
+		expect(pages.map((page) => pagerOf(page).info)).toEqual([
+			"Showing 20 of 45",
+			"Showing 20 of 45",
+			"Showing 5 of 45",
+		]);
+		expect(pages.map((page) => textOf(page, "[data-test-highlights-count]"))).toEqual([
+			"45 Highlights",
+			"45 Highlights",
+			"45 Highlights",
+		]);
+	});
+
+	it("reads the titles of this page's articles only", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const read: string[] = [];
+		const { findArticleByUrl } = fixture.articleStore;
+		fixture.articleStore.findArticleByUrl = async (url, viewer) => {
+			read.push(url);
+			return findArticleByUrl(url, viewer);
+		};
+		const { agent, userId } = await signedIn(fixture);
+		await highlightEachOf(fixture, { userId, count: 45 });
+		read.length = 0;
+
+		await agent.get("/highlights?page=2").expect(200);
+
+		expect(read).toEqual(numbered(21, 40).map((quote) => `https://example.com/${quote.replace("highlight ", "article-")}`));
+	});
+
+	it("prints the heading again when a page cuts an article's highlights", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		const url = "https://example.com/long-read";
+		await save(fixture, { userId, url, title: "Long read" });
+		for (let position = 21; position >= 1; position -= 1) {
+			await highlight(fixture, { userId, url, exact: `highlight ${position}`, day: -position });
+		}
+
+		const first = doc((await agent.get("/highlights")).text);
+		const second = doc((await agent.get("/highlights?page=2")).text);
+
+		expect(runsOf(first)).toEqual([{ title: "Long read", site: "example.com", quotes: numbered(1, 20) }]);
+		expect(runsOf(second)).toEqual([{ title: "Long read", site: "example.com", quotes: numbered(21, 21) }]);
+	});
+
+	it.each([
+		{ count: 45, path: "/highlights?page=9", location: "/highlights?page=3" },
+		{ count: 20, path: "/highlights?page=2", location: "/highlights" },
+		{ count: 0, path: "/highlights?page=2", location: "/highlights" },
+	])("sends a page past the end to the last page: $count highlights, $path", async ({ count, path, location }) => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		await highlightEachOf(fixture, { userId, count });
+
+		const response = await agent.get(path);
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe(location);
+	});
+
+	it.each(["abc", "0", "1.5"])("shows page 1 for a malformed page: %s", async (page) => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		await highlightEachOf(fixture, { userId, count: 21 });
+
+		const response = await agent.get(`/highlights?page=${page}`);
+
+		expect(response.status).toBe(200);
+		expect(quotesOf(doc(response.text))).toEqual(numbered(1, 20));
+	});
+
+	it("shows the pager only over 20", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { agent, userId } = await signedIn(fixture);
+		await highlightEachOf(fixture, { userId, count: 20 });
+
+		const twenty = doc((await agent.get("/highlights")).text);
+		const url = "https://example.com/one-more";
+		await save(fixture, { userId, url, title: "One more" });
+		await highlight(fixture, { userId, url, exact: "one more" });
+		const twentyOne = doc((await agent.get("/highlights")).text);
+
+		expect(pagerOf(twenty)).toEqual({ visible: false, hidden: true, info: "Showing 20 of 20" });
+		expect(pagerOf(twentyOne)).toEqual({ visible: true, hidden: false, info: "Showing 20 of 21" });
 	});
 });

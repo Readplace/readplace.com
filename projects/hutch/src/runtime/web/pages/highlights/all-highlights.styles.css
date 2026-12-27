@@ -148,6 +148,10 @@
   white-space: nowrap;
 }
 
+.highlights-page__pager {
+  margin-top: 16px;
+}
+
 .highlights-page__empty {
   display: flex;
   flex-direction: column;
