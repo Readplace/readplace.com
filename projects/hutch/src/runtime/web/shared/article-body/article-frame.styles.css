@@ -696,7 +696,7 @@
 
 .article-body__title {
   font-family: var(--font-sans);
-  font-size: 1.5rem;
+  font-size: min(calc(1.5rem * var(--article-text-scale, 1)), 2.375rem);
   font-weight: 700;
   line-height: 1.5;
   margin: 0;
