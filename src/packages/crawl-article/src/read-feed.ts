@@ -1,4 +1,4 @@
-import { DOMParser } from "linkedom";
+import { DOMParser, parseHTML } from "linkedom";
 import { decodeHtml } from "./decode-html";
 
 const FEED_CONTENT_TYPES = new Set([
@@ -10,17 +10,20 @@ const FEED_CONTENT_TYPES = new Set([
 ]);
 const FEED_START_BYTES = 4096;
 const FEED_ROOTS = ["<rss", "<feed", "<rdf:RDF"];
+const BLOCK_ELEMENTS =
+	"address,article,aside,blockquote,br,dd,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,td,th,tr,ul";
 const TAG_NAME_ENDS = new Set([" ", "\t", "\r", "\n", ">"]);
 
 type FeedSource = { buffer: Buffer; contentType: string };
 
-type FeedPost = { address: string | undefined };
+export type FeedPost = { address: string | undefined; title?: string; text?: string };
 
-type Feed = { posts: FeedPost[] };
+export type Feed = { title?: string; description?: string; posts: FeedPost[] };
 
 type FeedElement = {
 	readonly localName: string;
 	readonly textContent: string;
+	readonly innerHTML: string;
 	readonly children: ArrayLike<FeedElement>;
 	getAttributeNode(name: string): { readonly value: string } | null;
 };
@@ -55,7 +58,7 @@ function skipProlog(text: string): string {
 	return rest;
 }
 
-function isFeed(source: FeedSource): boolean {
+export function isFeed(source: FeedSource): boolean {
 	const { buffer, contentType } = source;
 	if (!isFeedContentType(contentType) && mediaTypeOf(contentType) !== "text/html") return false;
 	const start = skipProlog(decodeHtml({ buffer: buffer.subarray(0, FEED_START_BYTES), contentType }));
@@ -64,6 +67,37 @@ function isFeed(source: FeedSource): boolean {
 
 function childrenNamed(parent: FeedElement, name: string): FeedElement[] {
 	return Array.from(parent.children).filter((child) => child.localName === name);
+}
+
+function collapsed(text: string): string | undefined {
+	const words = text.replace(/\s+/g, " ").trim();
+	return words === "" ? undefined : words;
+}
+
+function plainText(element: FeedElement): string | undefined {
+	return collapsed(element.textContent);
+}
+
+function markupText(element: FeedElement): string | undefined {
+	const markup = element.children.length === 0 ? element.textContent : element.innerHTML;
+	const { document } = parseHTML(`<!DOCTYPE html><html><body>${markup}</body></html>`);
+	for (const unseen of document.querySelectorAll("script,style")) unseen.remove();
+	for (const block of document.querySelectorAll(BLOCK_ELEMENTS)) block.before(document.createTextNode(" "));
+	return collapsed(document.body.textContent);
+}
+
+function atomTitle(element: FeedElement): string | undefined {
+	return element.getAttributeNode("type")?.value === "html" ? markupText(element) : plainText(element);
+}
+
+function firstWords(
+	parents: FeedElement[],
+	field: { name: string; read: (element: FeedElement) => string | undefined },
+): string | undefined {
+	return parents
+		.flatMap((parent) => childrenNamed(parent, field.name))
+		.map(field.read)
+		.find((words) => words !== undefined);
 }
 
 function webAddress(value: string, base?: string): string | undefined {
@@ -88,13 +122,35 @@ function entryAddress(entry: FeedElement, base: string): string | undefined {
 		.find((address) => address !== undefined);
 }
 
-function postsOf(root: FeedElement, base: string): FeedPost[] {
-	if (root.localName === "feed") {
-		return childrenNamed(root, "entry").map((entry) => ({ address: entryAddress(entry, base) }));
-	}
-	return [root, ...childrenNamed(root, "channel")]
-		.flatMap((parent) => childrenNamed(parent, "item"))
-		.map((item) => ({ address: itemAddress(item, base) }));
+function readRss(roots: FeedElement[], base: string): Feed {
+	const channels = roots.flatMap((root) => childrenNamed(root, "channel"));
+	return {
+		title: firstWords(channels, { name: "title", read: plainText }),
+		description: firstWords(channels, { name: "description", read: markupText }),
+		posts: [...roots, ...channels]
+			.flatMap((parent) => childrenNamed(parent, "item"))
+			.map((item) => ({
+				address: itemAddress(item, base),
+				title: firstWords([item], { name: "title", read: plainText }),
+				text: firstWords([item], { name: "description", read: markupText }),
+			})),
+	};
+}
+
+function readAtom(feeds: FeedElement[], base: string): Feed {
+	return {
+		title: firstWords(feeds, { name: "title", read: atomTitle }),
+		description: firstWords(feeds, { name: "subtitle", read: markupText }),
+		posts: feeds
+			.flatMap((feed) => childrenNamed(feed, "entry"))
+			.map((entry) => ({
+				address: entryAddress(entry, base),
+				title: firstWords([entry], { name: "title", read: atomTitle }),
+				text:
+					firstWords([entry], { name: "summary", read: markupText }) ??
+					firstWords([entry], { name: "content", read: markupText }),
+			})),
+	};
 }
 
 function withoutCredentials(address: string): string {
@@ -109,5 +165,6 @@ export function readFeed(source: FeedSource & { baseUrl: string }): Feed | undef
 	const document = new DOMParser().parseFromString(decodeHtml(source), "text/xml");
 	const base = withoutCredentials(source.baseUrl);
 	const roots: FeedElement[] = Array.from(document.children);
-	return { posts: roots.flatMap((root) => postsOf(root, base)) };
+	const feeds = roots.filter((root) => root.localName === "feed");
+	return feeds.length === 0 ? readRss(roots, base) : readAtom(feeds, base);
 }

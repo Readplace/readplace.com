@@ -1761,6 +1761,9 @@ importers:
       '@packages/article-state-types':
         specifier: workspace:*
         version: link:../article-state-types
+      '@packages/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@packages/require-env':
         specifier: workspace:*
         version: link:../require-env

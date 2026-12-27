@@ -110,6 +110,59 @@ ${doctype}
 		expect(read(xml)).toEqual({ posts: [] });
 	});
 
+	it("reads the words of an RSS feed and its posts", () => {
+		const xml = `<rss xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<title>
+	Paper  Boats &amp; Kites
+</title>
+<description>Folding, and flying</description>
+<item>
+	<media:title>Photo credit</media:title>
+	<title><![CDATA[Fold <b> & crease]]></title>
+	<link>https://example.com/fold</link>
+	<description>&lt;p&gt;First part.&lt;/p&gt;&lt;p&gt;Second &amp;amp; last.&lt;/p&gt;</description>
+</item>
+<item><title> </title><description><p>Not</p><p>escaped</p></description></item>
+<item><description><![CDATA[<style>p { color: red }</style><script>track()</script><p>Real words</p>]]></description></item>
+<item/>
+</channel></rss>`;
+
+		expect(read(xml)).toEqual({
+			title: "Paper Boats & Kites",
+			description: "Folding, and flying",
+			posts: [
+				{ address: "https://example.com/fold", title: "Fold <b> & crease", text: "First part. Second & last." },
+				{ address: undefined, text: "Not escaped" },
+				{ address: undefined, text: "Real words" },
+				{ address: undefined },
+			],
+		});
+	});
+
+	it("reads the words of an Atom feed and its posts", () => {
+		const xml = `<feed xmlns="http://www.w3.org/2005/Atom">
+<title type="html">Paper &lt;em&gt;Boats&lt;/em&gt;</title>
+<subtitle type="html">&lt;p&gt;Folding&lt;/p&gt;&lt;p&gt;Flying&lt;/p&gt;</subtitle>
+<entry><title type="html">Fish &amp;amp; chips</title><summary>Short</summary><content>Long</content></entry>
+<entry><title>Tags &lt;b&gt; as text</title><summary/><content type="html">Only&lt;br&gt;content</content></entry>
+</feed>`;
+
+		expect(read(xml)).toEqual({
+			title: "Paper Boats",
+			description: "Folding Flying",
+			posts: [
+				{ address: undefined, title: "Fish & chips", text: "Short" },
+				{ address: undefined, title: "Tags <b> as text", text: "Only content" },
+			],
+		});
+	});
+
+	it.each(["", "x", "xx"])("reads a UTF-8 feed labelled UTF-16 however its first bytes fall (%j)", (shift) => {
+		const xml = `<?xml version="1.0" encoding="utf-16"?><rss><channel><title>${shift}</title><description>${"春".repeat(2000)}</description><item><link>https://example.com/spring</link></item></channel></rss>`;
+
+		expect(read(xml)?.posts).toEqual([{ address: "https://example.com/spring" }]);
+	});
+
 	it.each([
 		["a sitemap", "application/xml", '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url></urlset>'],
 		["an HTML page quoting <rss>", "text/html", "<!DOCTYPE html><html><body><pre><rss></pre></body></html>"],

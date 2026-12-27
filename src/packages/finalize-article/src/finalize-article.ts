@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { parseHTML } from "linkedom";
 import { planCoverageRepair, type ParseHtml } from "@packages/article-parser";
 import {
 	escapeHtmlText,
@@ -14,6 +15,7 @@ import {
 	articleFromHostTitle,
 	certifiesArticle,
 	clipMetadataExcerpt,
+	contentSavedFromHostExcerpt,
 	type CoverageOutcome,
 	imageSavedFromHostExcerpt,
 	isWorseOutcome,
@@ -70,11 +72,7 @@ export type FinalizeArticle = (input: {
 	resolvedThumbnail?: ThumbnailCascade;
 } & (
 	| {
-			/** Set by the crawler when the fetched body was itself an image. Routes the
-			 * save to image synthesis (host the image, store an `<img>` body, skip
-			 * Readability). The browser-extension raw-HTML save leaves this unset; the
-			 * finalizer then detects a bare-image capture via `isBareImageCapture`. */
-			mediaType?: "image";
+			mediaType?: "image" | "feed";
 		}
 	| { mediaType: "plain-text"; plainText: string }
 )) => Promise<FinalizeArticleResult>;
@@ -85,16 +83,6 @@ export type FinalizeArticle = (input: {
  * that produces an article representation routes through here: SimpleCrawl
  * save / recrawl, ComprehensiveCrawl PDF, stale-check refresh, browser-extension
  * raw-HTML save, dev in-memory wrappers.
- *
- * A resource is one of two shapes:
- *   - An HTML body → parseHtml → downloadMedia → processContent → fetch
- *     og:image (if not pre-fetched) → uploadThumbnail, so metadata.imageUrl
- *     points to the Readplace CDN when the image fetch succeeded, and otherwise
- *     to the first candidate the cascade did not prove unusable.
- *   - An image (the crawler tagged it `mediaType:"image"`, or the captured
- *     body is a bare-image page) → host the image on the CDN and store an
- *     `<img>` body with synthesised metadata. Readability is skipped: it
- *     extracts no text from an image and would persist an empty content body.
  */
 export function initFinalizeArticle(deps: {
 	parseHtml: ParseHtml;
@@ -115,6 +103,7 @@ export function initFinalizeArticle(deps: {
 
 	return async (input) => {
 		if (input.mediaType === "plain-text") return finalizePlainTextArticle(input);
+		if (input.mediaType === "feed") return finalizeFeedArticle(input);
 
 		/* Two-pass HTML parse is intentional: extractThumbnailCandidates uses
 		 * linkedom for og:image / meta-tag extraction, while parseHtml uses
@@ -285,6 +274,38 @@ function finalizePlainTextArticle(input: {
 				wordCount,
 				estimatedReadTime: estimatedReadTimeFromWordCount(wordCount),
 				directResourceKind: "plain-text",
+			},
+		},
+	};
+}
+
+function finalizeFeedArticle(input: {
+	url: string;
+	documentUrl: string;
+	html: string;
+}): FinalizeArticleResult {
+	const { document } = parseHTML(input.html);
+	if (document.querySelector("li") === null) return { ok: false, reason: "Feed has no posts" };
+	let hostname: string;
+	try {
+		new URL(input.url);
+		hostname = pageHostUrl({ savedUrl: input.url, documentUrl: input.documentUrl }).hostname;
+	} catch {
+		return { ok: false, reason: "Invalid URL" };
+	}
+	const wordCount = document.body.textContent.trim().split(/\s+/).length;
+	const description = document.querySelector('meta[name="description"]')?.getAttribute("content");
+	return {
+		ok: true,
+		article: {
+			html: document.body.innerHTML.trim(),
+			metadata: {
+				title: document.title || articleFromHostTitle(hostname),
+				siteName: hostname,
+				excerpt: description ? clipMetadataExcerpt(description) : contentSavedFromHostExcerpt(hostname),
+				wordCount,
+				estimatedReadTime: estimatedReadTimeFromWordCount(wordCount),
+				directResourceKind: "feed",
 			},
 		},
 	};

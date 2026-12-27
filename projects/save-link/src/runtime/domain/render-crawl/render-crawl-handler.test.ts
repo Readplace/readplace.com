@@ -847,6 +847,37 @@ describe("initRenderCrawlHandler", () => {
 			}));
 		});
 
+		it("commits a fetched feed as the list of its posts and no Web Unlocker render", async () => {
+			const feedUrl = "https://example-spa.test/feed.xml";
+			const list = '<div data-feed-links="true">\n<ol>\n<li><a href="https://example-spa.test/one">One</a></li>\n</ol>\n</div>';
+			const page = `<!DOCTYPE html>\n<html><head>\n<title>Feed</title>\n</head><body>\n${list}\n</body></html>`;
+			const renderPage = renderPageAnswering({ direct: failed("direct timeout"), residential: blocked(403) });
+			const putTierSource = jest.fn().mockResolvedValue(undefined);
+			const handler = createHandler({
+				renderPage,
+				putTierSource,
+				finalizeArticle: finalizeOnImageRefusingOrigin(),
+				proxiedCrawlArticle: async () => ({
+					status: "fetched",
+					html: page,
+					thumbnailUrl: undefined,
+					mediaType: "feed",
+					bodyHash: "proxied-hash",
+					finalUrl: feedUrl,
+					httpStatus: 200,
+				}),
+			});
+
+			const response = await run(handler, { url: feedUrl });
+
+			expect(response).toEqual({ batchItemFailures: [] });
+			expect(renderPage).toHaveBeenCalledTimes(2);
+			expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({
+				html: list,
+				metadata: expect.objectContaining({ directResourceKind: "feed", renderedThrough: "web-unlocker-fetch" }),
+			}));
+		});
+
 		it.each([
 			{ label: "answered 404 through the retained body", overrides: { proxiedCrawlArticle: proxiedCrawlFetching(404) } },
 			{ label: "carried no status", overrides: { proxiedCrawlArticle: proxiedCrawlFetching(undefined) } },

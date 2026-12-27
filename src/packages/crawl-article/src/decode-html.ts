@@ -10,12 +10,24 @@ function decodeAs(input: { buffer: Buffer; label: string }): string | undefined 
 	}
 }
 
+function xmlDeclaredEncoding(prescan: string): string | undefined {
+	if (!prescan.startsWith("<?xml")) return undefined;
+	const declaration = prescan.slice(0, prescan.indexOf("?>"));
+	const name = declaration.indexOf("encoding");
+	if (name === -1) return undefined;
+	const [, encoding] = declaration.slice(name).replaceAll("'", '"').split('"');
+	return encoding?.toLowerCase().startsWith("utf-16") ? undefined : encoding;
+}
+
 export function decodeHtml(page: { buffer: Buffer; contentType: string }): string {
 	const { buffer, contentType } = page;
 	const utf8 = decodeAs({ buffer, label: "utf-8" });
 	if (utf8 !== undefined) return utf8;
-	const declared =
-		HEADER_CHARSET.exec(contentType) ?? META_CHARSET.exec(buffer.subarray(0, META_PRESCAN_BYTES).toString("latin1"));
+	const prescan = buffer.subarray(0, META_PRESCAN_BYTES).toString("latin1");
+	const declared = HEADER_CHARSET.exec(contentType) ?? META_CHARSET.exec(prescan);
 	const decoded = declared === null ? undefined : decodeAs({ buffer, label: declared[1] });
-	return decoded ?? new TextDecoder().decode(buffer);
+	if (decoded !== undefined) return decoded;
+	const xmlEncoding = xmlDeclaredEncoding(prescan);
+	const decodedXml = xmlEncoding === undefined ? undefined : decodeAs({ buffer, label: xmlEncoding });
+	return decodedXml ?? new TextDecoder().decode(buffer);
 }

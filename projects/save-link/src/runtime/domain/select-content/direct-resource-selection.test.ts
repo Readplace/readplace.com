@@ -16,8 +16,14 @@ const ATTEMPT = SaveAttemptIdSchema.parse("current-attempt");
 const EARLIER = SaveAttemptIdSchema.parse("earlier-attempt");
 const METADATA = { title: "Resource", siteName: "example.com", excerpt: "", wordCount: 0, estimatedReadTime: 1 };
 
-function resource(kind: "image" | "plain-text", id: string = kind): VerifiedTierSource {
-	const html = kind === "image" ? '<img src="https://cdn.example/resource.png">' : "<pre>One short line.</pre>";
+const RESOURCE_BODIES = {
+	image: '<img src="https://cdn.example/resource.png">',
+	"plain-text": "<pre>One short line.</pre>",
+	feed: '<div data-feed-links="true">\n<ol>\n<li><a href="https://example.com/1">One</a></li>\n<li><a href="https://example.com/2">Two</a></li>\n<li><a href="https://example.com/3">Three</a></li>\n</ol>\n</div>',
+};
+
+function resource(kind: keyof typeof RESOURCE_BODIES, id: string = kind): VerifiedTierSource {
+	const html = RESOURCE_BODIES[kind];
 	return {
 		tier: "tier-1", html,
 		metadata: { ...candidateProvenance({
@@ -55,7 +61,7 @@ function setup(sources: TierSource[], overrides: Partial<Parameters<typeof initP
 }
 
 describe("verified direct resource selection", () => {
-	it.each(["image", "plain-text"] satisfies Array<"image" | "plain-text">)("serves a fetched %s resource without asking the prose judge", async (kind) => {
+	it.each(["image", "plain-text", "feed"] satisfies Array<keyof typeof RESOURCE_BODIES>)("serves a fetched %s resource without asking the prose judge", async (kind) => {
 		const source = resource(kind);
 		const { prepare, judge } = setup([source]);
 
@@ -65,6 +71,37 @@ describe("verified direct resource selection", () => {
 		expect(result).toMatchObject({ outcome: "selected", selectionRule: "direct-resource", audit: undefined, ownCaptureFailed: false });
 		expect(result.selected).toEqual(source);
 		expect(result.readableIds).toEqual(new Set([source.metadata.id]));
+	});
+
+	const capturedRows: Array<{ row: string; crawl: Article["crawl"]; committed: boolean }> = [
+		{ row: "ready", crawl: { kind: "ready" }, committed: true },
+		{ row: "unsupported", crawl: { kind: "unsupported", reason: { kind: "non-html-content", contentType: "application/rss+xml" } }, committed: false },
+	];
+	it.each(
+		capturedRows.flatMap((stored) =>
+			[EARLIER, ATTEMPT].flatMap((attemptId) => (["save", "refresh"] as const).map((mode) => ({ ...stored, attemptId, mode }))),
+		),
+	)("prefers a fetched feed over a page a phone captured in $attemptId, on a $row row, on a $mode", async ({ crawl, committed, attemptId, mode }) => {
+		const html = "<p>A drawing of the feed's raw XML</p>";
+		const capture: VerifiedTierSource = {
+			tier: "tier-0", html,
+			metadata: { ...candidateProvenance({
+				metadata: { ...METADATA, wordCount: 7 }, html, evaluationHtml: html, attemptId, originalUrl: URL, sourceUrl: URL,
+				kind: "extension", captureTrigger: "manual", fetchedAt: NOW,
+			}), id: CandidateIdSchema.parse("capture") },
+		};
+		const feed = resource("feed");
+		const { prepare, judge } = setup([capture, feed], {
+			loadArticle: async () => article(committed
+				? { crawl, contentSelection: { candidateId: capture.metadata.id, tier: capture.tier }, freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(html) } }
+				: { crawl, freshness: { contentFetchedAt: NOW } }),
+		});
+
+		const result = await prepare([{ id: feed.metadata.id, tier: feed.tier }], mode);
+
+		expect(judge).toHaveBeenCalledTimes(0);
+		expect(result).toMatchObject({ outcome: "selected", selectionRule: "direct-resource" });
+		expect(result.selected).toEqual(feed);
 	});
 
 	it("uses the current attempt's resource despite historical candidates and rejected provenance", async () => {

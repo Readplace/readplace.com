@@ -61,6 +61,7 @@ export { MAX_IMAGE_BYTES, IMAGE_URL_EXTENSIONS } from "./image-detect";
 export { renderPdfPageToPng } from "./render-pdf-page";
 export type { RenderPdfPageToPng } from "./render-pdf-page";
 export { deriveTitleFromUrl, escapeHtmlText } from "./pdf-html-helpers";
+export { FEED_LINKS_OPENING_TAG } from "./compose-feed-page";
 export { isFeedContentType, readFeed } from "./read-feed";
 export { decodeHtmlEntities } from "./decode-html-entities";
 export { initXTwitterSiteRules } from "./x-twitter-site-rules";

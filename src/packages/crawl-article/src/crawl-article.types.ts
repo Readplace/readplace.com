@@ -37,11 +37,7 @@ export type CrawlArticleResult =
 			httpStatus?: number;
 		} & (
 			| {
-					/* Set only when the fetched body was itself an image. Signals the
-					 * finalizer to synthesise an `<img>` body from `thumbnail.image`
-					 * instead of running Readability (which extracts no text from an
-					 * image and would persist an empty content body). */
-					mediaType?: "image";
+					mediaType?: "image" | "feed";
 				}
 			| { mediaType: "plain-text"; plainText: string }
 		))

@@ -9,6 +9,31 @@ describe("classifyMediaType", () => {
 		assert.equal(classifyMediaType({ contentType: "text/html; charset=utf-8", buffer: EMPTY }), "html");
 	});
 
+	it.each([
+		"application/rss+xml",
+		"application/atom+xml",
+		"application/rdf+xml",
+		"application/xml",
+		"text/xml",
+		"text/html",
+	])("classifies a feed sent as %s as feed", (contentType) => {
+		const buffer = Buffer.from('<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>');
+
+		assert.equal(classifyMediaType({ contentType, buffer }), "feed");
+	});
+
+	it("returns undefined for a sitemap", () => {
+		const buffer = Buffer.from('<?xml version="1.0"?><urlset></urlset>');
+
+		assert.equal(classifyMediaType({ contentType: "application/xml", buffer }), undefined);
+	});
+
+	it("classifies a page that quotes <rss as html", () => {
+		const buffer = Buffer.from("<!DOCTYPE html><html><body><pre><rss></pre></body></html>");
+
+		assert.equal(classifyMediaType({ contentType: "text/html", buffer }), "html");
+	});
+
 	it("classifies application/xhtml+xml as html", () => {
 		assert.equal(classifyMediaType({ contentType: "application/xhtml+xml", buffer: EMPTY }), "html");
 	});

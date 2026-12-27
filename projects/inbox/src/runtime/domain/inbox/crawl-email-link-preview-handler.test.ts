@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import type { CrawlArticle } from "@packages/crawl-article";
+import { type CrawlArticle, initCrawlArticle, rejectDocumentLandingPage } from "@packages/crawl-article";
 import {
 	type CrawlAndFinalizeArticle,
 	type CrawlAndFinalizeResult,
 	type FinalizeArticle,
 	initCrawlAndFinalizeArticle,
+	initFinalizeArticle,
 } from "@packages/finalize-article";
 import { Logger, noopLogger } from "@packages/logger";
 import {
@@ -335,6 +336,46 @@ describe("initCrawlEmailLinkPreviewHandler", () => {
 
 		assert(result);
 		expect(result.batchItemFailures).toEqual([{ itemIdentifier: "rec-1" }]);
+	});
+
+	it("stamps a feed link with the feed's title and excerpt", async () => {
+		const store = initInMemoryInboxEmailLink();
+		await seedPending(store);
+		const crawlArticle = initCrawlArticle({
+			now: Date.now,
+			rejectDocumentLandingPage,
+			crawlFetch: async () =>
+				new Response(
+					"<rss><channel><title>Paper Boats</title><description>Notes on folding</description><item><title>One</title></item></channel></rss>",
+					{ status: 200, headers: { "content-type": "application/rss+xml" } },
+				),
+			siteRules: [],
+			logWarn: () => {},
+			logError: () => {},
+			logInfo: () => {},
+			logThumbnailNotDelivered: () => {},
+		});
+		const finalizeArticle = initFinalizeArticle({
+			parseHtml: () => ({ ok: false, reason: "a feed is not parsed as an article" }),
+			downloadMedia: async () => [],
+			processContent: async ({ html }) => html,
+			fetchThumbnailImage: async () => ({ image: undefined, provenUnusable: [], fetched: [] }),
+			putImageObject: async () => {},
+			imagesCdnBaseUrl: "https://cdn.test",
+		});
+		const run = makeHandler({
+			crawlAndFinalize: initCrawlAndFinalizeArticle({ crawlArticle, finalizeArticle }),
+			setLinkOutcome: store.setLinkOutcome,
+		});
+
+		const result = await run(commandBody({ url: "https://example.com/feed.xml" }));
+
+		assert(result);
+		expect(result.batchItemFailures).toHaveLength(0);
+		const link = await getLink(store);
+		expect(link.status).toBe("crawled");
+		expect(link.title).toBe("Paper Boats");
+		expect(link.excerpt).toBe("Notes on folding");
 	});
 
 	it("blocks an SSRF URL via the inherited guard, never fetching it (unsafe-url)", async () => {
