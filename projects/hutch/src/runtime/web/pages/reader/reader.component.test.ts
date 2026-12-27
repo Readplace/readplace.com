@@ -152,6 +152,7 @@ const OWNER_READER_OPTIONS = {
 	exitConfirmScopes: [EXIT_CONFIRM_SCOPE.nextReadCard],
 	offersFeedLinks: false,
 	textSize: undefined,
+	textSizeAction: "/queue/abc/text-size",
 } as const;
 
 const READY_PAST_READS = {

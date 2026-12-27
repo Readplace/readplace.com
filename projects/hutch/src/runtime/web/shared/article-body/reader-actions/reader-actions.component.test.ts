@@ -10,7 +10,10 @@ import {
 	renderReaderDownloadsSlotOob,
 	renderReaderReadlistsSlotOob,
 } from "./reader-actions.component";
+import { renderTextSizeRow } from "./text-size-row.component";
 import { epubDownloadGuideFor } from "../../epub/epub-download-guide";
+
+const TEXT_SIZE_ROW = renderTextSizeRow({ action: "/queue/abc/text-size", selected: "default" });
 
 const BACK = {
 	topHref: "/queue?utm_content=back-top",
@@ -534,7 +537,7 @@ describe("toolbar order", () => {
 
 	it("gives the menu's share disclosure the panel rendered for the menu", () => {
 		const doc = parse(
-			WebReader({ actionBtns: { ...FULL_ACTION_BTNS, menu: { deleteItemsHtml: "" } } }).top.to("text/html").body,
+			WebReader({ actionBtns: { ...FULL_ACTION_BTNS, menu: { textSizeHtml: TEXT_SIZE_ROW, deleteItemsHtml: "" } } }).top.to("text/html").body,
 		);
 
 		expect(
@@ -632,10 +635,10 @@ describe("withheld sharing", () => {
 		]);
 	});
 
-	it("dims Share and Download in the menu too, ahead of Delete, both opening the dialog that says why", () => {
+	it("opens the menu with Text size and dims Share and Download in it too, ahead of Delete, both opening the dialog that says why", () => {
 		const doc = parse(
 			WebReader({
-				actionBtns: { ...WITHHELD_BTNS, menu: { deleteItemsHtml: '<button class="menu__item">Delete</button>' } },
+				actionBtns: { ...WITHHELD_BTNS, menu: { textSizeHtml: TEXT_SIZE_ROW, deleteItemsHtml: '<button class="menu__item">Delete</button>' } },
 			}).top.to("text/html").body,
 		);
 
@@ -651,6 +654,7 @@ describe("withheld sharing", () => {
 				item.querySelector(".sharing-off-fixture")?.textContent,
 			]),
 		).toEqual([
+			["form-field article-body__text-size", undefined, undefined, undefined, undefined, undefined],
 			[
 				"article-body__menu-slot article-body__menu-slot--visible",
 				"menu-share-withheld",
@@ -691,7 +695,7 @@ describe("share withheld, download offered", () => {
 		backLink: BACK,
 		shareWithheld: { popoverId: "reader-sharing-off", fallbackHtml: '<p class="sharing-off-fixture">Sharing is off</p>' },
 		epubDownloadHref: "/queue/private-book/view?format=epub",
-		menu: { deleteItemsHtml: '<button class="menu__item">Delete</button>' },
+		menu: { textSizeHtml: TEXT_SIZE_ROW, deleteItemsHtml: '<button class="menu__item">Delete</button>' },
 	} satisfies ActionButtons;
 
 	it("dims Share in the toolbar and menu but keeps the EPUB download link", () => {
@@ -884,7 +888,7 @@ describe("the book panel's button", () => {
 		["the app reader", ChromelessReader],
 	])("comes just before More options in %s", (_surface, renderActions) => {
 		const { top } = renderActions({
-			actionBtns: { ...ACTION_BTNS, menu: { deleteItemsHtml: "" }, bookPanel: { popoverId: "book-panel" } },
+			actionBtns: { ...ACTION_BTNS, menu: { textSizeHtml: "", deleteItemsHtml: "" }, bookPanel: { popoverId: "book-panel" } },
 		});
 		const button = parse(top.to("text/html").body).querySelector('[data-test-action="book-panel-open"]');
 		assert(button, "a book's toolbar opens its panel");

@@ -441,6 +441,21 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/shared/article-body/reader-actions/text-size.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "text-size.client.js"),
+    globalName: "TextSize",
+    footer: [
+      "TextSize.initTextSize({",
+      "  document: window.document,",
+      "  edge: function () { return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop); },",
+      "  scrollBy: function (top) { window.scrollBy({ top: top, behavior: 'instant' }); }",
+      "});",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/pages/save/save-error.client.ts",
     ),
     outfile: path.join(OUT_DIR, "save-error.client.js"),

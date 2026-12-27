@@ -460,7 +460,7 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 
 		assertSharingOff(doc, {
 			popovers: ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"],
-			panelBlocks: ["article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
+			panelBlocks: ["form-field", "article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
 		});
 	});
 
@@ -472,7 +472,7 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 		assert.equal(doc.body.classList.contains("page-reader--chromeless"), true);
 		assertSharingOff(doc, {
 			popovers: ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"],
-			panelBlocks: ["article-body__listen-slot", "article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
+			panelBlocks: ["article-body__listen-slot", "form-field", "article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
 		});
 	});
 

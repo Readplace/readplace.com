@@ -354,6 +354,26 @@
   z-index: 13;
 }
 
+.article-body__text-size {
+  padding: 8px 12px;
+}
+
+.article-body__text-size-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.article-body__text-size-field {
+  width: 140px;
+}
+
+.article-body__text-size-error {
+  width: 0;
+  min-width: 100%;
+}
+
 .article-body__menu-slot,
 .article-body__menu-popover-item {
   display: none;

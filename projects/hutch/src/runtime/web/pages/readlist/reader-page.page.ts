@@ -715,6 +715,10 @@ export function initReaderPageRoutes(deps: Pick<
 						path: `${READLIST_PATH}/${ownedArticle.id.value}/view`,
 						...highlightFormScopeFor(req, ownedArticle.id.value),
 					});
+		const textSizeAction = highlightActionUrl({
+			path: `${READLIST_PATH}/${ownedArticle.id.value}/text-size`,
+			...highlightFormScopeFor(req, ownedArticle.id.value),
+		});
 		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
@@ -762,6 +766,7 @@ export function initReaderPageRoutes(deps: Pick<
 				highlightRefusal: options.highlightRefusal,
 				offersListen,
 				textSize: user?.textSize,
+				textSizeAction,
 			});
 			assert(readerBody.scripts, "the reader page always sets its scripts");
 			sendComponent(
@@ -851,6 +856,7 @@ export function initReaderPageRoutes(deps: Pick<
 					highlights,
 					highlightRefusal: options.highlightRefusal,
 					textSize: user?.textSize,
+					textSizeAction,
 				}), cspNonce), {
 					...(await deps.buildBannerState(req, { preFetchedAccess: access, preFetchedUser: user })),
 					currentPath,

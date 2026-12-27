@@ -8,6 +8,7 @@ import type { TextSize } from "@packages/domain/user";
 import { ARTICLE_FRAME_STYLES } from "../../../shared/article-body/article-frame.styles";
 import { CRAWL_ESTIMATE_SCRIPT } from "../../../shared/crawl-estimate/crawl-estimate.component";
 import { READLIST_PICKER_SCRIPT } from "../../../shared/article-body/reader-actions/reader-actions.component";
+import { TEXT_SIZE_SCRIPT } from "../../../shared/article-body/reader-actions/text-size-row.component";
 import { HIGHLIGHT_TOOLBAR_SCRIPT } from "../../../shared/article-body/highlights/highlight-toolbar.component";
 import {
 	CAPTURE_FAILED_RELAY_SCRIPT,
@@ -48,6 +49,7 @@ export const READER_PAGE_SCRIPTS =
 	CAPTURE_FAILED_RELAY_SCRIPT +
 	CRAWL_ESTIMATE_SCRIPT +
 	READLIST_PICKER_SCRIPT +
+	TEXT_SIZE_SCRIPT +
 	READER_EXIT_CONFIRM_SCRIPT +
 	READER_OPEN_SCRIPT +
 	OFFLINE_READER_SCRIPT +

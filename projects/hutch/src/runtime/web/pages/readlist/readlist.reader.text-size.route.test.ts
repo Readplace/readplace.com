@@ -92,6 +92,44 @@ describe("Text size in the reader", () => {
 		expect((await readerMain(agent, response.headers.location)).className).toBe("reader reader--text-largest");
 	});
 
+	it.each([
+		{ surface: "the web", query: "queue=work" },
+		{ surface: "the iPhone app", query: "queue=work&platform=ios" },
+	])("opens More options with the saved size on $surface", async ({ query }) => {
+		const { harness, agent, userId } = await setup();
+		await saveOnlyInWork(harness, userId);
+		await pickSize(agent, `/queue/${WORK_ID}/text-size?queue=work`, "extra-large");
+
+		const main = await readerMain(agent, `/queue/${WORK_ID}/view?${query}`);
+
+		const row = main.querySelector("[data-test-reader-menu-panel]")?.firstElementChild;
+		assert(row, "the menu must open with a row");
+		const action = row.getAttribute("action");
+		assert(action, "the first row must be a form that posts");
+		const url = new URL(action, TEST_APP_ORIGIN);
+		expect(url.pathname).toBe(`/queue/${WORK_ID}/text-size`);
+		expect(url.search).toBe(`?${query}`);
+		expect(row.getAttribute("hx-post")).toBe(action);
+		expect(row.getAttribute("data-saved")).toBe("extra-large");
+		expect(Array.from(row.querySelectorAll("option"), (option) => [option.value, option.textContent, option.hasAttribute("selected")])).toEqual([
+			["small", "Small", false],
+			["default", "Default", false],
+			["large", "Large", false],
+			["extra-large", "Extra large", true],
+			["largest", "Largest", false],
+		]);
+	});
+
+	it("selects Default when the reader never chose a size", async () => {
+		const { agent } = await setup();
+		const id = await save(agent, "never-chosen");
+
+		const main = await readerMain(agent, `/queue/${id}/view`);
+
+		const chosen = Array.from(main.querySelectorAll("[data-test-text-size-select] option[selected]"), (option) => option.textContent);
+		expect(chosen).toEqual(["Default"]);
+	});
+
 	it("changes nothing for an unknown size", async () => {
 		const { harness, agent, userId } = await setup();
 		const id = await save(agent, "unknown-size");

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { expect, test } from "@packages/e2e-harness";
 import type { TextSize } from "@packages/domain/user";
 import { sidewaysOverflowOf } from "./article-text-scale.browser";
-import { BASE_URL, createReader, login, openReader, seedArticle } from "./reader-delete-fixture";
-import { textMetricsOf } from "./reader-text-size.browser";
+import { BASE_URL, MENU, MENU_PANEL, MENU_TOGGLE, createReader, login, openMenu, openReader, seedArticle } from "./reader-delete-fixture";
+import { scrollToShareOf, shareAboveEdge, textMetricsOf } from "./reader-text-size.browser";
 
 const CONTENT = "[data-test-reader-content]";
 const TITLE = ".article-body__title";
 const TABLE = `${CONTENT} table[data-reader-fits]`;
+const SELECT = "[data-test-text-size-select]";
+const ERROR = "[data-test-text-size-error]";
 const CELL = `${TABLE} td`;
 
 const ARTICLE = [
@@ -62,5 +64,71 @@ test.describe("Text size in the reader", () => {
 				}
 			}
 		}
+	});
+
+	test("a failed save says so without widening the menu", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 700 });
+		const reader = await createReader(page, "text-size-failed");
+		const { articleId } = await seedArticle(page, { reader, slug: "text-size-failed", content: ARTICLE });
+		await login(page, reader);
+		await page.route(`**/queue/${articleId}/text-size**`, (route) => route.fulfill({ status: 500 }));
+		await openReader(page, { articleId });
+		await openMenu(page);
+		const before = await page.locator(MENU_PANEL).boundingBox();
+		assert.ok(before, "the open menu must be on screen");
+
+		await page.locator(SELECT).selectOption("largest");
+
+		await expect(page.locator(ERROR)).toHaveText("Couldn't save the text size. Try again.");
+		await expect(page.locator(SELECT)).toHaveValue("default");
+		await expect(page.locator("main")).toHaveClass("reader");
+		const after = await page.locator(MENU_PANEL).boundingBox();
+		assert.ok(after, "the menu must stay open");
+		expect({ x: after.x, width: after.width }).toEqual({ x: before.x, width: before.width });
+	});
+
+	test("a pick in the app keeps the top line and the open menu", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		const reader = await createReader(page, "text-size-app");
+		const { articleId } = await seedArticle(page, {
+			reader,
+			slug: "text-size-app",
+			content: Array.from({ length: 60 }, (_, index) => `<p>Paragraph ${index}. ${"The same words fill a few lines on a phone. ".repeat(4)}</p>`).join(""),
+		});
+		await login(page, reader);
+		await openReader(page, { articleId, query: "?platform=android" });
+		await page.evaluate(scrollToShareOf, { selector: `${CONTENT} p:nth-of-type(30)`, share: 0.5 });
+		const toggle = await page.locator(MENU_TOGGLE).boundingBox();
+		assert.ok(toggle, "the pinned toolbar must show the menu's button");
+		await page.mouse.click(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+		await expect(page.locator(MENU)).toHaveAttribute("open", "");
+
+		for (const size of ["largest", "small", "large"]) {
+			const saved = page.waitForResponse((response) => response.url().includes("/text-size"));
+			await page.locator(SELECT).selectOption(size);
+			assert.equal((await saved).status(), 204, "the pick must be saved");
+			await expect(page.locator("main")).toHaveClass(`reader reader--text-${size}`);
+			await expect(page.locator(MENU)).toHaveAttribute("open", "");
+			const share = await page.evaluate(shareAboveEdge, `${CONTENT} p:nth-of-type(30)`);
+			expect(Math.abs(share - 0.5), `${size}: half of the paragraph must stay above the toolbar, measured ${share}`).toBeLessThan(0.02);
+		}
+	});
+});
+
+test.describe("Text size in the reader without JavaScript", () => {
+	test.use({ javaScriptEnabled: false });
+
+	test("Apply resizes the article", async ({ page }) => {
+		const reader = await createReader(page, "text-size-no-script");
+		const { articleId } = await seedArticle(page, { reader, slug: "text-size-no-script", content: ARTICLE });
+		await login(page, reader);
+		await openReader(page, { articleId });
+		await openMenu(page);
+
+		await page.locator(SELECT).selectOption("large");
+		await page.locator("[data-test-text-size-apply]").click();
+
+		await expect(page.locator("main.reader--text-large")).toHaveCount(1);
+		await expect(page.locator(SELECT)).toHaveValue("large");
 	});
 });

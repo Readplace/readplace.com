@@ -85,6 +85,7 @@ import {
 	renderShareFallbacks,
 	renderSharePanelsOob,
 } from "../../shared/share-dialog/share-dialog.component";
+import { TEXT_SIZE_SCRIPT, renderTextSizeRow } from "../../shared/article-body/reader-actions/text-size-row.component";
 import { renderReadlistCreate } from "../readlist/readlist-create.component";
 import { READLIST_CLIENT_SCRIPT } from "../readlist/readlist-name-form.component";
 import { renderFilingToast } from "../readlist/readlist-mutation-fragments";
@@ -312,6 +313,7 @@ export function ReaderPage(
 		enclosure: EnclosureRead;
 		offersListen?: boolean;
 		textSize: TextSize | undefined;
+		textSizeAction: string;
 	},
 ): PageBody {
 	const articleId = article.id.value;
@@ -359,8 +361,9 @@ export function ReaderPage(
 			readlistPicker: picker,
 			...sharing,
 			menu: {
-				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
 				listen: options.offersListen ? { articleId } : undefined,
+				textSizeHtml: renderTextSizeRow({ action: options.textSizeAction, selected: options.textSize ?? "default" }),
+				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
 			},
 			bookPanel,
 		},
@@ -541,6 +544,7 @@ export function ReaderPage(
 			CAPTURE_FAILED_RELAY_SCRIPT +
 			CRAWL_ESTIMATE_SCRIPT +
 			READLIST_PICKER_SCRIPT +
+			TEXT_SIZE_SCRIPT +
 			READLIST_CLIENT_SCRIPT +
 			READER_EXIT_CONFIRM_SCRIPT +
 			(options.enclosure.kind === "absent" ? "" : PLAYER_SCRIPT) +
