@@ -6,6 +6,7 @@ export { ssrEdgeSecretFromPlatformStack } from "./ssr-edge-secret";
 export { Lambda } from "./lambda";
 export type { LambdaPackage, LambdaPolicy } from "./lambda";
 export { createSmartReadlistMatcherLambda } from "./smart-readlist-matcher-lambda";
+export { createUnreadSavesCheckLambda } from "./unread-saves-check-lambda";
 export { analyticsSaltRotation, isLambdaFunctionNotFound } from "./analytics-salt-rotation";
 export { APIGateway } from "./api-gateway";
 export { APIGatewayLambdaRoute } from "./api-gateway-lambda-route";

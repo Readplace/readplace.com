@@ -1,3 +1,4 @@
+import { CHECK_UNREAD_SAVES_ENV } from "./check-unread-saves.env";
 import { MATCH_SMART_READLISTS_ENV } from "./match-smart-readlists.env";
 import assert from "node:assert/strict";
 import { SAVE_LINK_FAILURES_DLQ_ENV } from "./save-link-failures-dlq.env";
@@ -35,6 +36,7 @@ import { UPDATE_FETCH_TIMESTAMP_ENV } from "./update-fetch-timestamp.env";
 import { SELECT_ARTICLE_CONTENT_ENV } from "./select-article-content.env";
 
 const tuples = {
+	CHECK_UNREAD_SAVES_ENV,
 	MATCH_SMART_READLISTS_ENV,
 	SAVE_LINK_FAILURES_DLQ_ENV,
 	SAVE_LINK_COMMAND_ENV,
