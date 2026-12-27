@@ -40,6 +40,9 @@ import type {
 	ReadlistFitReaderVerdict,
 	ReadlistPurposeVersion,
 	ReadlistSlug,
+	UnreadCheck,
+	UnreadCheckRunId,
+	UnreadCheckStep,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { z } from "zod";
@@ -790,3 +793,27 @@ export type WithdrawSavedLinksJob = (params: {
 	userId: UserId;
 	jobId: SavedLinksJobId;
 }) => Promise<{ outcome: "withdrawn" } | { outcome: "stale" }>;
+
+export type StartUnreadCheck = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	readlist: ReadlistSlug;
+	revision: number;
+	pressedAt: Date;
+}) => Promise<{ outcome: "started" } | { outcome: "busy" }>;
+
+export type RecordUnreadCheckStep = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	generation: number;
+	at: Date;
+	step: UnreadCheckStep;
+}) => Promise<{ outcome: "recorded" } | { outcome: "stale" }>;
+
+export type StopUnreadCheck = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	generation: number;
+}) => Promise<{ outcome: "recorded" } | { outcome: "stale" }>;
+
+export type FindUnreadCheck = (params: { userId: UserId }) => Promise<UnreadCheck | undefined>;

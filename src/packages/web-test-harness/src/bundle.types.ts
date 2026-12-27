@@ -221,6 +221,10 @@ import type {
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
 	TurnOffSmartReadlistMatching,
+	FindUnreadCheck,
+	RecordUnreadCheckStep,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	FindSmartMatchRevisions,
 	RecordSmartMatchRevision,
 	FindUserByEmail,
@@ -623,6 +627,10 @@ export interface ArticleStoreBundle {
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	recordUnreadCheckStep: RecordUnreadCheckStep;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	getSummaryToggleState: (params: { userId: UserId; url: string }) => Promise<{

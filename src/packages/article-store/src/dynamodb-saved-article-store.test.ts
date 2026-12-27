@@ -2505,6 +2505,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2530,6 +2531,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			canonicalRemovalKey(USER, RESOURCE_ID),
 			{ userId: USER, url: overrideUrl },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2543,6 +2545,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2572,6 +2575,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 			{ userId: `${USER}#removed`, url: heldKey },
 			{ userId: USER, url: bulkKey },
 		]);
@@ -4083,6 +4087,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 

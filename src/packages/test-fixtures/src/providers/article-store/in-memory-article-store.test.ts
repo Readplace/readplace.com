@@ -11,6 +11,7 @@ import {
 	ReadlistLimitReachedError,
 	type ReadlistSlug,
 	ReadlistSlugSchema,
+	UnreadCheckRunIdSchema,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
@@ -4150,5 +4151,24 @@ describe("initInMemoryArticleStore sender selection", () => {
 		expect(urlsOf(result)).toEqual([BY_PROVENANCE]);
 		expect(result.total).toBe(1);
 		expect(await store.countArticlesByUser(query)).toBe(1);
+	});
+});
+
+describe("initInMemoryArticleStore — unread check", () => {
+	it("deletes the unread check with the account", async () => {
+		const store = initInMemoryArticleStore();
+		const press = {
+			runId: UnreadCheckRunIdSchema.parse("run-1"),
+			readlist: ReadlistSlugSchema.parse("work"),
+			revision: 1,
+			pressedAt: new Date("2026-12-26T09:00:00.000Z"),
+		};
+		await store.startUnreadCheck({ ...press, userId: USER_A });
+		await store.startUnreadCheck({ ...press, userId: USER_B });
+
+		await store.deleteAllUserArticles(USER_A);
+
+		expect(await store.findUnreadCheck({ userId: USER_A })).toBeUndefined();
+		expect(await store.findUnreadCheck({ userId: USER_B })).toMatchObject(press);
 	});
 });

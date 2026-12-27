@@ -35,14 +35,18 @@ import type {
 	HeldLinkIdentity,
 	FindKeysInAll,
 	FindUnrestorableArticles,
+	FindUnreadCheck,
 	FinishSavedLinksJob,
 	ForEachHeldLinkPage,
 	HasHeldLinks,
 	MoveNewsletterLinkToHold,
 	RecordCountedNewsletterLinks,
 	RecordSavedLinksJobProgress,
+	RecordUnreadCheckStep,
 	RequestSavedLinksJob,
 	RestoreHeldLink,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	WithdrawSavedLinksJob,
 } from "@packages/provider-contracts/article-store";
 import { type EventInstant, toEventInstant } from "@packages/domain/event-envelope";
@@ -70,6 +74,9 @@ import {
 	type ReadlistFitOverrideId,
 	type ReadlistSlug,
 	readlistFitOverrideId,
+	type UnreadCheck,
+	unreadCheckDay,
+	unreadCheckLeaseUntil,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { MEDIA_KINDS } from "@packages/media-contracts";
@@ -321,6 +328,10 @@ export function initInMemoryArticleStore(options: {
 	finishSavedLinksJob: FinishSavedLinksJob;
 	findSavedLinksJob: FindSavedLinksJob;
 	withdrawSavedLinksJob: WithdrawSavedLinksJob;
+	startUnreadCheck: StartUnreadCheck;
+	recordUnreadCheckStep: RecordUnreadCheckStep;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;
 	readPersonalDecision: ReadPersonalDecision;
@@ -467,6 +478,7 @@ export function initInMemoryArticleStore(options: {
 		{ userId: UserId; row: UserArticle; readlistRows: { readlist: ReadlistSlug; row: UserArticle }[]; link: HeldLink }
 	>();
 	const savedLinksJobs = new Map<UserId, SavedLinksJob>();
+	const unreadChecks = new Map<UserId, UnreadCheck>();
 	const readlistDefinitions = new Map<
 		string,
 		{
@@ -1467,6 +1479,7 @@ export function initInMemoryArticleStore(options: {
 			if (held.userId === userId) heldLinks.delete(key);
 		}
 		savedLinksJobs.delete(userId);
+		unreadChecks.delete(userId);
 	};
 
 	const listUserArticleUrls: ListUserArticleUrls = async (userId) => {
@@ -1620,6 +1633,55 @@ export function initInMemoryArticleStore(options: {
 		savedLinksJobs.delete(userId);
 		return { outcome: "withdrawn" };
 	};
+
+	const startUnreadCheck: StartUnreadCheck = async ({ userId, runId, readlist, revision, pressedAt }) => {
+		const held = unreadChecks.get(userId);
+		const free =
+			held?.state !== "running" ||
+			held.leaseUntil <= pressedAt ||
+			(held.readlist === readlist && held.revision < revision);
+		if (!free) return { outcome: "busy" };
+		unreadChecks.set(userId, {
+			runId,
+			readlist,
+			revision,
+			pressedAt,
+			leaseUntil: unreadCheckLeaseUntil(pressedAt),
+			generation: 0,
+			state: "running",
+			leftOut: 0,
+			checked: 0,
+			added: 0,
+			unchecked: 0,
+			checksDay: held?.checksDay ?? unreadCheckDay(pressedAt),
+			checksUsed: held?.checksUsed ?? 0,
+		});
+		return { outcome: "started" };
+	};
+
+	const recordUnreadCheckStep: RecordUnreadCheckStep = async ({ userId, runId, generation, at, step }) => {
+		const held = unreadChecks.get(userId);
+		if (held?.runId !== runId || held.generation !== generation) return { outcome: "stale" };
+		unreadChecks.set(userId, {
+			...held,
+			...step,
+			cursor: step.cursor ?? held.cursor,
+			total: step.total ?? held.total,
+			leaseUntil: unreadCheckLeaseUntil(at),
+			generation: generation + 1,
+		});
+		return { outcome: "recorded" };
+	};
+
+	const stopUnreadCheck: StopUnreadCheck = async ({ userId, runId, generation }) => {
+		const held = unreadChecks.get(userId);
+		if (held?.runId !== runId || held.state !== "running") return { outcome: "stale" };
+		if (held.generation !== generation && held.generation !== generation + 1) return { outcome: "stale" };
+		unreadChecks.set(userId, { ...held, state: "stopped" });
+		return { outcome: "recorded" };
+	};
+
+	const findUnreadCheck: FindUnreadCheck = async ({ userId }) => unreadChecks.get(userId);
 
 	const assignSavedArticleToReadlist: AssignSavedArticleToReadlist = async ({
 		userId,
@@ -2371,6 +2433,10 @@ export function initInMemoryArticleStore(options: {
 		finishSavedLinksJob,
 		findSavedLinksJob,
 		withdrawSavedLinksJob,
+		startUnreadCheck,
+		recordUnreadCheckStep,
+		stopUnreadCheck,
+		findUnreadCheck,
 		updateArticleStatus,
 		markArticleViewed,
 		markSummaryToggled,

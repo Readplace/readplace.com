@@ -147,6 +147,7 @@ import {
 	readlistPartitionValue,
 	removedLinksPartition,
 	savedLinksJobKey,
+	unreadCheckKey,
 } from "./user-readlist-partition";
 import { listOwnedReadlistSlugs } from "./readlist-definition-rows";
 
@@ -1838,6 +1839,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			},
 		);
 		await userArticles.delete({ Key: { userId, url: savedLinksJobKey(userId) } });
+		await userArticles.delete({ Key: { userId, url: unreadCheckKey(userId) } });
 		await forEachHeldLinkRowPage(userId, async (rows) => {
 			await Promise.all(rows.map((row) => heldLinkRows.delete({ Key: { userId: row.userId, url: row.url } })));
 		});
