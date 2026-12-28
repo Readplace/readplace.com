@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { OAuthClientIdSchema, OAuthGrantIdSchema } from "@packages/domain/oauth";
 import type { UserId } from "@packages/domain/user";
-import { DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword, verifyPassword } from "@packages/domain/user";
+import { AccountEmailSchema, DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword, verifyPassword } from "@packages/domain/user";
 import { SESSION_TTL_SECONDS } from "@packages/web-session";
 import { initInMemoryAuth } from "./in-memory-auth";
 
@@ -1660,6 +1660,163 @@ describe("initInMemoryAuth", () => {
 			const contact = await auth.findUserContactByUserId(created.userId);
 			assert(contact, "a tombstoned row stays readable");
 			expect(contact.mainlandChinaSeenAt).toBeUndefined();
+		});
+	});
+
+	describe("weekly book", () => {
+		const EMAIL = AccountEmailSchema.parse("reader@example.com");
+		const KINDLE = KindleAddressSchema.parse("reader@kindle.com");
+		const AT = new Date("2026-12-20T00:00:00.000Z");
+		const DUE_AT = AT.toISOString();
+		const NEXT = new Date("2026-12-26T23:30:00.000Z");
+		type Auth = ReturnType<typeof makeAuth>;
+
+		const createReader = async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: EMAIL, password: "password123" });
+			assert(created.ok, "User creation failed");
+			return { auth, userId: created.userId };
+		};
+		const createEligible = async () => {
+			const reader = await createReader();
+			await reader.auth.markEmailVerified(EMAIL);
+			await reader.auth.setKindleAddress({ userId: reader.userId, kindleAddress: KINDLE });
+			return reader;
+		};
+		const createDue = async () => {
+			const reader = await createEligible();
+			expect(await reader.auth.setWeeklyBook({ userId: reader.userId, on: true, at: AT })).toBe("saved");
+			return reader;
+		};
+		const claimOf = (userId: UserId) => ({
+			userId,
+			email: EMAIL,
+			kindleAddress: KINDLE,
+			dueAt: DUE_AT,
+			nextDueAt: NEXT,
+			claimedAt: AT,
+			urls: ["https://example.com/a"],
+		});
+
+		it("refuses to turn on without an address, a verified email or a live account", async () => {
+			const noAddress = await createReader();
+			await noAddress.auth.markEmailVerified(EMAIL);
+			const unverified = await createReader();
+			await unverified.auth.setKindleAddress({ userId: unverified.userId, kindleAddress: KINDLE });
+			const deleted = await createEligible();
+			await deleted.auth.markAccountDeleted({ userId: deleted.userId, at: DUE_AT });
+
+			for (const { auth, userId } of [noAddress, unverified, deleted]) {
+				expect(await auth.setWeeklyBook({ userId, on: true, at: AT })).toBe("refused");
+				expect((await auth.findWeeklyBookReader(userId))?.on).toBe(false);
+			}
+		});
+
+		it("refuses, finds and lists nothing for an unknown reader", async () => {
+			const auth = makeAuth();
+			const nobody = UserIdSchema.parse("nobody");
+
+			expect(await auth.setWeeklyBook({ userId: nobody, on: true, at: AT })).toBe("refused");
+			expect(await auth.findWeeklyBookReader(nobody)).toBeNull();
+			expect(await auth.listDueWeeklyBooks({ dueBy: NEXT })).toEqual([]);
+		});
+
+		it("keeps the due time when the reader turns it off and on again", async () => {
+			const { auth, userId } = await createDue();
+
+			expect(await auth.setWeeklyBook({ userId, on: false, at: NEXT })).toBe("saved");
+			expect(await auth.listDueWeeklyBooks({ dueBy: NEXT })).toEqual([]);
+			await auth.setWeeklyBook({ userId, on: true, at: NEXT });
+
+			expect(await auth.listDueWeeklyBooks({ dueBy: AT })).toEqual([{ userId, dueAt: DUE_AT }]);
+		});
+
+		it("lists due readers earliest first and leaves out one who is not due yet", async () => {
+			const { auth, userId } = await createDue();
+			const addReader = async (reader: { email: string; at: Date }) => {
+				const created = await auth.createUser({ email: reader.email, password: "password123" });
+				assert(created.ok, "User creation failed");
+				await auth.markEmailVerified(reader.email);
+				await auth.setKindleAddress({ userId: created.userId, kindleAddress: KINDLE });
+				await auth.setWeeklyBook({ userId: created.userId, on: true, at: reader.at });
+				return created.userId;
+			};
+			const earlierAt = new Date("2026-12-19T00:00:00.000Z");
+			const earlier = await addReader({ email: "earlier@example.com", at: earlierAt });
+			await addReader({ email: "later@example.com", at: NEXT });
+
+			expect(await auth.listDueWeeklyBooks({ dueBy: AT })).toEqual([
+				{ userId: earlier, dueAt: earlierAt.toISOString() },
+				{ userId, dueAt: DUE_AT },
+			]);
+		});
+
+		it("claims a due week once and finishes it", async () => {
+			const { auth, userId } = await createDue();
+
+			expect(await auth.claimWeeklyBook(claimOf(userId))).toBe("claimed");
+			expect(await auth.claimWeeklyBook(claimOf(userId))).toBe("lost");
+			expect(await auth.findWeeklyBookReader(userId)).toMatchObject({
+				dueAt: NEXT.toISOString(),
+				issue: { dueAt: DUE_AT, claimedAt: DUE_AT, urls: ["https://example.com/a"] },
+			});
+
+			await auth.finishWeeklyBook({ userId, email: EMAIL, sentAt: AT });
+
+			const finished = await auth.findWeeklyBookReader(userId);
+			expect(finished?.sentAt).toBe(DUE_AT);
+			expect(finished?.issue).toBeUndefined();
+		});
+
+		const lostCases: [string, (reader: { auth: Auth; userId: UserId }) => Promise<unknown>][] = [
+			["turned the book off", ({ auth, userId }) => auth.setWeeklyBook({ userId, on: false, at: AT })],
+			["changed the address", ({ auth, userId }) =>
+				auth.setKindleAddress({ userId, kindleAddress: KindleAddressSchema.parse("other@kindle.com") })],
+			["is deleting the account", ({ auth, userId }) => auth.markAccountDeleted({ userId, at: DUE_AT })],
+			["was age locked", ({ auth, userId }) => auth.markAgeLocked({ userId, at: DUE_AT })],
+		];
+		it.each(lostCases)("loses the claim when the reader %s", async (_case, change) => {
+			const reader = await createDue();
+			await change(reader);
+
+			expect(await reader.auth.claimWeeklyBook(claimOf(reader.userId))).toBe("lost");
+		});
+
+		it("loses the claim for a row that belongs to another reader", async () => {
+			const { auth } = await createDue();
+
+			expect(await auth.claimWeeklyBook(claimOf(UserIdSchema.parse("someone-else")))).toBe("lost");
+		});
+
+		it("postpones only the due time it was asked about", async () => {
+			const { auth, userId } = await createDue();
+
+			await auth.postponeWeeklyBook({ userId, email: EMAIL, dueAt: "2026-12-13T00:00:00.000Z", nextDueAt: NEXT });
+			expect((await auth.findWeeklyBookReader(userId))?.dueAt).toBe(DUE_AT);
+			await auth.postponeWeeklyBook({ userId, email: EMAIL, dueAt: DUE_AT, nextDueAt: NEXT });
+			expect((await auth.findWeeklyBookReader(userId))?.dueAt).toBe(NEXT.toISOString());
+		});
+
+		it("records no send on another reader's row", async () => {
+			const { auth, userId } = await createDue();
+
+			await auth.finishWeeklyBook({ userId: UserIdSchema.parse("someone-else"), email: EMAIL, sentAt: AT });
+
+			expect((await auth.findWeeklyBookReader(userId))?.sentAt).toBeUndefined();
+		});
+
+		it("turns off and drops the claimed book when the address is removed, and stays on when it changes", async () => {
+			const { auth, userId } = await createDue();
+			await auth.claimWeeklyBook(claimOf(userId));
+
+			await auth.setKindleAddress({ userId, kindleAddress: KindleAddressSchema.parse("other@kindle.com") });
+			expect((await auth.findWeeklyBookReader(userId))?.on).toBe(true);
+
+			await auth.setKindleAddress({ userId, kindleAddress: undefined });
+			const removed = await auth.findWeeklyBookReader(userId);
+			expect(removed?.on).toBe(false);
+			expect(removed?.issue).toBeUndefined();
+			expect(removed?.dueAt).toBe(NEXT.toISOString());
 		});
 	});
 });

@@ -1,0 +1,1 @@
+export const WEEKLY_BOOK_ARTICLE_LIMIT = 10;

@@ -301,8 +301,15 @@ export type MarkReaderReadyEmailSent = (params: {
 export const DigestPageCursorSchema = z.string().brand<"DigestPageCursor">();
 export type DigestPageCursor = z.infer<typeof DigestPageCursorSchema>;
 
+export type MarkSavesInWeeklyBook = (params: {
+	userId: UserId;
+	urls: readonly string[];
+	at: Date;
+}) => Promise<void>;
+
 export type DigestEmailFilter =
 	| { kind: "not-emailed-before"; sendInstant: Date }
+	| { kind: "not-in-weekly-book" }
 	| { kind: "any" };
 
 export interface DigestCandidate {

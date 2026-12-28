@@ -14,6 +14,7 @@ import { GMAIL_HISTORY_IMPORT_DLQ_ENV } from "./gmail-history-import-dlq.env";
 import { HUTCH_HANDLER_ROOT_ENV, HUTCH_HANDLER_ENV } from "./lambda.env";
 import { USER_DATA_JOBS_ENV } from "./user-data-jobs.env";
 import { SEND_USER_DIGEST_ENV } from "./send-user-digest.env";
+import { SEND_WEEKLY_BOOK_ENV } from "./send-weekly-book.env";
 import { DIGEST_SCAN_ENV } from "./digest-scan.env";
 import { MEDIA_RELEASE_ENV } from "./media-release.env";
 import { SETTLE_MEDIA_FAILURE_ENV } from "./settle-media-failure.env";
@@ -42,6 +43,7 @@ const tuples = {
 	HUTCH_HANDLER_ENV,
 	USER_DATA_JOBS_ENV,
 	SEND_USER_DIGEST_ENV,
+	SEND_WEEKLY_BOOK_ENV,
 	DIGEST_SCAN_ENV,
 	MEDIA_RELEASE_ENV,
 	SETTLE_MEDIA_FAILURE_ENV,

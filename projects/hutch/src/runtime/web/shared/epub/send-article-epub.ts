@@ -1,7 +1,6 @@
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { type GeneratedContentAccess, offersEpubDownload, viewerFor } from "@packages/domain/article";
-import { parseEmailIssueArticleUrl } from "@packages/domain/inbox";
+import { type GeneratedContentAccess, viewerFor } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { FindArticleByUrl, ReadArticleContent } from "@packages/provider-contracts/article-store";
 import type { FindGeneratedSummary } from "@packages/provider-contracts/article-summary";
@@ -11,13 +10,14 @@ import { EmailKeyReusedError, EmailRejectedError, type SendEmail } from "@packag
 import type { ListArticleHighlights } from "@packages/provider-contracts/highlights";
 import type { LogError } from "@packages/logger";
 import { type BuildArticleEpub, epubFilename } from "./article-epub";
+import { isEpubArticle } from "./epub-article";
 import { KINDLE_GUIDE_PATH } from "./epub-download-guide";
 import { SendEpubEmail, type SendEpubDestination } from "./send-epub-email";
 import { currentReaderLocale } from "@packages/translations/reader-locale";
 
 export const SEND_EPUB_FROM_ADDRESS = "readplace@readplace.com";
 
-const SEND_EPUB_FROM = `Readplace <${SEND_EPUB_FROM_ADDRESS}>`;
+export const SEND_EPUB_FROM = `Readplace <${SEND_EPUB_FROM_ADDRESS}>`;
 
 export type SendArticleEpubOutcome =
 	| { kind: "sent" }
@@ -66,14 +66,7 @@ export function initSendArticleEpub(deps: SendArticleEpubDeps): SendArticleEpub 
 
 		const viewer = viewerFor(userId);
 		const article = await deps.findArticleByUrl(articleUrl, viewer);
-		if (
-			article === null ||
-			article.purgedAt !== undefined ||
-			parseEmailIssueArticleUrl(article.url) !== undefined ||
-			!offersEpubDownload(article)
-		) {
-			return { kind: "not-an-article" };
-		}
+		if (article === null || !isEpubArticle(article)) return { kind: "not-an-article" };
 		const stored = await deps.readArticleContent({ url: article.url, viewer });
 		if (stored.kind !== "article") return { kind: "not-an-article" };
 

@@ -59,6 +59,7 @@ import {
 } from "@packages/domain/article";
 import type { FindPersonalLibrary } from "@packages/provider-contracts/engagement-starter";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
+import { emailIssueKeyPrefix } from "@packages/domain/inbox";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { StoredCrawlVersionSchema, normalizeCrawlVersion } from "./crawl-version-log";
 import { CONTENT_BEARING_COLUMNS } from "./tombstone-article";
@@ -112,6 +113,8 @@ import type {
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
 	MarkReaderReadyEmailSent,
+	MarkSavesInWeeklyBook,
+	DigestEmailFilter,
 	MarkOcrPagesHeld,
 	MarkRelatedDismissed,
 	MarkSummaryToggled,
@@ -230,6 +233,7 @@ const UserArticleRow = z.object({
 	 * rows and never-opened rows simply lack them. */
 	viewedAt: dynamoField(z.string()),
 	emailSentAt: dynamoField(z.string()),
+	weeklyBookAt: dynamoField(z.string()),
 	/* Latest TL;DR open/close toggle, last-write-wins. Optional via dynamoField:
 	 * legacy rows and never-toggled rows simply lack them. */
 	lastSummaryOpenedAt: dynamoField(z.string()),
@@ -272,6 +276,30 @@ function isProtectedAgainstAutomaticSave(oldItem: Record<string, unknown>): bool
 
 const PERSONAL_PROVENANCE_FILTER =
 	"(attribute_not_exists(provenance.#kind) OR (provenance.#kind <> :suggestion AND provenance.#kind <> :seed))";
+
+function digestRowFilter(params: { emailFilter: DigestEmailFilter; userId: UserId }): {
+	expression: string;
+	names: Record<string, string>;
+	values: Record<string, string>;
+} {
+	const { emailFilter, userId } = params;
+	switch (emailFilter.kind) {
+		case "not-emailed-before":
+			return {
+				expression: " AND (attribute_not_exists(emailSentAt) OR emailSentAt = :sendInstant)",
+				names: {},
+				values: { ":sendInstant": emailFilter.sendInstant.toISOString() },
+			};
+		case "not-in-weekly-book":
+			return {
+				expression: " AND attribute_not_exists(weeklyBookAt) AND NOT begins_with(#url, :issuePrefix)",
+				names: { "#url": "url" },
+				values: { ":issuePrefix": emailIssueKeyPrefix(userId) },
+			};
+		case "any":
+			return { expression: "", names: {}, values: {} };
+	}
+}
 
 function membershipId(row: z.infer<typeof UserArticleRow>, userId: UserId) {
 	return row.bookmark ? bookmarkId(userId, row.bookmark.submittedUrl) : ReaderArticleHashId.fromResourceUniqueId(row.url);
@@ -381,6 +409,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	markRelatedDismissed: MarkRelatedDismissed;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	markReaderReadyEmailSent: MarkReaderReadyEmailSent;
+	markSavesInWeeklyBook: MarkSavesInWeeklyBook;
 	findUnreadSavesForDigest: FindUnreadSavesForDigest;
 	readContent: ContentProvider;
 	saveReadlistArticle: SaveReadlistArticle;
@@ -1425,26 +1454,20 @@ export function initDynamoDbSavedArticleStore(deps: {
 		limit,
 		cursor,
 	}) => {
-		const emailSentAtFilter =
-			emailFilter.kind === "not-emailed-before"
-				? {
-						expression: " AND (attribute_not_exists(emailSentAt) OR emailSentAt = :sendInstant)",
-						values: { ":sendInstant": emailFilter.sendInstant.toISOString() },
-					}
-				: { expression: "", values: {} };
+		const rowFilter = digestRowFilter({ emailFilter, userId });
 
 		const { items, lastEvaluatedKey } = await userArticles.query({
 			IndexName: "userId-savedAt-index",
 			KeyConditionExpression: "userId = :userId AND savedAt <= :cutoff",
-			FilterExpression: `#status = :unread AND ${PERSONAL_PROVENANCE_FILTER}${emailSentAtFilter.expression}`,
-			ExpressionAttributeNames: { "#status": "status", "#kind": "kind" },
+			FilterExpression: `#status = :unread AND ${PERSONAL_PROVENANCE_FILTER}${rowFilter.expression}`,
+			ExpressionAttributeNames: { "#status": "status", "#kind": "kind", ...rowFilter.names },
 			ExpressionAttributeValues: {
 				":userId": userId,
 				":cutoff": savedAtOrBefore.toISOString(),
 				":unread": "unread",
 				":suggestion": "hn-suggestion",
 				":seed": "founder-seed",
-				...emailSentAtFilter.values,
+				...rowFilter.values,
 			},
 			ScanIndexForward: false,
 			ExclusiveStartKey: cursor === undefined ? undefined : DigestPageKey.parse(JSON.parse(cursor)),
@@ -2324,6 +2347,27 @@ export function initDynamoDbSavedArticleStore(deps: {
 		);
 	};
 
+	const markSavesInWeeklyBook: MarkSavesInWeeklyBook = async ({ userId, urls, at }) => {
+		const update = assembleRowUpdate({
+			schema: UserArticleRow,
+			set: { weeklyBookAt: at.toISOString() },
+			remove: [],
+			handWrittenSet: { clauses: [], values: {} },
+			condition: {
+				kind: "expression",
+				expression: "attribute_exists(savedAt) AND attribute_not_exists(weeklyBookAt)",
+				values: {},
+			},
+		});
+		await Promise.all(
+			urls.map((url) =>
+				writeIfCondition(() =>
+					userArticles.update({ Key: { userId, url: ArticleResourceUniqueId.parse(url).value }, ...update }),
+				),
+			),
+		);
+	};
+
 	const findArticleUrlById: FindArticleUrlById = async (id) => {
 		const article = await findArticleByRouteId(id);
 		return article ? article.originalUrl : null;
@@ -2425,6 +2469,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		markRelatedDismissed,
 		markOcrPagesHeld,
 		markReaderReadyEmailSent,
+		markSavesInWeeklyBook,
 		findUnreadSavesForDigest,
 		readContent,
 		saveReadlistArticle,

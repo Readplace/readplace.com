@@ -176,6 +176,7 @@ const ResolveOnViewSurfaceSchema = z.enum([
 	"reader",
 	"reader-capture-gave-up",
 	"queue-digest",
+	"weekly-book",
 ]);
 
 export const ResolveArticleOnViewCommand = defineEvent({
@@ -1131,6 +1132,24 @@ export const ReaderReadyEmailSentEvent = defineEvent({
 	detailSchema: z.object({
 		userId: UserIdSchema,
 		urls: z.array(z.string()),
+		sentAt: z.string(),
+	}),
+});
+
+export const SendWeeklyBookCommand = defineCommand({
+	detailSchema: z.object({
+		userId: UserIdSchema,
+		dueAt: z.string(),
+	}),
+});
+
+export const WeeklyBookSentEvent = defineEvent({
+	name: "weekly-book-sent",
+	source: "hutch.weekly-book",
+	detailType: "WeeklyBookSent",
+	detailSchema: z.object({
+		userId: UserIdSchema,
+		articleCount: z.number(),
 		sentAt: z.string(),
 	}),
 });

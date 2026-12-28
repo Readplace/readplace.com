@@ -1,3 +1,4 @@
+import type { NeverLoggedTag } from "@packages/logger";
 import { z } from "zod";
 
 const KINDLE_ADDRESS_DOMAINS = ["kindle.com", "free.kindle.com"] as const;
@@ -13,6 +14,6 @@ export const KindleAddressSchema = z
 	.toLowerCase()
 	.pipe(z.email())
 	.refine(hasKindleDomain)
-	.brand<"KindleAddress">();
+	.brand<"KindleAddress" | NeverLoggedTag>();
 
 export type KindleAddress = z.infer<typeof KindleAddressSchema>;

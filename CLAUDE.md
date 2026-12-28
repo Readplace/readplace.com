@@ -103,7 +103,7 @@ The free Chrome render comes after Web Unlocker on purpose. Of 36 pages that bot
 
 | Rule | Where to find it |
 |---|---|
-| An opening writes the crawl attempt it starts onto the article row. The email digest, the Siren readlist and the offline download start one too and write nothing. Apps and extensions load the Siren readlist in the background before a save, and an offline download loads a page the reader may not have opened | Grep the article store for `readerOpenedAttemptId` |
+| An opening writes the crawl attempt it starts onto the article row. The email digest, the weekly Kindle book, the Siren readlist and the offline download start one too and write nothing. Apps and extensions load the Siren readlist in the background before a save, and an offline download loads a page the reader may not have opened | Grep the article store for `readerOpenedAttemptId` |
 | The render is claimed only while the row still names the attempt being rendered. A first save, a later save, a refresh and an operator recrawl each run an attempt the row does not name | Grep the article store for `render-residential-on-view` |
 
 **Guards:**

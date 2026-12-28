@@ -1,6 +1,6 @@
 export { UserIdSchema, authenticatedUserIdFrom, type UserId, type AuthenticatedUserId } from "./user.schema";
-export { normalizeEmail, canonicalizeEmail, gmailIdentityKey } from "./email";
-export type { CanonicalEmail } from "./email";
+export { AccountEmailSchema, normalizeEmail, canonicalizeEmail, gmailIdentityKey } from "./email";
+export type { AccountEmail, CanonicalEmail } from "./email";
 export { hashPassword, verifyPassword } from "./password";
 export { VERIFICATION_WINDOW_MS, computeVerificationStatus } from "./verification-deadline";
 export type { VerificationStatus } from "./verification-deadline";

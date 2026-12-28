@@ -1,22 +1,22 @@
 # Customer emails
 
-Every automated email Readplace sends to customers: who gets it, exactly when, and what it looks like. There are 16 emails. Fourteen have their own template (the welcome email has a second one for ChatGPT and Claude signups), and the readlist digest template has three sending modes with different rules, so it appears three times (the readlist digest, the trial-ending digest and the Hacker News starter email). Section 17 documents the founder's manual notes, which no code sends and which are not counted here.
+Every automated email Readplace sends to customers: who gets it, exactly when, and what it looks like. There are 17 emails. Fifteen have their own template (the welcome email has a second one for ChatGPT and Claude signups), and the readlist digest template has three sending modes with different rules, so it appears three times (the readlist digest, the trial-ending digest and the Hacker News starter email). The weekly book is counted with its own template, which it shares with the EPUB email a reader asks for with Send to Kindle or Email me the EPUB. Section 17 documents the founder's manual notes, which no code sends and which are not counted here.
 
 Each example was produced by running the real sending code (the route, Lambda handler or sender function that calls `sendEmail`) with in-memory fakes and example inputs, using the production origins `https://readplace.com` and `https://static.readplace.com`. The capture records the exact message handed to the mail provider. The HTML files in [`html/`](html/) are those bodies, byte for byte. The screenshots are Chromium renders of the same HTML at 800px and 390px wide, with the brand font Inter installed. Mail clients without Inter fall back to the system fonts in the template's font stack.
 
-Each email's conditions were traced through the code with `path:line` citations, then checked against the code by two independent reviews. The inventory reflects the code as of 2026-10-13; sections 15 to 17, the connector welcome and the founder-note suppression reflect it as of 2026-11-04 and were traced but not put through the two reviews. When an email's template, copy or trigger changes, update its section.
+Each email's conditions were traced through the code with `path:line` citations, then checked against the code by two independent reviews. The inventory reflects the code as of 2026-10-13; sections 15 to 17, the connector welcome and the founder-note suppression reflect it as of 2026-11-04 and were traced but not put through the two reviews. Section 18 reflects it as of 2026-12-27, when no code yet queued the command that sends it, and was not put through them either. When an email's template, copy or trigger changes, update its section.
 
 ## How every email is delivered
 
 - All of these emails are sent by the `hutch` project through Resend (`projects/hutch/src/runtime/providers/email/resend-email.ts:8`). Resend authenticates on the `send.readplace.com` envelope subdomain; its SPF, MX and DKIM records are managed in Resend, outside Pulumi (`projects/hutch/src/infra/outbound-mail-auth.ts:15`).
 - Every production entry point wraps Resend in a filter that silently drops any message whose To address is at example.com, example.net or example.org, or under a .test, .example, .invalid or .localhost domain. The Bcc copy is dropped with it (`projects/hutch/src/runtime/providers/email/skip-reserved-domain.ts:12`).
 - With `PERSISTENCE=development` the local dev server logs each message instead of sending it (`projects/hutch/src/runtime/providers/dev-providers.ts:544`); with `PERSISTENCE=prod` it uses the production providers and sends through Resend (`projects/hutch/src/runtime/dev-app.ts:15`). Staging runs the same code and sends real email through Resend, with links on `https://readplace-staging.com`.
-- The account emails (email verification, welcome, password reset) and the trial day-3 and day-7 emails come from `Fayner from Readplace <fayner@readplace.com>`; every other email comes from `Readplace <readplace@readplace.com>`, the support address. Replies reach `fayner@readplace.com`, a Google Workspace mailbox: through Reply-To on every email that sets one, which is every email except email verification and password reset, and through the From address on those two.
-- Nine emails Bcc an internal archive address of the form `readplace+<tag>@readplace.com`. Email verification, password reset, the readlist digest, the trial-ending digest, the Hacker News starter email, the data export email and the Gmail newsletter notice have no Bcc.
+- The account emails (email verification, welcome, password reset) and the trial day-3 and day-7 emails come from `Fayner from Readplace <fayner@readplace.com>`; every other email comes from `Readplace <readplace@readplace.com>`, the support address. Replies reach `fayner@readplace.com`, a Google Workspace mailbox: through Reply-To on every email that sets one, which is every email except email verification, password reset and the weekly book, and through the From address on the first two. The weekly book goes to a Kindle, and a reply to it would reach its From address, `readplace@readplace.com`.
+- Nine emails Bcc an internal archive address of the form `readplace+<tag>@readplace.com`. Email verification, password reset, the readlist digest, the trial-ending digest, the Hacker News starter email, the data export email, the Gmail newsletter notice and the weekly book have no Bcc.
 - Seven emails carry `List-Unsubscribe` and `List-Unsubscribe-Post` headers and an unsubscribe link: the three sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email), the trial day-3 and day-7 emails, the trial feedback email, and the connector welcome. They share one opt-out: unsubscribing from any of them stops all that can still send. The unsubscribe URL names the email it came from with `kind=regular`, `kind=pay`, `kind=starter`, `kind=trial-day3`, `kind=trial-day7`, `kind=trial-feedback` or `kind=welcome-connector`, which the `queue_digest_unsubscribed` event records as `kind`; links delivered before this parameter existed carry none, and their events have no `kind`. The readlist digest and the trial-ending digest tag their links `utm_source=queue-digest`; the Hacker News starter email tags its links `utm_source=starter-email`; the day-3 and day-7 emails tag theirs `utm_source=day3-email` and `utm_source=day7-email`; the trial feedback email tags its links `utm_source=trial-feedback-email`; the connector welcome tags its links `utm_source=welcome-email`. Every other email is transactional or once-only and has no unsubscribe; the inbox saves paused email instead tells the reader that disabling their custom emails stops it.
-- The Gmail newsletter notice, the Hacker News starter email, the trial day-3 and day-7 emails, the trial feedback, trial reminder, charge reminder and payment-failed emails set a Resend idempotency key. The rest rely on their own once-only markers, or on none.
+- The Gmail newsletter notice, the Hacker News starter email, the trial day-3 and day-7 emails, the trial feedback, trial reminder, charge reminder, payment-failed and weekly book emails set a Resend idempotency key. The rest rely on their own once-only markers, or on none.
 - A trial extension does not clear the day-3 marker (`trialDay3EmailSentAt`), the day-7 marker (`trialDay7EmailSentAt`) or the founder-note marker (`founderNoteSentAt`): they are outside the REMOVE list in `projects/hutch/src/runtime/providers/subscription-providers/dynamodb-subscription-writes.ts:55`.
-- Only the three emails sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email) carry an attachment: one EPUB book of the articles they list (`projects/hutch/src/runtime/web/queue-digest-book.ts:12`, passed to Resend at `projects/hutch/src/runtime/providers/email/resend-email.ts:18`). No other email has an attachment.
+- Only the three emails sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email) and the weekly book carry an attachment: one EPUB book, of the articles the email lists or, for the weekly book, of the reader's newest unread saves (`projects/hutch/src/runtime/web/queue-digest-book.ts:12`, passed to Resend at `projects/hutch/src/runtime/providers/email/resend-email.ts:18`). No other email has an attachment.
 
 ## At a glance
 
@@ -38,6 +38,7 @@ Each email's conditions were traced through the code with `path:line` citations,
 | 14 | [Hacker News starter email](#14-hacker-news-starter-email) | `Your Hacker News picks are ready` | Once per account, on a 6-hourly digest check after Readplace added ten Hacker News picks to an inactive reader's library, while at least one pick is still unread and 47.5h have passed since the reader's last digest. | none |
 | 15 | [Trial day-3 email](#15-trial-day-3-email) | `the {n} articles you've saved in Readplace` (one save: `the article you saved in Readplace`) | 3 days after a trial signup, if the reader is still trialing, verified, not unsubscribed and has at least one intentional save. | `readplace+trial_day3@readplace.com` |
 | 16 | [Trial day-7 email](#16-trial-day-7-email) | `Your readlist, a week in` | 7 days after a trial signup, if the reader is still trialing, verified, not unsubscribed, has at least two intentional saves and one first-week save still unread. | `readplace+trial_day7@readplace.com` |
+| 18 | [Weekly book](#18-weekly-book) | `Your EPUB of “Readplace weekly book”` | About once every 7 days while a reader with paid features has the weekly book turned on, to their Send to Kindle address, when at least one readable unread save has been in no earlier weekly book. Nothing queues it yet. | none |
 
 ## 1. Email verification
 
@@ -4264,6 +4265,80 @@ No captured body exists, because no code renders these notes. The wording lives 
 - `projects/hutch/src/runtime/providers/subscription-providers/dynamodb-subscription-writes.ts:266` — writes `founderNoteSentAt`
 - `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:154` — the feedback suppression
 - `projects/hutch/src/runtime/observability/lifecycle-email-events.ts:14` — the lifecycle kinds
+
+## 18. Weekly book
+
+**Reading** · Readers with paid features (founding, paid or trial) who turned on the weekly book and have a Send to Kindle address. It is the only email that goes to the Kindle address without a click for that send.
+
+### When it is sent
+
+One `SendWeeklyBookCommand` names a reader and the time their book was due. The sender picks up to ten of the reader's newest unread saves that were in no earlier weekly book, builds one EPUB, claims the week on the reader's row and emails the book to their Kindle address. No code queues the command as of 2026-12-27; the 6-hourly digest check will.
+
+Trigger chain:
+
+1. A `SendWeeklyBookCommand` with `userId` and `dueAt` arrives on the send-weekly-book queue `projects/hutch/src/infra/index.ts:1179`
+2. The sender reads the reader's row and subscription `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:177`
+3. It picks the newest unread saves that can be in a book `projects/hutch/src/runtime/send-weekly-book/pick-weekly-book-articles.ts:72`
+4. It builds one EPUB of them `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:110`
+5. It claims the week, which moves the due time on by 7 days less 30 minutes and stores the ordered article URLs `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:111`
+6. It sends through Resend with the EPUB attached `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:153`
+7. It stamps `weeklyBookAt` on every save in the book, publishes `WeeklyBookSent`, and records the send on the reader's row `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:201`
+
+Sent only when:
+
+- The weekly book is on for this reader `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:178`
+- The reader has a Send to Kindle address, a verified account email and an account that is neither being deleted nor locked for age `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:183`
+- The reader has paid features at that moment `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:187`
+- The due time in the command is still the one on the row, or this command already claimed the week less than 23 hours 55 minutes ago `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:194`
+- At least one of the newest 200 matching unread saves has a readable body `projects/hutch/src/runtime/send-weekly-book/pick-weekly-book-articles.ts:24`
+
+Not sent when:
+
+- The book is off, or the reader has no account: nothing changes `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:178`
+- A requirement above fails while the book is on: the due time moves on by 7 days less 30 minutes `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:189`
+- No save qualifies: the due time moves on the same way `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:106`
+- Another command claimed the week first `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:120`
+
+Left out of the book: newsletter issues, audio, video, uploaded files, the article saved for a new connector, purged articles, saves with no readable body yet, and suggestions the reader did not save themselves `projects/hutch/src/runtime/send-weekly-book/pick-weekly-book-articles.ts:35`.
+
+**Timing:** At most once every 7 days less 30 minutes, checked every 6 hours once the check queues it.
+
+**If sending fails:** The sender logs the error's name and status code, never the address, and fails the SQS record, which is retried after 120s up to 3 receives and then moves to the send-weekly-book DLQ, whose alarm emails the team `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:165`. A retry rebuilds the same book from the URLs stored with the claim and sends it under the same idempotency key, so Resend delivers it once. An article purged since is left out. Past 23 hours 55 minutes after the claim, a retry sends nothing `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:132`. An answer that the key was already used counts as sent `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:163`.
+
+### Message
+
+| Field | Value |
+|---|---|
+| From | `Readplace <readplace@readplace.com>` |
+| To | The reader's Send to Kindle address |
+| Bcc | none |
+| Reply-To | none |
+| Subject | Your EPUB of “Readplace weekly book” |
+| Headers | none |
+| Plain-text part | Yes: the same two sentences, the sign-off and the postal address. |
+| Attachment | One EPUB book, `readplace-readlist-YYYY-MM-DD.epub` (the UTC date of the claim), application/epub+zip, titled 'Readplace weekly book — {UTC date, e.g. Dec 20, 2026}'. It has one chapter per article, newest save first, with no summary. Images are packed in article order under one 10 MB budget. |
+| Idempotency key | `weekly-book/{userId}/{dueAt}` |
+
+There is one variant. It has no unsubscribe link, because Amazon delivers only the attached book to the Kindle; the reader turns the book off in Readplace.
+
+### Example
+
+#### `default`: a reader with at least one qualifying save.
+
+Subject: **Your EPUB of “Readplace weekly book”** · To: `sam_reader@kindle.com`
+
+This body was captured by calling the renderer (`SendEpubEmail` with `destination: "weekly-book"`) with the production origin, not by running the full handler. No screenshot was taken.
+
+Exact HTML body: [`html/weekly-book--default.html`](html/weekly-book--default.html)
+
+### Source
+
+- `projects/hutch/src/runtime/send-weekly-book/send-weekly-book-handler.ts:74` — sender: gates, claim, retry, Resend call
+- `projects/hutch/src/runtime/send-weekly-book/pick-weekly-book-articles.ts:43` — which saves go in the book
+- `projects/hutch/src/runtime/web/shared/epub/send-epub-email.ts:47` — the message
+- `projects/hutch/src/runtime/web/queue-digest-book.ts:7` — EPUB attachment: filename, content type, book title
+- `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:198` — the switch, the due time and the claim on the users row
+- `projects/hutch/src/runtime/send-weekly-book.main.ts` — composition root
 
 ## Not in this inventory
 

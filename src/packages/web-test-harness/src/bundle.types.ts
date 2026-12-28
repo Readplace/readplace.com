@@ -248,6 +248,7 @@ import type {
 	MarkAgeLocked,
 	ClearAgeLock,
 	MarkReaderReadyEmailSent,
+	MarkSavesInWeeklyBook,
 	MarkOcrPagesHeld,
 	MarkRelatedDismissed,
 	MarkSummaryToggled,
@@ -586,6 +587,7 @@ export interface ArticleStoreBundle {
 	markRelatedDismissed: MarkRelatedDismissed;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	markReaderReadyEmailSent: MarkReaderReadyEmailSent;
+	markSavesInWeeklyBook: MarkSavesInWeeklyBook;
 	findUnreadSavesForDigest: FindUnreadSavesForDigest;
 	saveReadlistArticle: SaveReadlistArticle;
 	findReadlistArticles: FindReadlistArticles;

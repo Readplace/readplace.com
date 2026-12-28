@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import type { NeverLoggedTag } from "@packages/logger";
 import { z } from "zod";
 
 // Plus aliases (user+tag@example.com) are intentionally preserved because some
@@ -7,6 +8,10 @@ import { z } from "zod";
 export function normalizeEmail(email: string): string {
 	return email.toLowerCase().trim();
 }
+
+export const AccountEmailSchema = z.string().brand<"AccountEmail" | NeverLoggedTag>();
+
+export type AccountEmail = z.infer<typeof AccountEmailSchema>;
 
 const CanonicalEmailSchema = z.string().brand<"CanonicalEmail">();
 

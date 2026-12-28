@@ -153,12 +153,21 @@ export class HutchStorage extends pulumi.ComponentResource {
 			attributes: [
 				{ name: "email", type: "S" },
 				{ name: "userId", type: "S" },
+				{ name: "weeklyBook", type: "S" },
+				{ name: "weeklyBookDueAt", type: "S" },
 			],
 			globalSecondaryIndexes: [
 				{
 					name: "userId-index",
 					hashKey: "userId",
 					projectionType: "ALL",
+				},
+				{
+					name: "weekly-book-index",
+					hashKey: "weeklyBook",
+					rangeKey: "weeklyBookDueAt",
+					projectionType: "INCLUDE",
+					nonKeyAttributes: ["userId"],
 				},
 			],
 		}, { parent: this });

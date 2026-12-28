@@ -86,6 +86,8 @@ export {
 	ReaderViewLoadingSucceeded,
 	SendUserDigestCommand,
 	ReaderReadyEmailSentEvent,
+	SendWeeklyBookCommand,
+	WeeklyBookSentEvent,
 	EmailReceivedEvent,
 	type EmailReceivedDetail,
 	CrawlEmailLinkPreview,

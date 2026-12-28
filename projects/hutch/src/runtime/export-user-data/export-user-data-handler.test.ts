@@ -9,7 +9,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initInMemoryEngagementStarter } from "@packages/test-fixtures/providers/onboarding-signals";
 import { type Highlight, HighlightIdSchema, MinutesSchema, SavedLinksJobIdSchema } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
-import { KindleAddressSchema, type UserId } from "@packages/domain/user";
+import { AccountEmailSchema, KindleAddressSchema, type UserId } from "@packages/domain/user";
 import { UserDataExportedEvent, UserDataExportSkippedEvent } from "@packages/infra-components";
 import { initInMemoryAuth } from "@packages/test-fixtures/providers/auth";
 import type { UploadUserDataExport } from "../providers/user-data-export/user-data-export.types";
@@ -24,7 +24,10 @@ const stubAttributes: SQSRecordAttributes = {
 };
 
 const ExportBodySchema = z.object({
-	account: z.object({ kindleAddress: z.string().nullable() }),
+	account: z.object({
+		kindleAddress: z.string().nullable(),
+		weeklyBook: z.object({ on: z.boolean(), lastSentAt: z.string().nullable() }),
+	}),
 	articleCount: z.number(),
 	articles: z.array(z.looseObject({ url: z.string(), title: z.string() })),
 	removedArticles: z.array(
@@ -559,7 +562,7 @@ describe("initExportUserDataHandler", () => {
 		expect(body.articleCount).toBe(0);
 		expect(body.articles).toEqual([]);
 		expect(body.removedArticles).toEqual([]);
-		expect(body.account).toEqual({ kindleAddress: null });
+		expect(body.account).toEqual({ kindleAddress: null, weeklyBook: { on: false, lastSentAt: null } });
 		expect(harness.emailCalls[0].html).toContain("0 articles");
 	});
 
@@ -572,7 +575,30 @@ describe("initExportUserDataHandler", () => {
 
 		await invokeHandler(harness, { userId: harness.userId, requestedAt: "2026-04-30T11:59:00.000Z" });
 
-		expect(ExportBodySchema.parse(harness.uploadCalls[0].parsedBody).account).toEqual({ kindleAddress: "reader@kindle.com" });
+		expect(ExportBodySchema.parse(harness.uploadCalls[0].parsedBody).account).toEqual({
+			kindleAddress: "reader@kindle.com",
+			weeklyBook: { on: false, lastSentAt: null },
+		});
+	});
+
+	it("says whether the weekly book is on and when the last one was sent", async () => {
+		const harness = await createHarness();
+		const { userId, auth } = harness;
+		await auth.markEmailVerified(READER_EMAIL);
+		await auth.setKindleAddress({ userId, kindleAddress: KindleAddressSchema.parse("reader@kindle.com") });
+		await auth.setWeeklyBook({ userId, on: true, at: new Date("2026-04-20T00:00:00.000Z") });
+		await auth.finishWeeklyBook({
+			userId,
+			email: AccountEmailSchema.parse(READER_EMAIL),
+			sentAt: new Date("2026-04-21T00:00:00.000Z"),
+		});
+
+		await invokeHandler(harness, { userId, requestedAt: "2026-04-30T11:59:00.000Z" });
+
+		expect(ExportBodySchema.parse(harness.uploadCalls[0].parsedBody).account).toEqual({
+			kindleAddress: "reader@kindle.com",
+			weeklyBook: { on: true, lastSentAt: "2026-04-21T00:00:00.000Z" },
+		});
 	});
 
 	it("lists each link a newsletter cleanup holds as removed, apart from the saved articles", async () => {

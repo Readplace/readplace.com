@@ -170,7 +170,10 @@ async function processCommand(
 
 	const exportedAt = deps.now().toISOString();
 	const envelope: ExportEnvelope = {
-		account: { kindleAddress: recipient.kindleAddress ?? null },
+		account: {
+			kindleAddress: recipient.kindleAddress ?? null,
+			weeklyBook: { on: recipient.weeklyBook === "on", lastSentAt: recipient.weeklyBookSentAt ?? null },
+		},
 		engagement: await deps.engagementState.findEngagement(userId),
 		starterPack: await deps.engagementState.findStarterPack(userId),
 		readlists: await deps.listReadlistDefinitions(userId),

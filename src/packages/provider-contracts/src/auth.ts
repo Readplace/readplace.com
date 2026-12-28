@@ -1,7 +1,7 @@
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
-import type { AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
+import type { AccountEmail, AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
 import type { SupportedLocale } from "@packages/translations/locale";
 
 export type CreateUserResult =
@@ -217,6 +217,8 @@ export type ExportRecipient = {
 	exportDeliveredRequestedAt?: string;
 	exportFailedRequestedAt?: string;
 	kindleAddress: KindleAddress | undefined;
+	weeklyBook: "on" | undefined;
+	weeklyBookSentAt: string | undefined;
 	locale?: SupportedLocale;
 	systemLocale?: SupportedLocale;
 };
@@ -230,6 +232,55 @@ export type MarkExportDelivered = (input: {
 }) => Promise<void>;
 
 export type MarkExportFailed = (input: { userId: UserId; requestedAt: string }) => Promise<void>;
+
+export type WeeklyBookIssue = { dueAt: string; claimedAt: string; urls: string[] };
+
+export type WeeklyBookReader = {
+	email: AccountEmail;
+	emailVerified: boolean;
+	on: boolean;
+	kindleAddress: KindleAddress | undefined;
+	dueAt: string | undefined;
+	sentAt: string | undefined;
+	issue: WeeklyBookIssue | undefined;
+	deletedAt: string | undefined;
+	ageLockedAt: string | undefined;
+	locale: SupportedLocale | undefined;
+	systemLocale: SupportedLocale | undefined;
+};
+
+export type SetWeeklyBook = (input: {
+	userId: UserId;
+	on: boolean;
+	at: Date;
+}) => Promise<"saved" | "refused">;
+
+export type ListDueWeeklyBooks = (input: { dueBy: Date }) => Promise<{ userId: UserId; dueAt: string }[]>;
+
+export type FindWeeklyBookReader = (userId: UserId) => Promise<WeeklyBookReader | null>;
+
+export type ClaimWeeklyBook = (input: {
+	userId: UserId;
+	email: AccountEmail;
+	kindleAddress: KindleAddress;
+	dueAt: string;
+	nextDueAt: Date;
+	claimedAt: Date;
+	urls: readonly string[];
+}) => Promise<"claimed" | "lost">;
+
+export type PostponeWeeklyBook = (input: {
+	userId: UserId;
+	email: AccountEmail;
+	dueAt: string;
+	nextDueAt: Date;
+}) => Promise<void>;
+
+export type FinishWeeklyBook = (input: {
+	userId: UserId;
+	email: AccountEmail;
+	sentAt: Date;
+}) => Promise<void>;
 
 export type CreateGoogleUser = (user: {
 	email: string;

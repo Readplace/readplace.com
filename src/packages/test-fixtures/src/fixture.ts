@@ -492,6 +492,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			markRelatedDismissed: articleStoreMemory.markRelatedDismissed,
 			markOcrPagesHeld: articleStoreMemory.markOcrPagesHeld,
 			markReaderReadyEmailSent: articleStoreMemory.markReaderReadyEmailSent,
+			markSavesInWeeklyBook: articleStoreMemory.markSavesInWeeklyBook,
 			findUnreadSavesForDigest: articleStoreMemory.findUnreadSavesForDigest,
 			saveReadlistArticle: articleStoreMemory.saveReadlistArticle,
 			findReadlistArticles: articleStoreMemory.findReadlistArticles,

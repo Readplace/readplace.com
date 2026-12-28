@@ -93,6 +93,7 @@ describe("initRequestResolutionOnView", () => {
 		{ surface: "reader", opensAPage: true },
 		{ surface: "reader-capture-gave-up", opensAPage: true },
 		{ surface: "queue-digest", opensAPage: false },
+		{ surface: "weekly-book", opensAPage: false },
 	])("records the crawl a $surface request starts as opened by a reader: $opensAPage", async ({ surface, opensAPage }) => {
 		const t = setup();
 		const url = "https://example.com/failed";

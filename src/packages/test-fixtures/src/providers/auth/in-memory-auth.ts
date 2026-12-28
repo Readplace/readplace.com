@@ -4,6 +4,7 @@ import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
 import type { AppearancePreference, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
 import {
+	AccountEmailSchema,
 	UserIdSchema,
 	authenticatedUserIdFrom,
 	normalizeEmail,
@@ -12,6 +13,7 @@ import {
 import type {
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
+	ClaimWeeklyBook,
 	ClearAgeLock,
 	CloseUserAccount,
 	FindExportRecipient,
@@ -35,15 +37,20 @@ import type {
 	FindUserByEmail,
 	FindUserContactByUserId,
 	FindUserPasswordStatus,
+	FindWeeklyBookReader,
+	FinishWeeklyBook,
 	GetSessionUserId,
+	ListDueWeeklyBooks,
 	MarkAccountDeleted,
 	MarkAgeLocked,
+	PostponeWeeklyBook,
 	RenewSession,
 	MarkEmailVerified,
 	MarkSessionEmailVerified,
 	SaveAppleRefreshToken,
 	SetQueueDigestOptOut,
 	SetKindleAddress,
+	SetWeeklyBook,
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
@@ -58,6 +65,7 @@ import type {
 	MarkActivationThresholdReached,
 	SetKeepOfferDismissed,
 	VerifyCredentials,
+	WeeklyBookIssue,
 } from "@packages/provider-contracts/auth";
 import { SESSION_TTL_SECONDS } from "@packages/web-session";
 
@@ -81,6 +89,10 @@ interface StoredUser {
 	signupOAuthClientId: OAuthClientId | null;
 	queueDigestOptOutAt?: string;
 	kindleAddress?: KindleAddress;
+	weeklyBook?: "on";
+	weeklyBookDueAt?: string;
+	weeklyBookSentAt?: string;
+	weeklyBookIssue?: WeeklyBookIssue;
 	activationThresholdReachedAt?: string;
 	keepOfferDismissedAt?: string;
 	exportDeliveredRequestedAt?: string;
@@ -156,6 +168,12 @@ export function initInMemoryAuth(opts: {
 	setUserDisplayName: SetUserDisplayName;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
+	setWeeklyBook: SetWeeklyBook;
+	listDueWeeklyBooks: ListDueWeeklyBooks;
+	findWeeklyBookReader: FindWeeklyBookReader;
+	claimWeeklyBook: ClaimWeeklyBook;
+	postponeWeeklyBook: PostponeWeeklyBook;
+	finishWeeklyBook: FinishWeeklyBook;
 	markActivationThresholdReached: MarkActivationThresholdReached;
 	setKeepOfferDismissed: SetKeepOfferDismissed;
 	deleteUser: (email: string) => Promise<void>;
@@ -424,6 +442,8 @@ export function initInMemoryAuth(opts: {
 					exportDeliveredRequestedAt: user.exportDeliveredRequestedAt,
 					exportFailedRequestedAt: user.exportFailedRequestedAt,
 					kindleAddress: user.kindleAddress,
+					weeklyBook: user.weeklyBook,
+					weeklyBookSentAt: user.weeklyBookSentAt,
 					locale: user.locale,
 					systemLocale: user.systemLocale,
 				};
@@ -641,9 +661,89 @@ export function initInMemoryAuth(opts: {
 		for (const user of users.values()) {
 			if (user.id === userId) {
 				user.kindleAddress = kindleAddress;
+				if (kindleAddress === undefined) {
+					user.weeklyBook = undefined;
+					user.weeklyBookIssue = undefined;
+				}
 				return;
 			}
 		}
+	};
+
+	const setWeeklyBook: SetWeeklyBook = async ({ userId, on, at }) => {
+		const user = [...users.values()].find((candidate) => candidate.id === userId);
+		if (!user) return "refused";
+		if (!on) {
+			user.weeklyBook = undefined;
+			user.weeklyBookIssue = undefined;
+			return "saved";
+		}
+		if (user.kindleAddress === undefined || !user.emailVerified || user.deletedAt !== undefined) return "refused";
+		user.weeklyBook = "on";
+		user.weeklyBookDueAt ??= at.toISOString();
+		return "saved";
+	};
+
+	const listDueWeeklyBooks: ListDueWeeklyBooks = async ({ dueBy }) =>
+		[...users.values()]
+			.flatMap((user) =>
+				user.weeklyBook === "on" && user.weeklyBookDueAt !== undefined && user.weeklyBookDueAt <= dueBy.toISOString()
+					? [{ userId: user.id, dueAt: user.weeklyBookDueAt }]
+					: [],
+			)
+			.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+
+	const findWeeklyBookReader: FindWeeklyBookReader = async (userId) => {
+		const user = [...users.values()].find((candidate) => candidate.id === userId);
+		if (!user) return null;
+		return {
+			email: AccountEmailSchema.parse(user.email),
+			emailVerified: user.emailVerified,
+			on: user.weeklyBook === "on",
+			kindleAddress: user.kindleAddress,
+			dueAt: user.weeklyBookDueAt,
+			sentAt: user.weeklyBookSentAt,
+			issue: user.weeklyBookIssue,
+			deletedAt: user.deletedAt,
+			ageLockedAt: user.ageLockedAt,
+			locale: user.locale,
+			systemLocale: user.systemLocale,
+		};
+	};
+
+	const weeklyBookUserDueAt = (due: { userId: UserId; email: string; dueAt: string }): StoredUser | undefined => {
+		const user = users.get(due.email);
+		return user?.id === due.userId && user.weeklyBook === "on" && user.weeklyBookDueAt === due.dueAt
+			? user
+			: undefined;
+	};
+
+	const claimWeeklyBook: ClaimWeeklyBook = async (claim) => {
+		const user = weeklyBookUserDueAt(claim);
+		if (
+			!user ||
+			user.kindleAddress !== claim.kindleAddress ||
+			!user.emailVerified ||
+			user.deletedAt !== undefined ||
+			user.ageLockedAt !== undefined
+		) {
+			return "lost";
+		}
+		user.weeklyBookDueAt = claim.nextDueAt.toISOString();
+		user.weeklyBookIssue = { dueAt: claim.dueAt, claimedAt: claim.claimedAt.toISOString(), urls: [...claim.urls] };
+		return "claimed";
+	};
+
+	const postponeWeeklyBook: PostponeWeeklyBook = async ({ nextDueAt, ...due }) => {
+		const user = weeklyBookUserDueAt(due);
+		if (user) user.weeklyBookDueAt = nextDueAt.toISOString();
+	};
+
+	const finishWeeklyBook: FinishWeeklyBook = async ({ userId, email, sentAt }) => {
+		const user = users.get(email);
+		if (user?.id !== userId) return;
+		user.weeklyBookSentAt = sentAt.toISOString();
+		user.weeklyBookIssue = undefined;
 	};
 
 	const markActivationThresholdReached: MarkActivationThresholdReached = async ({ userId, at }) => {
@@ -736,6 +836,12 @@ export function initInMemoryAuth(opts: {
 		setUserDisplayName,
 		setQueueDigestOptOut,
 		setKindleAddress,
+		setWeeklyBook,
+		listDueWeeklyBooks,
+		findWeeklyBookReader,
+		claimWeeklyBook,
+		postponeWeeklyBook,
+		finishWeeklyBook,
 		markActivationThresholdReached,
 		setKeepOfferDismissed,
 		getAcquisitionAttribution,
