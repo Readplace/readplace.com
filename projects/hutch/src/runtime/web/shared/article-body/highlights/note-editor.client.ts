@@ -265,8 +265,10 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 			return;
 		const editor = tracked();
 		if (editor === undefined) return;
-		if (editor.bookPanel !== null) event.preventDefault();
 		deps.hidePopover(editor.panel);
+		if (editor.bookPanel === null) return;
+		event.preventDefault();
+		forget();
 	});
 
 	document.addEventListener("htmx:afterSettle", () => {

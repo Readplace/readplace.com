@@ -513,6 +513,22 @@ describe("initNoteEditors", () => {
 			});
 		});
 
+		it("a second Escape is the panel's, even before the note's toggle event arrives", () => {
+			const h = withBookPanel();
+			openEdit(h, { id: FIRST, from: "rail" });
+			const pressEscape = () => {
+				const escapeKey = new h.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+				h.doc.body.dispatchEvent(escapeKey);
+				return escapeKey.defaultPrevented;
+			};
+
+			expect({ first: pressEscape(), second: pressEscape(), open: h.editors.isOpen() }).toEqual({
+				first: true,
+				second: false,
+				open: false,
+			});
+		});
+
 		it("closes the note with the panel that opened it", () => {
 			const h = withBookPanel();
 			openEdit(h, { id: FIRST, from: "rail" });

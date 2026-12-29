@@ -418,7 +418,7 @@
 }
 
 @supports selector(:popover-open) {
-  @media (max-width: 747.98px) {
+  @media (max-width: 768.98px) {
     :where(.article-body__toolbar .article-body__actions--with-book-panel .article-body__back) .article-body__action-label {
       position: absolute;
       width: 1px;
@@ -477,7 +477,7 @@
 }
 
 @supports selector(:popover-open) {
-  @media (max-width: 656.98px) {
+  @media (max-width: 663.98px) {
     :where(.article-body__toolbar) .article-body__actions--with-book-panel > .article-body__share-slot,
     :where(.article-body__toolbar) .article-body__actions--with-book-panel > .article-body__downloads-slot {
       display: none;
