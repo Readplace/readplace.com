@@ -120,6 +120,21 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/shared/article-body/listen/reader-listen.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "reader-listen.client.js"),
+    globalName: "ReaderListen",
+    footer: [
+      "ReaderListen.initReaderListen({",
+      "  document: window.document,",
+      "  send: function (message) { window.document.dispatchEvent(new CustomEvent(ReaderListen.LISTEN_MESSAGE_EVENT, { detail: message })); },",
+      "  bottomOf: function (node) { var range = window.document.createRange(); range.selectNode(node); return range.getBoundingClientRect().bottom; },",
+      "});",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/reading-layout/rail-scroll.client.ts",
     ),
     outfile: path.join(OUT_DIR, "rail-scroll.client.js"),

@@ -17,6 +17,7 @@ import { initReadabilityParser, readabilityAdditions } from "@packages/article-p
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
+import { LISTEN_MESSAGE_EVENT } from "../../shared/article-body/listen/reader-listen.client";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 
 import request from "supertest";
@@ -540,6 +541,88 @@ describe("Readlist reader chromeless switch (GET /queue/:id/view?platform=ios)",
 
 			reader.dom.window.close();
 		}
+	});
+
+	it("puts Listen first in the app reader's menu only", async () => {
+		const harness = buildHarness();
+		const agent = await loginAgent(harness.server, harness.auth);
+		const articleId = await saveAndGetArticleId(agent, "https://example.com/app-listen-row");
+		const readerUrl = `/queue/${articleId}/view`;
+		const listenParts = (html: string) => {
+			const dom = new JSDOM(html);
+			const { document } = dom.window;
+			const parts = {
+				actions: Array.from(document.querySelectorAll("[data-test-reader-menu-panel] [data-test-action]"), (item) =>
+					item.getAttribute("data-test-action"),
+				),
+				articleIds: Array.from(document.querySelectorAll("[data-reader-listen]"), (row) =>
+					row.getAttribute("data-article-id"),
+				),
+				scripts: Array.from(document.querySelectorAll("script[src*='reader-listen']"), (script) =>
+					script.getAttribute("src"),
+				),
+				bridged: html.includes(LISTEN_MESSAGE_EVENT),
+			};
+			dom.window.close();
+			return parts;
+		};
+
+		const app = listenParts((await agent.get(`${readerUrl}?shell=app`)).text);
+		const web = listenParts((await agent.get(readerUrl)).text);
+		const mainlandChina = listenParts(
+			(await agent.get(`${readerUrl}?shell=app`).set("Cookie", "readplace_storefront=CHN")).text,
+		);
+
+		expect({ app, web, mainlandChina }).toEqual({
+			app: {
+				actions: ["menu-listen", "menu-share-open", "delete-fallback", "delete"],
+				articleIds: [articleId],
+				scripts: ["/client-dist/reader-listen.client.js"],
+				bridged: true,
+			},
+			web: {
+				actions: ["menu-share-open", "menu-download-open", "delete-fallback", "delete"],
+				articleIds: [],
+				scripts: [],
+				bridged: false,
+			},
+			mainlandChina: {
+				actions: ["menu-share-open", "delete-fallback", "delete"],
+				articleIds: [],
+				scripts: [],
+				bridged: false,
+			},
+		});
+	});
+
+	it("hands the listen message to the app", async () => {
+		const harness = buildHarness();
+		const agent = await loginAgent(harness.server, harness.auth);
+		const articleId = await saveAndGetArticleId(agent, "https://example.com/app-listen-post");
+		const reader = openAppReaderPage({
+			html: (await agent.get(`/queue/${articleId}/view?shell=app`)).text,
+			htmxLive: false,
+		});
+		const message = {
+			type: "listen",
+			articleId: "article-1",
+			title: "How tides work",
+			siteName: "example.com",
+			start: 1,
+			blocks: [
+				"How tides work",
+				"The sea rises and falls twice a day.",
+				"The moon pulls hardest on the side that faces it.",
+			],
+		};
+
+		reader.dom.window.document.dispatchEvent(
+			new reader.dom.window.CustomEvent(LISTEN_MESSAGE_EVENT, { detail: message }),
+		);
+
+		expect(reader.posted).toEqual([message]);
+
+		reader.dom.window.close();
 	});
 
 	it("marks the body chromeless so the reader CSS can pin the top actions", async () => {

@@ -29,6 +29,7 @@ final class CatalogTextTests: XCTestCase {
 		XCTAssertEqual(CatalogFormat.offlineDownloadProgress(completed: 312, total: 1296), "Downloading 312 of 1296 for offline reading")
 		XCTAssertEqual(CatalogFormat.offlineDownloadResumable(completed: 312, total: 1296), "312 of 1296 downloaded for offline reading")
 		XCTAssertEqual(CatalogFormat.offlineDownloadPartialFailure(failed: 3, total: 1296), "3 of 1296 articles couldn't be downloaded for offline reading")
+		XCTAssertEqual(CatalogFormat.listenNoVoice(language: "Icelandic"), "No Icelandic voice on this device. Add one in its settings, then try again.")
 		XCTAssertEqual(CatalogFormat.readingListHomeReadlistSet(label: "Hand Picked"), "Hand Picked is now your home readlist.")
 		let authorization = Bundle.main.preferredLocalizations.first == "en-AU" ? "Authorisation" : "Authorization"
 		XCTAssertEqual(CatalogFormat.errorsAuthDenied(reason: "access_denied"), "\(authorization) was denied (access_denied).")

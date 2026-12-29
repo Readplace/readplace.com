@@ -79,6 +79,8 @@ import {
 } from "../../onboarding/extension-install";
 import { EXIT_CONFIRM_SCOPE } from "../reader/reader-exit-confirm.component";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
+import { LISTEN_MESSAGE_EVENT } from "../../shared/article-body/listen/reader-listen.client";
+import { READER_LISTEN_SCRIPT } from "../../shared/article-body/listen/reader-listen-script";
 import { appBackLink } from "../../shared/native-app-links";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
@@ -153,6 +155,14 @@ const readerStatusChangedBridgeScript = (cspNonce: CspNonce) => `<script nonce="
 (function () {${readerBridgePostFn}
 	document.addEventListener("${MARKED_READ_EVENT}", function () {
 		post({ type: "statusChanged" });
+	});
+})();
+</script>`;
+
+const readerListenBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNonce}">
+(function () {${readerBridgePostFn}
+	document.addEventListener("${LISTEN_MESSAGE_EVENT}", function (event) {
+		post(event.detail);
 	});
 })();
 </script>`;
@@ -702,6 +712,7 @@ export function initReaderPageRoutes(deps: Pick<
 
 		if (isNativeSurface(req)) {
 			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
+			const offersListen = generatedContentOf(req) !== "withheld";
 			const readerBody = ReaderPage(ownedArticle, {
 				appOrigin: deps.appOrigin,
 				enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
@@ -734,6 +745,7 @@ export function initReaderPageRoutes(deps: Pick<
 				deletion,
 				highlights,
 				highlightRefusal: options.highlightRefusal,
+				offersListen,
 			});
 			assert(readerBody.scripts, "the reader page always sets its scripts");
 			sendComponent(
@@ -746,6 +758,7 @@ export function initReaderPageRoutes(deps: Pick<
 								readerBody.scripts +
 								readerMarkReadBridgeScript(cspNonce) +
 								readerStatusChangedBridgeScript(cspNonce) +
+								(offersListen ? readerListenBridgeScript(cspNonce) + READER_LISTEN_SCRIPT : "") +
 								(state.readerView.kind !== "not-an-article" ? readerCaptureBridgeScript(cspNonce) : ""),
 						},
 						{

@@ -1257,6 +1257,22 @@ internal object Glyph {
 			"0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 " +
 			"1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
 	)
+	val SKIP_BACK: ImageVector = materialGlyph(
+		name = "SkipBack",
+		pathData = "M6 6h2v12H6zm3.5 6l8.5 6V6z",
+	)
+	val PLAY: ImageVector = materialGlyph(
+		name = "Play",
+		pathData = "M8 5v14l11-7z",
+	)
+	val PAUSE: ImageVector = materialGlyph(
+		name = "Pause",
+		pathData = "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
+	)
+	val SKIP_FORWARD: ImageVector = materialGlyph(
+		name = "SkipForward",
+		pathData = "M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z",
+	)
 }
 
 private fun materialGlyph(name: String, pathData: String): ImageVector =

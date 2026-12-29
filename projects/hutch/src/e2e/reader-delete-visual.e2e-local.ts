@@ -18,6 +18,7 @@ import {
 	createReader,
 	login,
 	openMenu,
+	offerListen,
 	openReader,
 	seedArticle,
 } from "./reader-delete-fixture";
@@ -36,7 +37,7 @@ const VOLATILE_CHROME = [
 	"[data-test-reader-related]",
 ];
 
-async function openReaderMenu(page: Page, input: { label: string; workerIndex: number; query?: string }): Promise<void> {
+async function openReaderMenu(page: Page, input: { label: string; workerIndex: number; query?: string; listen?: boolean }): Promise<void> {
 	const stamp = `${input.label}-${input.workerIndex}-${Date.now()}`;
 	const reader = await createReader(page, stamp);
 	const { articleId } = await seedArticle(page, { reader, slug: stamp });
@@ -47,6 +48,7 @@ async function openReaderMenu(page: Page, input: { label: string; workerIndex: n
 	}
 	await openReader(page, { articleId, query: input.query });
 	await page.waitForSelector("#reader-downloads-slot.article-body__downloads-slot--visible", { state: "attached" });
+	if (input.listen) await offerListen(page);
 	await openMenu(page);
 }
 
@@ -56,12 +58,39 @@ async function settled(page: Page): Promise<void> {
 	await waitForBrandFonts(page, ["Inter"]);
 }
 
-async function menuItems(page: Page): Promise<{ label: string; x: number; y: number; width: number; height: number }[]> {
+interface MenuRow {
+	label: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	fontSize: string;
+	fontWeight: string;
+	iconWidth: number | undefined;
+	iconHeight: number | undefined;
+}
+
+async function menuItems(page: Page): Promise<MenuRow[]> {
 	return page.locator(`${MENU_PANEL} .menu__item`).evaluateAll((items) =>
 		items
-			.map((item) => ({ label: item.textContent?.trim() ?? "", box: item.getBoundingClientRect() }))
+			.map((item) => ({
+				label: item.textContent?.trim() ?? "",
+				box: item.getBoundingClientRect(),
+				style: getComputedStyle(item),
+				icon: item.querySelector("svg")?.getBoundingClientRect(),
+			}))
 			.filter((item) => item.box.width > 0)
-			.map((item) => ({ label: item.label, x: item.box.x, y: item.box.y, width: item.box.width, height: item.box.height })),
+			.map((item) => ({
+				label: item.label,
+				x: item.box.x,
+				y: item.box.y,
+				width: item.box.width,
+				height: item.box.height,
+				fontSize: item.style.fontSize,
+				fontWeight: item.style.fontWeight,
+				iconWidth: item.icon?.width,
+				iconHeight: item.icon?.height,
+			})),
 	);
 }
 
@@ -77,31 +106,37 @@ async function panelHangsFromTheToggle(page: Page): Promise<void> {
 	assert.equal(scrollWidth, page.viewportSize()?.width, "the open menu must not widen the page");
 }
 
+const WIDE_MENU = ["Send to Kindle", "Email me the EPUB", "Delete from EVERY readlist"];
+const COMPACT_MENU = ["Share", "Download EPUB", ...WIDE_MENU];
+
 async function wideMenuGeometry(page: Page): Promise<void> {
-	await panelHangsFromTheToggle(page);
-	const items = await menuItems(page);
-	assert.deepEqual(
-		items.map((item) => item.label),
-		["Send to Kindle", "Email me the EPUB", "Delete from EVERY readlist"],
-		"a wide toolbar keeps Share and Download on the row, so its menu holds only the sends and Delete",
-	);
+	await menuHolds(page, WIDE_MENU, "a wide toolbar keeps Share and Download on the row, so its menu holds only the sends and Delete");
 }
 
 async function compactMenuGeometry(page: Page): Promise<void> {
-	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from EVERY readlist"]);
+	await menuHolds(page, COMPACT_MENU, "a compact toolbar moves Share and Download into its menu, ahead of any sends and Delete");
 }
 
-async function compactMenuHolds(page: Page, labels: string[]): Promise<void> {
+async function menuHolds(page: Page, labels: string[], message: string): Promise<void> {
 	await panelHangsFromTheToggle(page);
 	const items = await menuItems(page);
 	assert.deepEqual(
 		items.map((item) => item.label),
 		labels,
-		"a compact toolbar moves Share and Download into its menu, ahead of any sends and Delete",
+		message,
 	);
 	for (const item of items) {
 		assert.ok(item.height >= MENU_ROW_PX, `"${item.label}" must be a ${MENU_ROW_PX}px row, measured ${item.height}`);
 	}
+}
+
+function listenLeads(rest: string[]): (page: Page) => Promise<void> {
+	return async (page) => {
+		await menuHolds(page, ["Listen", ...rest], "Listen comes first in the menu of an app that can read aloud");
+		const [listen, sibling] = await menuItems(page);
+		assert.ok(listen && sibling?.iconWidth, "Listen must have a sibling row with an icon to match");
+		assert.deepEqual({ ...listen, label: "", y: 0 }, { ...sibling, label: "", y: 0 }, "Listen must look like the row below it");
+	};
 }
 
 async function confirmGeometry(page: Page): Promise<void> {
@@ -191,7 +226,20 @@ test.describe("Reader menu on a 320px phone", () => {
 	});
 });
 
-for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+for (const [device, viewport, rest] of [["desktop", DESKTOP, WIDE_MENU], ["phone", PHONE, COMPACT_MENU]] as const) {
+	test.describe(`App reader menu that offers Listen on ${device}`, () => {
+		test.use({ timezoneId: "UTC", viewport, userAgent: MACOS_CHROME_USER_AGENT });
+
+		for (const theme of ["light", "dark"] as const) {
+			test(`puts Listen first, drawn like its sibling (${theme})`, async ({ page }, testInfo) => {
+				const label = `listen-${device}-${theme}`;
+				await page.emulateMedia({ colorScheme: theme });
+				await openReaderMenu(page, { label, workerIndex: testInfo.workerIndex, query: "?shell=app", listen: true });
+				await captureCheckpoint(page, menuCheckpoint(`reader-menu-${label}`, listenLeads(rest)));
+			});
+		}
+	});
+
 	test.describe(`Reader menu from Hand Picked on ${device}`, () => {
 		test.use({ timezoneId: "UTC", viewport, userAgent: MACOS_CHROME_USER_AGENT });
 

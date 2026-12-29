@@ -109,6 +109,7 @@ const STROKE_NAMES: readonly IconName[] = [
 	"search",
 	"share",
 	"sparkles",
+	"speaker",
 	"text-selection",
 	"trash",
 	"upload",

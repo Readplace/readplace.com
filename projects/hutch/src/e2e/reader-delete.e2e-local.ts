@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { Page } from "@playwright/test";
-import { expect, test } from "@packages/e2e-harness";
+import { expect, measuredBox, test, waitForBrandFonts } from "@packages/e2e-harness";
 import {
 	ARTICLE_TITLE,
 	BASE_URL,
@@ -20,6 +20,7 @@ import {
 	createReadlist,
 	fileInto,
 	login,
+	offerListen,
 	openMenu,
 	openReader,
 	seedArticle,
@@ -50,6 +51,11 @@ async function duplicateIds(page: Page): Promise<string[]> {
 async function savedIds(page: Page): Promise<(string | null)[]> {
 	await page.goto(`${BASE_URL}/queue`, { waitUntil: "domcontentloaded" });
 	return (await listedArticleIds(page)).sort();
+}
+
+async function pressWithoutScrolling(page: Page, selector: string): Promise<void> {
+	const box = await measuredBox(page, selector);
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 test.describe("Deleting from the reader", () => {
@@ -235,6 +241,55 @@ test.describe("Deleting from the reader", () => {
 		await expect(page).toHaveURL(`${BASE_URL}/queue/${articleId}/view?platform=ios`);
 		await expect(page.locator("body.page-reader")).toHaveCount(1);
 		expect(await savedIds(page)).toEqual([articleId]);
+	});
+
+	test("Listen starts at the paragraph under the toolbar", async ({ page }, testInfo) => {
+		await page.setViewportSize(PHONE);
+		const reader = await createReader(page, stampOf("listen", testInfo.workerIndex));
+		const { articleId } = await seedArticle(page, { reader, slug: stampOf("listen", testInfo.workerIndex) });
+		await login(page, reader);
+		await openReader(page, { articleId, query: "?shell=app" });
+		await waitForBrandFonts(page, ["Inter"]);
+		await offerListen(page);
+		const messages = await page.evaluateHandle(() => {
+			const details: { type: string; articleId: string; start: number; blocks: string[] }[] = [];
+			document.addEventListener("readplace:listen-message", (event) => {
+				if (event instanceof CustomEvent) details.push(event.detail);
+			});
+			return details;
+		});
+		const edges = () => page.evaluate(() => {
+			const paragraphs = document.querySelectorAll(".article-body__content p");
+			return {
+				toolbarBottom: document.querySelector(".article-body__toolbar")?.getBoundingClientRect().bottom ?? Number.NaN,
+				before: paragraphs[18]?.getBoundingClientRect().bottom ?? Number.NaN,
+				top: paragraphs[19]?.getBoundingClientRect().top ?? Number.NaN,
+			};
+		});
+		await expect(async () => {
+			const { top, toolbarBottom } = await edges();
+			await page.evaluate((by) => window.scrollBy({ top: by, behavior: "instant" }), top - toolbarBottom);
+			const placed = await edges();
+			expect(Math.abs(placed.top - placed.toolbarBottom)).toBeLessThanOrEqual(1);
+			expect(placed.before).toBeLessThanOrEqual(placed.toolbarBottom);
+		}).toPass();
+
+		await pressWithoutScrolling(page, MENU_TOGGLE);
+		await page.waitForSelector(`${MENU}[open] ${MENU_PANEL}`);
+		const requests: string[] = [];
+		page.on("request", (request) => requests.push(request.url()));
+		await pressWithoutScrolling(page, `${MENU_PANEL} [data-test-action="menu-listen"]`);
+		await page.waitForFunction((details) => details.length > 0, messages);
+
+		expect(requests.filter((url) => !url.startsWith("data:") && !/\/(related|topic-reads)$/.test(new URL(url).pathname))).toEqual([]);
+		const [message, ...others] = await messages.jsonValue();
+		assert.ok(message, "the tap must hand the app a message");
+		expect(others).toEqual([]);
+		expect(message.type).toBe("listen");
+		expect(message.articleId).toBe(articleId);
+		expect(message.start).toBe(20);
+		expect(message.blocks[0]).toBe(ARTICLE_TITLE);
+		expect(message.blocks).toHaveLength(41);
 	});
 
 	test.describe("without native popovers", () => {

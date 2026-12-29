@@ -147,4 +147,16 @@
   <string name="media_upload_failure_too_long">This file is longer than your daily transcript allowance. Split it into shorter parts and add them one at a time.</string>
   <string name="media_upload_failure_no_upload_link">Readplace isn\'t taking file uploads right now. Add the file again later.</string>
   <string name="media_upload_failure_file_unreadable">Readplace couldn\'t open this file. Add it again from the app it\'s in.</string>
+  <string name="listen_preparing">Preparing…</string>
+  <string name="listen_speaking">Reading aloud</string>
+  <string name="listen_paused">Paused</string>
+  <string name="listen_finished">Finished</string>
+  <string name="listen_no_voice">No %1$s voice on this device. Add one in its settings, then try again.</string>
+  <string name="listen_stopped">The voice stopped.</string>
+  <string name="listen_back">Back a paragraph</string>
+  <string name="listen_play">Play</string>
+  <string name="listen_pause">Pause</string>
+  <string name="listen_forward">Forward a paragraph</string>
+  <string name="listen_again">Listen again</string>
+  <string name="listen_close">Stop listening</string>
 </resources>

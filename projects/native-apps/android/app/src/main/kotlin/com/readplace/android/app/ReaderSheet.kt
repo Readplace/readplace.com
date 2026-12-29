@@ -15,9 +15,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,11 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -49,10 +55,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.readplace.android.R
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -394,5 +403,134 @@ private fun ReaderOfflineBanner(translations: Translations) {
 			.fillMaxWidth()
 			.background(BannerTone.OFFLINE.fill(colors), RoundedCornerShape(10.dp))
 			.padding(12.dp),
+	)
+}
+
+@Composable
+internal fun ListenBar(
+	line: ListenBarLine,
+	onBack: () -> Unit,
+	onPlay: () -> Unit,
+	onPause: () -> Unit,
+	onForward: () -> Unit,
+	onClose: () -> Unit,
+) {
+	when (line) {
+		is ListenBarLine.Controls -> ListenControls(line, onBack, onPlay, onPause, onForward, onClose)
+		is ListenBarLine.Failure -> ListenFailureBanner(line, onTryAgain = onPlay, onDismiss = onClose)
+	}
+}
+
+@Composable
+private fun ListenControls(
+	line: ListenBarLine.Controls,
+	onBack: () -> Unit,
+	onPlay: () -> Unit,
+	onPause: () -> Unit,
+	onForward: () -> Unit,
+	onClose: () -> Unit,
+) {
+	val padded = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)
+	Column {
+		HorizontalDivider(thickness = 1.dp, color = LocalBrandColors.current.border)
+		if (LocalDensity.current.fontScale >= RowTextLimits.LARGE_TEXT_SCALE) {
+			Column(modifier = padded, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+				ListenWords(line)
+				ListenButtons(line, onBack, onPlay, onPause, onForward, onClose, modifier = Modifier.align(Alignment.End))
+			}
+		} else {
+			Row(
+				modifier = padded,
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
+			) {
+				ListenWords(line, modifier = Modifier.weight(1f))
+				ListenButtons(line, onBack, onPlay, onPause, onForward, onClose)
+			}
+		}
+	}
+}
+
+@Composable
+private fun ListenWords(line: ListenBarLine.Controls, modifier: Modifier = Modifier) {
+	val ink = LocalBrandColors.current.textSecondary
+	val announced = if (line.isAnnounced) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+	Column(modifier = modifier) {
+		Text(text = line.words, style = MaterialTheme.typography.bodySmall, color = ink, modifier = announced)
+		line.pageLabel?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = ink) }
+	}
+}
+
+@Composable
+private fun ListenButtons(
+	line: ListenBarLine.Controls,
+	onBack: () -> Unit,
+	onPlay: () -> Unit,
+	onPause: () -> Unit,
+	onForward: () -> Unit,
+	onClose: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val brand = LocalBrandColors.current
+	Row(modifier = modifier) {
+		ListenButton(Glyph.SKIP_BACK, stringResource(R.string.listen_back), brand.textPrimary, onBack, isEnabled = line.canSkip)
+		ListenButton(
+			if (line.middle == ListenMiddle.PAUSE) Glyph.PAUSE else Glyph.PLAY,
+			stringResource(line.middle.label),
+			brand.textPrimary,
+			if (line.middle == ListenMiddle.PAUSE) onPause else onPlay,
+		)
+		ListenButton(Glyph.SKIP_FORWARD, stringResource(R.string.listen_forward), brand.textPrimary, onForward, isEnabled = line.canSkip)
+		ListenButton(
+			Glyph.CLOSE_CIRCLE,
+			stringResource(R.string.listen_close),
+			brand.textSecondary,
+			onClose,
+			modifier = Modifier.padding(start = 8.dp),
+		)
+	}
+}
+
+private val ListenMiddle.label: Int
+	get() = when (this) {
+		ListenMiddle.PAUSE -> R.string.listen_pause
+		ListenMiddle.PLAY -> R.string.listen_play
+		ListenMiddle.AGAIN -> R.string.listen_again
+	}
+
+@Composable
+private fun ListenButton(
+	glyph: ImageVector,
+	name: String,
+	ink: Color,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+	isEnabled: Boolean = true,
+) {
+	IconButton(
+		onClick = onClick,
+		enabled = isEnabled,
+		modifier = modifier.size(48.dp).alpha(if (isEnabled) 1f else 0.5f),
+	) {
+		Icon(imageVector = glyph, contentDescription = name, tint = ink)
+	}
+}
+
+@Composable
+private fun ListenFailureBanner(line: ListenBarLine.Failure, onTryAgain: () -> Unit, onDismiss: () -> Unit) {
+	Banner(
+		text = line.words,
+		tone = BannerTone.ERROR,
+		onDismiss = onDismiss,
+		modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+		action = { ink ->
+			TextButton(
+				onClick = onTryAgain,
+				modifier = Modifier.heightIn(min = 48.dp),
+				colors = ButtonDefaults.textButtonColors(contentColor = ink),
+			) {
+				Text(stringResource(R.string.try_again))
+			}
+		},
 	)
 }
