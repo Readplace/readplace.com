@@ -204,6 +204,7 @@ function harness(options: Options = {}): Harness {
 		sendBeacon: (url) => h.beacons.push(url),
 		share: undefined,
 		isAutoPopoverOpen: () => false,
+		openBookPanel: () => null,
 		paintDraft: () => undefined,
 		clearDraft: () => undefined,
 		paintPending: () => false,

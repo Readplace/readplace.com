@@ -93,6 +93,7 @@ export type ActionButtons = {
 	markReadActions?: ReadonlyArray<MarkReadAction>;
 	readlistPicker: ReaderReadlistPicker | undefined;
 	menu?: { deleteItemsHtml: string; listen?: { articleId: string } };
+	bookPanel?: { popoverId: string };
 } & ReaderSharing;
 
 export type RenderReaderActions = (params: { actionBtns: ActionButtons }) => {
@@ -259,6 +260,7 @@ function topBar(actionBtns: ActionButtons): string {
 		readlistsSlotHtml: renderReaderReadlistsSlot({ readlistPicker: actionBtns.readlistPicker, oob: false }),
 		shareHtml: renderReaderShare({ actionBtns, placement: "toolbar" }),
 		downloadsHtml: downloadsAt("toolbar"),
+		bookPanel: actionBtns.bookPanel,
 		menu:
 			actionBtns.menu === undefined
 				? undefined

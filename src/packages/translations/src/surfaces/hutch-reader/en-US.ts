@@ -219,6 +219,10 @@ export const enUS = {
 		railLandmark: {
 			label: "Article details",
 		},
+		bookPanel: {
+			title: "Highlights and article history",
+			close: "Close",
+		},
 		readerPending: {
 			bookmark: "Readplace is looking for the article. You can open the original link now.",
 			openOriginal: "Open original link",

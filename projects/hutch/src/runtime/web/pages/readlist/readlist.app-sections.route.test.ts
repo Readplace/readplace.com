@@ -5,6 +5,7 @@ import type { ReadArticleContent } from "@packages/provider-contracts/article-st
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import { createDefaultTestAppFixture, TEST_APP_ORIGIN, type TestAppFixture } from "@packages/test-fixtures";
 import { parseHTML } from "linkedom";
+import { JSDOM } from "jsdom";
 import request from "supertest";
 import { initInMemoryReaderBook } from "../../../providers/reader-book/in-memory-reader-book";
 import { loginAgent, useTestServer } from "../../../test-app";
@@ -81,6 +82,7 @@ async function openBook(input: { content: string; wordCount: number; prepared: b
 	});
 	await opened.articleStore.writeContent({ url: BOOK_URL, content: input.content });
 	await opened.articleCrawl.markCrawlReady({ url: BOOK_URL });
+	await opened.articleStore.setCrawlVersions({ url: BOOK_URL, versions: [{ crawledAtMinute: "2026-12-01T01:02Z" }] });
 	counts.whole = 0;
 	activity.splice(0);
 	const viewedAt = async () => (await opened.articleStore.findArticleById(ReaderArticleHashId.from(BOOK_URL), user.userId))?.viewedAt;
@@ -323,4 +325,65 @@ describe("The apps open a huge book one section at a time", () => {
 			.toEqual([{ section: "1", chapters: ["Chapter 1"] }, { section: "1", chapters: ["Chapter 1"] }]);
 		expect(chapterHeadings(doc(offline.text))).toEqual(ALL_CHAPTERS);
 	}, 60000);
+});
+
+describe("The highlights and article history panel of a book", () => {
+	function panelOn(page: Document) {
+		const layout = page.querySelector(".reading-layout");
+		const rail = page.querySelector("[data-test-reader-rail]");
+		assert(layout && rail, "the reader must render its rail");
+		return {
+			book: layout.classList.contains("reading-layout--book"),
+			panel: rail.getAttribute("data-book-panel"),
+			parts: rail.querySelectorAll("template[data-book-panel-part]").length,
+			buttons: page.querySelectorAll('[data-test-action="book-panel-open"]').length,
+			history: page.querySelectorAll("[data-test-article-history]").length,
+			removals: page.querySelectorAll("[data-test-article-history-remove]").length,
+		};
+	}
+	const PANELLED = { book: true, panel: "book-panel", parts: 2, buttons: 1, history: 1, removals: 0 };
+	const PLAIN = { book: false, panel: null, parts: 0, buttons: 0, history: 0, removals: 0 };
+
+	it.each(["ios", "android"])("reaches the %s app with its history and no removal controls", async (platform) => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+
+		expect(panelOn(doc((await agent.get(appPath({ articleId, platform })).expect(200)).text))).toEqual(PANELLED);
+	});
+
+	it("is on the web reader of a book", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+
+		expect(panelOn(doc((await agent.get(readerPath(articleId)).expect(200)).text))).toMatchObject({ book: true, parts: 2, buttons: 1, history: 1 });
+	});
+
+	it("leaves a shorter article in the app as it was", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 99_999, prepared: true });
+
+		expect(panelOn(doc((await agent.get(appPath({ articleId, platform: "ios" })).expect(200)).text))).toEqual(PLAIN);
+	});
+
+	it("tells the Android app when a book's panel opens and closes, and only there", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+		const posted: string[] = [];
+		const { window } = new JSDOM((await agent.get(appPath({ articleId, platform: "android" })).expect(200)).text, {
+			runScripts: "dangerously",
+			beforeParse: (page) => Object.assign(page, { ReadplaceReader: { postMessage: (json: string) => posted.push(json) } }),
+		});
+		const rail = window.document.querySelector("[data-test-reader-rail]");
+		const history = window.document.querySelector("[data-test-article-history]");
+		assert(rail && history, "the reader must render its rail and history");
+
+		history.dispatchEvent(Object.assign(new window.Event("toggle"), { newState: "open" }));
+		for (const newState of ["open", "closed"]) rail.dispatchEvent(Object.assign(new window.Event("toggle"), { newState }));
+
+		expect(posted.map((json) => JSON.parse(json))).toEqual([{ type: "bookPanelOpened" }, { type: "bookPanelClosed" }]);
+
+		posted.length = 0;
+		rail.dispatchEvent(Object.assign(new window.Event("toggle"), { newState: "open" }));
+		Object.assign(window.document, { querySelector: () => null });
+		for (const _settle of ["the swap that dropped the open panel", "a later one"]) window.document.body.dispatchEvent(new window.Event("htmx:afterSettle", { bubbles: true }));
+
+		expect(posted.map((json) => JSON.parse(json))).toEqual([{ type: "bookPanelOpened" }, { type: "bookPanelClosed" }]);
+		window.close();
+	});
 });

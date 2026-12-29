@@ -29,6 +29,7 @@ export function initBookReading(deps: BookReadingDeps): void {
 	let trigger: Element | null = null;
 	let tops = new Map<string | undefined, number>();
 	const requested = new WeakSet<Element>();
+	let settling = false;
 
 	function remember(page: HTMLElement): void {
 		const book = { revision: page.dataset.bookRevision, page: page.dataset.bookPage, offset: -page.getBoundingClientRect().top };
@@ -40,7 +41,7 @@ export function initBookReading(deps: BookReadingDeps): void {
 	function sync(): void {
 		const current = pages.find((page) => page.getBoundingClientRect().top <= 80) ?? pages.at(-1);
 		if (current && current !== active) remember(current);
-		if (trigger && !requested.has(trigger) && trigger.getBoundingClientRect().top < 3 * window.innerHeight) {
+		if (!settling && trigger && !requested.has(trigger) && trigger.getBoundingClientRect().top < 3 * window.innerHeight) {
 			requested.add(trigger);
 			deps.requestNext(trigger);
 		}
@@ -92,8 +93,12 @@ export function initBookReading(deps: BookReadingDeps): void {
 	document.body.addEventListener("htmx:beforeSwap", () => {
 		tops = new Map(pages.map((page) => [page.dataset.bookHref, page.getBoundingClientRect().top]));
 	});
-	document.body.addEventListener("htmx:afterSwap", keepPlace);
+	document.body.addEventListener("htmx:afterSwap", () => {
+		settling = true;
+		keepPlace();
+	});
 	document.body.addEventListener("htmx:afterSettle", () => {
+		settling = false;
 		readPages();
 		sync();
 	});

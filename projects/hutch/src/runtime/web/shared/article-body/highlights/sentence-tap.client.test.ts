@@ -106,6 +106,7 @@ function harness(): Harness {
 		sendBeacon: () => undefined,
 		share: undefined,
 		isAutoPopoverOpen: () => false,
+		openBookPanel: () => null,
 		paintDraft: () => undefined,
 		clearDraft: () => undefined,
 		paintPending: () => false,

@@ -1,15 +1,17 @@
     <main class="reader" hx-history="false" data-content-state="{{contentState}}">
       {{{playerHtml}}}
       <p class="reader__offline-banner" role="status" hidden data-offline-content-banner="reader" data-offline-content-state="unavailable" data-test-offline-content-banner="reader-unavailable">{{t "readerOffline.banner.unavailable"}}</p>
-      <div class="reading-layout">
+      <div class="reading-layout{{#if bookPanel}} reading-layout--book{{/if}}">
         <div class="reading-layout__main">
           <div class="reader__article-body" data-article-body>
             {{{innerContent}}}
           </div>
         </div>
         {{{nextRead}}}
-        <{{railLandmark.tag}} class="reading-layout__rail"{{#each railLandmark.attributes}} {{name}}="{{value}}"{{/each}} data-test-reader-rail>
+        <{{railLandmark.tag}} class="reading-layout__rail"{{#each railLandmark.attributes}} {{name}}="{{value}}"{{/each}}{{#if bookPanel}} data-book-panel="{{bookPanel.popoverId}}"{{/if}} data-test-reader-rail>
+          {{{bookPanel.topHtml}}}
           {{{railHtml}}}
+          {{{bookPanel.endHtml}}}
           <a class="reading-layout__top" href="#top" data-test-reader-top>{{icon "arrow-up"}}<span class="reading-layout__top-label">{{t "reader.top"}}</span></a>
         </{{railLandmark.tag}}>
       </div>
