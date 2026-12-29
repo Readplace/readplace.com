@@ -29,7 +29,7 @@ Panels, cards, lists and dialogs have **no display type**. Product text takes on
 | Import page title | `1.25rem` (20px, no token), 1.3 line | 700 | `--foreground` |
 | Import page lede | `--text-md`, 24px line | 400 | `--foreground` |
 | Import row title · FAQ question | `--text-md` | 500 | `--foreground` |
-| Settings page title | `1.5rem` (24px, no token), 1.2 line | 700 | `--foreground` |
+| Settings and Highlights page title | `1.5rem` (24px, no token), 1.2 line | 700 | `--foreground` |
 | Settings page lede | `--text-md`, 24px line | 500 | `--muted-foreground` |
 | Settings section heading | `--text-lg`, 24px line | 700 | `--foreground` |
 | Settings row description | `--text-md`, 24px line | 400 | `--muted-foreground` |

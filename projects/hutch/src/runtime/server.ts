@@ -176,6 +176,7 @@ import type {
 	CreateHighlight,
 	DeleteArticleHighlights,
 	DeleteHighlight,
+	ListAllUserHighlights,
 	ListArticleHighlights,
 	UpdateHighlightNote,
 } from "@packages/provider-contracts/highlights";
@@ -346,6 +347,7 @@ import type {
 } from "./providers/pending-view-highlights/pending-view-highlights.types";
 import { initAdminRoutes } from "./web/pages/admin/admin.routes";
 import { initExportRoutes } from "./web/pages/export/export.page";
+import { initAllHighlightsRoutes } from "./web/pages/highlights/all-highlights.page";
 import { initQueueDigestUnsubscribeRoutes } from "./web/pages/queue-digest-unsubscribe/queue-digest-unsubscribe.page";
 import { initQueueDigestUnsubscribeToken } from "./domain/email/queue-digest-unsubscribe-token";
 import { initAccountRoutes } from "./web/pages/account/account.page";
@@ -545,6 +547,7 @@ export interface AppDependencies extends MetaMeasurement {
 	listUserSavesForUrls: ListUserSavesForUrls;
 	deleteArticleHighlights: DeleteArticleHighlights;
 	listArticleHighlights: ListArticleHighlights;
+	listAllUserHighlights: ListAllUserHighlights;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	createHighlight: CreateHighlight;
 	deleteHighlight: DeleteHighlight;
@@ -1891,6 +1894,15 @@ export function createApp(dependencies: AppDependencies): Express {
 		buildBannerState,
 	});
 	app.use("/export", requireAuth, exportRouter);
+
+	const allHighlightsRouter = initAllHighlightsRoutes({
+		listAllUserHighlights: deps.listAllUserHighlights,
+		listUserSavesForUrls: deps.listUserSavesForUrls,
+		findArticleByUrl: deps.findArticleByUrl,
+		readCanonicalSnapshot: deps.readCanonicalSnapshot,
+		buildBannerState,
+	});
+	app.use("/highlights", requireAuth, allHighlightsRouter);
 
 	app.use(
 		initQueueDigestUnsubscribeRoutes({

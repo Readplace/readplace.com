@@ -2,6 +2,8 @@ import { ARTICLE_HIGHLIGHT_ID_PREFIX, type HighlightId } from "@packages/domain/
 import { OPEN_NOTE_PARAM } from "../../shared/open-note-flash";
 import { type LinkParams, READLIST_PATH } from "./readlist.url";
 
+export const JUMP_HIGHLIGHT_PARAM = "highlight";
+
 export type HighlightReaderFragment = { highlightId: HighlightId } | "rail";
 
 export function highlightActionUrl(input: {

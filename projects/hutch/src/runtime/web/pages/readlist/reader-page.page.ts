@@ -83,7 +83,7 @@ import { appBackLink } from "../../shared/native-app-links";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
-import { highlightActionUrl } from "./highlight-surface";
+import { highlightActionUrl, JUMP_HIGHLIGHT_PARAM } from "./highlight-surface";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
 import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
@@ -202,6 +202,12 @@ function withOfflineReading(page: PageBody, cspNonce: CspNonce): PageBody {
 	return { ...page, scripts: page.scripts + OFFLINE_READER_SCRIPT + offlineCopyRowScript(cspNonce) + offlineContentBannerScript(cspNonce) };
 }
 
+
+function untrackedLocation(input: { href: string; appOrigin: string }): string {
+	const url = new URL(input.href, input.appOrigin);
+	for (const name of [...url.searchParams.keys()].filter((key) => key.startsWith("utm_"))) url.searchParams.delete(name);
+	return `${url.pathname}${url.search}${url.hash}`;
+}
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
@@ -382,8 +388,12 @@ export function initReaderPageRoutes(deps: Pick<
 		return { highlightRows, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
 	};
 
-	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
-		const { section, highlightRows, content } = await loadSection(req, article);
+	const openBody = async (
+		req: Request<{ id: string }>,
+		article: SavedArticle,
+		loaded: Awaited<ReturnType<typeof loadSection>> | undefined,
+	) => {
+		const { section, highlightRows, content } = loaded ?? (await loadSection(req, article));
 		const state = await readerStateOnOpen(req, article, content);
 		return { state, highlightRows, section };
 	};
@@ -431,6 +441,13 @@ export function initReaderPageRoutes(deps: Pick<
 			if (opensOnSmallSection(opening?.book.text)) return { kind: "redirect", redirect: { statusCode: 302, location: sectionAddress } };
 		}
 
+		const jumpTarget = HighlightIdSchema.safeParse(req.query[JUMP_HIGHLIGHT_PARAM]).data;
+		const loaded = jumpTarget === undefined ? undefined : await loadSection(req, ownedArticle);
+		const jumpHref = jumpTarget === undefined ? undefined : loaded?.section.highlights?.jumpHrefs.get(jumpTarget);
+		if (jumpHref !== undefined) {
+			return { kind: "redirect", redirect: { statusCode: 303, location: untrackedLocation({ href: jumpHref, appOrigin: deps.appOrigin }) } };
+		}
+
 		if (options.markViewed && !isPrefetchRequest(req)) {
 			await storeFor(readerReadlist).markArticleViewed({
 				userId: ownedArticle.userId,
@@ -442,7 +459,7 @@ export function initReaderPageRoutes(deps: Pick<
 		const [related, storedPreviouslyRead, body, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
 			ownedArticle.bookmark !== undefined || readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
 			ownedArticle.bookmark !== undefined ? NO_PAST_READS : loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
-			openBody(req, ownedArticle),
+			openBody(req, ownedArticle, loaded),
 			readerOwnerControlsFor({
 				userId: ownedArticle.userId,
 				article: ownedArticle,

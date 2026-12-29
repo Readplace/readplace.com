@@ -75,6 +75,7 @@ const MEMBER_PATHS = [
 	"/account/password",
 	"/account/plans",
 	"/export",
+	"/highlights",
 	"/install",
 	"/install?client=chrome",
 	"/install?client=iphone",

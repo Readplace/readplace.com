@@ -35,6 +35,7 @@ const MEMBER_PATHS = [
 	"/account?section=subscription",
 	"/newsletters",
 	"/import",
+	"/highlights",
 ];
 
 const EXTENSION_CALLBACK = "http://127.0.0.1:3000/oauth/callback";

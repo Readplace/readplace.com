@@ -18,6 +18,7 @@ const BOOK = [
 let fixture: TestAppFixture | undefined;
 let book: ReturnType<typeof initInMemoryReaderBook> | undefined;
 const counts = { whole: 0, text: 0 };
+const viewed: string[] = [];
 
 function current() {
 	assert(fixture && book, "a test must open the book first");
@@ -44,6 +45,15 @@ function doc(html: string): Document {
 
 async function openBook(): Promise<{ agent: Agent; articleId: string }> {
 	fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const { markArticleViewed, markReadlistArticleViewed } = fixture.articleStore;
+	fixture.articleStore.markArticleViewed = async (input) => {
+		viewed.push(input.url);
+		return markArticleViewed(input);
+	};
+	fixture.articleStore.markReadlistArticleViewed = async (input) => {
+		viewed.push(input.url);
+		return markReadlistArticleViewed(input);
+	};
 	book = initInMemoryReaderBook({
 		readContent: fixture.articleStore.readContent,
 		readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot,
@@ -66,6 +76,7 @@ async function openBook(): Promise<{ agent: Agent; articleId: string }> {
 	await fixture.articleCrawl.markCrawlReady({ url: URL });
 	counts.whole = 0;
 	counts.text = 0;
+	viewed.length = 0;
 	return { agent, articleId: ReaderArticleHashId.from(URL).value };
 }
 
@@ -112,6 +123,32 @@ async function highlight(agent: Agent, input: { articleId: string; section: numb
 	assert.equal(created.status, 303);
 	return highlightIdFrom(created.headers.location);
 }
+
+async function createReadlist(agent: Agent, label: string): Promise<string> {
+	const response = await agent
+		.post("/queue/queues")
+		.type("form")
+		.send({ label });
+	const slug = new globalThis.URL(
+		response.headers.location,
+		TEST_APP_ORIGIN,
+	).searchParams.get("queue");
+	assert(slug, "creating a readlist must land the reader on it");
+	return slug;
+}
+
+async function fileInto(
+	agent: Agent,
+	input: { articleId: string; readlist: string },
+): Promise<void> {
+	const response = await agent
+		.post(`/queue/${input.articleId}/assign`)
+		.type("form")
+		.send({ queue: input.readlist, returnTo: "/queue" });
+	assert.equal(response.status, 303);
+}
+
+const JUMP_TRACKING = "utm_source=highlights-page&utm_medium=internal&utm_content=jump";
 
 describe("Highlights on a prepared book", () => {
 	it("creates a highlight from the prepared text and reopens its section without reading the whole document", async () => {
@@ -209,5 +246,49 @@ describe("Highlights on a prepared book", () => {
 		const created = await agent.post(createActionOf(page)).type("form").send(selectionOn(page, { from: "Opening", to: "chapter." }));
 		expect(created.status).toBe(303);
 		expect(counts.text).toBe(texts + 1);
+	}, 30000);
+
+	it("sends a jump to the part that holds the passage, before the view is marked", async () => {
+		const { agent, articleId } = await openBook();
+		const highlightId = await highlight(agent, { articleId, section: 2, from: "The lighthouse", to: "twice." });
+		viewed.length = 0;
+
+		const jump = await agent.get(`/queue/${articleId}/view?highlight=${highlightId}&${JUMP_TRACKING}`);
+
+		expect(jump.status).toBe(303);
+		expect(jump.headers.location).toBe(`/queue/${articleId}/view?section=2#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`);
+		expect(viewed).toEqual([]);
+
+		const part = await agent.get(jump.headers.location);
+
+		expect(part.status).toBe(200);
+		expect(marksOf(doc(part.text)).map((mark) => mark.id)).toEqual([`${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`]);
+		expect(viewed).toEqual([URL]);
+	}, 30000);
+
+	it("keeps the readlist when it sends a jump to its part", async () => {
+		const { agent, articleId } = await openBook();
+		const highlightId = await highlight(agent, { articleId, section: 2, from: "The lighthouse", to: "twice." });
+		const slug = await createReadlist(agent, "Work");
+		await fileInto(agent, { articleId, readlist: slug });
+
+		const jump = await agent.get(`/queue/${articleId}/view?queue=${slug}&highlight=${highlightId}&${JUMP_TRACKING}`);
+
+		expect(jump.status).toBe(303);
+		expect(jump.headers.location).toBe(
+			`/queue/${articleId}/view?queue=${slug}&section=2#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`,
+		);
+	}, 30000);
+
+	it("opens the book when the jump has nowhere else to go", async () => {
+		const { agent, articleId } = await openBook();
+		const highlightId = await highlight(agent, { articleId, section: 2, from: "The lighthouse", to: "twice." });
+
+		const statuses: number[] = [];
+		for (const query of [`highlight=${crypto.randomUUID()}`, "highlight=nonsense", `section=2&highlight=${highlightId}`]) {
+			statuses.push((await agent.get(`/queue/${articleId}/view?${query}`)).status);
+		}
+
+		expect(statuses).toEqual([200, 200, 200]);
 	}, 30000);
 });

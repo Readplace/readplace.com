@@ -594,6 +594,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		...articleStore,
 		deleteArticleHighlights: highlights.deleteArticleHighlights,
 		listArticleHighlights: highlights.listArticleHighlights,
+		listAllUserHighlights: highlights.listAllUserHighlights,
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
