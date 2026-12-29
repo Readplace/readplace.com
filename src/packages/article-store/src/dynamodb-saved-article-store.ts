@@ -50,14 +50,12 @@ import {
 	articleDestinationUrl,
 	articleDisplayMetadata,
 	discoveryCandidateOf,
-	foundOnlyInText,
 	discoveryNeedsArticle,
 	groupHighlightsByArticle,
 	isSavedFromSelectedSender,
 	matchesArticleDiscovery,
 	matchesSavedAtRanges,
 	searchableTextOf,
-	storedArticleWords,
 	searchMatchesOf,
 	shownSummary,
 	ANONYMOUS_VIEWER,
@@ -198,16 +196,9 @@ const ArticleRow = z.object({
 /** Every ArticleRow attribute except `content`, derived so the list stays in sync with the schema. */
 const ArticleMetadataFields = ArticleRow.omit({ content: true }).keyof().options;
 
-const StoredArticleRow = z.looseObject({
-	url: z.string(),
-	canonicalContentHash: dynamoField(z.string()),
-	searchWords: dynamoField(z.instanceof(Uint8Array)),
-	searchWordsHash: dynamoField(z.string()),
-});
+const WordSearchFields = [...new Set([...ArticleMetadataFields, ...ArticleSummaryRow.keyof().options])];
 
-const SearchedTextFields = [...new Set([...ArticleSummaryRow.keyof().options, ...StoredArticleRow.keyof().options])];
-
-const WordSearchFields = [...new Set([...ArticleMetadataFields, ...SearchedTextFields])];
+const StoredArticleRow = z.looseObject({ url: z.string() });
 
 const UnverifiedArticleRow = ArticleRow.extend({
 	routeId: dynamoField(ReaderArticleHashIdSchema),
@@ -403,27 +394,15 @@ function storedTextOf(source: {
 	generatedContent: GeneratedContentAccess;
 }): SearchableText {
 	const { article, stored, userId, highlights, generatedContent } = source;
-	const viewer = viewerFor(userId);
 	return searchableTextOf({
 		article,
 		highlights,
-		summary: shownSummary({ url: article.url, viewer, generatedContent, ...storedSummaryOf(stored) }),
-		words: storedArticleWords({
-			url: article.url,
-			words: stored?.searchWords,
-			wordsHash: stored?.searchWordsHash,
-			canonicalContentHash: stored?.canonicalContentHash,
-			wordCount: article.metadata.wordCount,
-			servedBody: article.servedBody,
-			viewer,
-			ownerUserId: article.ownerUserId,
-		}),
+		summary: shownSummary({ url: article.url, viewer: viewerFor(userId), generatedContent, ...storedSummaryOf(stored) }),
 	});
 }
 
 interface DiscoveredArticles {
 	found: { article: SavedArticle; text: SearchableText }[];
-	textMatches: number;
 	terms: readonly string[];
 	fetchedShared: number;
 }
@@ -1365,7 +1344,6 @@ export function initDynamoDbSavedArticleStore(deps: {
 				partitionRows: partitionRows.length,
 				queryPages,
 				matched: discovered ? discovered.found.length : rows.length,
-				textMatches: discovered ? discovered.textMatches : 0,
 				fetchedShared: discovered ? discovered.fetchedShared : 0,
 				durationMs: now().getTime() - startedAt.getTime(),
 			}),
@@ -1384,23 +1362,23 @@ export function initDynamoDbSavedArticleStore(deps: {
 			searchesWords ? listAllUserHighlights(userId) : [],
 		]);
 		const highlightsOf = groupHighlightsByArticle(highlights);
-		const found: DiscoveredArticles["found"] = [];
-		let textMatches = 0;
-		for (const { article, userArticle, stored } of joined) {
-			const saved = toSavedArticle(article, { ...userArticle, userId });
-			const text = storedTextOf({ article: saved, stored, userId, highlights: highlightsOf(saved), generatedContent: discovery.generatedContent });
-			const candidate = discoveryCandidateOf({ article: saved, text });
-			if (matchesArticleDiscovery(candidate, discovery)) found.push({ article: saved, text });
-			else if (foundOnlyInText(candidate, discovery)) textMatches++;
-		}
-		return { found, textMatches, terms: discovery.terms, fetchedShared: joined.filter(entry => !entry.userArticle.bookmark).length };
+		const found = joined
+			.map(({ article, userArticle, stored }) => {
+				const saved = toSavedArticle(article, { ...userArticle, userId });
+				return {
+					article: saved,
+					text: storedTextOf({ article: saved, stored, userId, highlights: highlightsOf(saved), generatedContent: discovery.generatedContent }),
+				};
+			})
+			.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
+		return { found, terms: discovery.terms, fetchedShared: joined.filter(entry => !entry.userArticle.bookmark).length };
 	};
 
 	const findSearchableText: FindSearchableText = async ({ userId, article, generatedContent }) => {
 		const url = ArticleResourceUniqueId.parse(article.url).value;
 		const [highlights, stored] = await Promise.all([
 			listArticleHighlights({ userId, url }),
-			article.bookmark ? undefined : storedArticles.get({ url }, { projection: SearchedTextFields, consistentRead: true }),
+			article.bookmark ? undefined : storedArticles.get({ url }, { projection: ArticleSummaryRow.keyof().options, consistentRead: true }),
 		]);
 		return storedTextOf({ article, stored, userId, highlights, generatedContent });
 	};

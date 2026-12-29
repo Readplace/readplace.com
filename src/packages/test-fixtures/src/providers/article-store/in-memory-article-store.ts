@@ -63,7 +63,6 @@ import {
 	matchesArticleDiscovery,
 	isNewsletterIssueKey,
 	searchableTextOf,
-	storedArticleWords,
 	searchMatchesOf,
 	isSavedFromSelectedSender,
 	viewerFor,
@@ -195,8 +194,6 @@ interface GlobalArticle {
 	contentFetchedAt?: string;
 	bodyHash?: string;
 	canonicalContentHash?: string;
-	searchWords?: Uint8Array;
-	searchWordsHash?: string;
 	canonicalCandidateId?: CandidateId;
 	contentSourceTier?: "tier-0" | "tier-1" | "tier-2";
 	crawlVersions?: ArticleCrawlVersion[];
@@ -443,7 +440,6 @@ export function initInMemoryArticleStore(options: {
 	setContentSourceTier: (params: { url: string; tier: "tier-0" | "tier-1" | "tier-2" }) => Promise<void>;
 	setContentFetchedAt: (params: { url: string; at: string }) => Promise<void>;
 	setCanonicalContentHash: (params: { url: string; canonicalContentHash: string }) => Promise<void>;
-	setArticleWords: (params: { url: string; words: Uint8Array; wordsHash: string | undefined }) => Promise<void>;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	replaceCanonicalContent: (params: {
 		url: string;
@@ -1072,20 +1068,6 @@ export function initInMemoryArticleStore(options: {
 			? undefined
 			: findGeneratedSummary({ url: params.article.url, viewer: viewerFor(params.userId), generatedContent: params.generatedContent });
 
-	const wordsOf = ({ article, userId }: { article: SavedArticle; userId: UserId }) => {
-		const global = articles.get(ArticleResourceUniqueId.parse(article.url).value);
-		return storedArticleWords({
-			url: article.url,
-			words: global?.searchWords,
-			wordsHash: global?.searchWordsHash,
-			canonicalContentHash: global?.canonicalContentHash,
-			wordCount: article.metadata.wordCount,
-			servedBody: article.servedBody,
-			viewer: viewerFor(userId),
-			ownerUserId: article.ownerUserId,
-		});
-	};
-
 	const discoveredRows = async (params: {
 		userId: UserId;
 		userArts: UserArticle[];
@@ -1101,7 +1083,7 @@ export function initInMemoryArticleStore(options: {
 				assert(global, "every saved row has a global article");
 				const article = toSavedArticle(global, ua);
 				const summary = searchesWords ? await summaryOf({ article, userId, generatedContent }) : undefined;
-				return { article, text: searchableTextOf({ article, highlights: highlightsOf(article), summary, words: wordsOf({ article, userId }) }) };
+				return { article, text: searchableTextOf({ article, highlights: highlightsOf(article), summary }) };
 			}),
 		);
 		return candidates.filter((candidate) => matchesArticleDiscovery(discoveryCandidateOf(candidate), discovery));
@@ -1112,7 +1094,6 @@ export function initInMemoryArticleStore(options: {
 			article,
 			highlights: await listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }),
 			summary: await summaryOf({ article, userId, generatedContent }),
-			words: wordsOf({ article, userId }),
 		});
 
 	const matchesManagedOrigin = (row: UserArticle, origin: FindArticlesQuery["managedOrigin"]) => {
@@ -2285,14 +2266,6 @@ export function initInMemoryArticleStore(options: {
 		article.canonicalContentHash = params.canonicalContentHash;
 	};
 
-	const setArticleWords = async (params: { url: string; words: Uint8Array; wordsHash: string | undefined }) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
-		const article = articles.get(articleResourceUniqueId.value);
-		assert(article, `Article not found for URL: ${articleResourceUniqueId.value}`);
-		article.searchWords = params.words;
-		article.searchWordsHash = params.wordsHash;
-	};
-
 	const readCanonicalSnapshot: ReadCanonicalSnapshot = async (url) => {
 		const article = articles.get(ArticleResourceUniqueId.parse(url).value);
 		if (article?.canonicalContentHash === undefined) return undefined;
@@ -2506,7 +2479,6 @@ export function initInMemoryArticleStore(options: {
 		setContentSourceTier,
 		setContentFetchedAt,
 		setCanonicalContentHash,
-		setArticleWords,
 		readCanonicalSnapshot,
 		replaceCanonicalContent,
 		setDisplayUrl,

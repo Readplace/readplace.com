@@ -2,7 +2,6 @@ import { emailIssueKeyPrefix } from "@packages/domain/inbox";
 import { canonicalRemovalKey, HIGHLIGHT_KEY_PREFIX } from "./user-readlist-partition";
 import { bookmarkKey, bookmarkKeyForId, SaveAttemptIdSchema } from "@packages/domain/article";
 import assert from "node:assert/strict";
-import { deflateSync } from "node:zlib";
 import { z } from "zod";
 import {
 	ConditionalCheckFailedException,
@@ -10,7 +9,7 @@ import {
 	TransactionCanceledException,
 } from "@packages/storage-client";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { articleWords, GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, ReaderArticleHashId, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, ReaderArticleHashId, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
 import type { SaveProvenance } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
@@ -4168,7 +4167,7 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		expect(result.articles.map((article) => article.url)).toEqual(["https://example.com/a", "https://example.com/b"]);
 	});
 
-	it("batch-gets every saved row without its body, and reads the summary and the article's words for a word search only", async () => {
+	it("batch-gets every saved row without its body, and reads the summary columns for a word search only", async () => {
 		const timesProjectedFor = async (filter: Parameters<typeof discovery>[0]) => {
 			const { client, commands } = createFakeClient({
 				QueryCommand: { default: { Items: [savedUserRow("a"), savedUserRow("b")] } },
@@ -4178,13 +4177,13 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 			expect(batchGetKeys(commands)).toEqual([{ url: "example.com/a" }, { url: "example.com/b" }]);
 			const batch = commands.find((c) => c.name === "BatchGetCommand");
 			const projected = batch?.input.RequestItems?.articles.ProjectionExpression?.split(", ") ?? [];
-			return ["url", "title", "ownerUserId", "summary", "summaryExcerpt", "summaryStatus", "searchWords", "searchWordsHash", "content"].map(
+			return ["url", "title", "ownerUserId", "summary", "summaryExcerpt", "summaryStatus", "content"].map(
 				(field) => projected.filter((name) => name === `#${field}`).length,
 			);
 		};
 
-		expect(await timesProjectedFor({ q: "title" })).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 0]);
-		expect(await timesProjectedFor({ time: ["under-5"] })).toEqual([1, 1, 1, 0, 0, 0, 0, 0, 0]);
+		expect(await timesProjectedFor({ q: "title" })).toEqual([1, 1, 1, 1, 1, 1, 0]);
+		expect(await timesProjectedFor({ time: ["under-5"] })).toEqual([1, 1, 1, 0, 0, 0, 0]);
 	});
 
 	it("returns the requested page of the matches with their total and whether more follow", async () => {
@@ -4273,34 +4272,9 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 			partitionRows: 2,
 			queryPages: 1,
 			matched: 1,
-			textMatches: 0,
 			fetchedShared: 2,
 			durationMs: 25,
 		});
-	});
-
-	it("counts text matches and lists none of them", async () => {
-		const lines: unknown[] = [];
-		const withWords = (slug: string, body: string) =>
-			savedArticleRow(slug, {
-				canonicalContentHash: "hash-of-the-body",
-				searchWords: deflateSync(articleWords(body)),
-				searchWordsHash: "hash-of-the-body",
-			});
-		const { client } = createFakeClient({
-			QueryCommand: { default: { Items: [savedUserRow("a"), savedUserRow("b")] } },
-			BatchGetCommand: {
-				default: { Responses: { articles: [withWords("a", "Silt closed the harbour."), withWords("b", "Bread")] } },
-			},
-		});
-
-		const result = await initStore(
-			client,
-			Logger.from({ ...noopLogger, info: (...args) => lines.push(args[0]) }),
-		).findArticlesByUser({ userId: USER, discovery: discovery({ q: "harbour" }) });
-
-		expect({ articles: result.articles, total: result.total }).toEqual({ articles: [], total: 0 });
-		expect(JSON.parse(String(lines[0]))).toMatchObject({ matched: 0, textMatches: 1 });
 	});
 
 	it("counts the matches across the whole partition, capped at the count limit when one is given", async () => {
@@ -4495,13 +4469,12 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 			});
 		});
 
-		it("the port reads the article's summary and words from its row as it is now, in one read", async () => {
-			const words = deflateSync(articleWords("Silt closed the harbour."));
+		it("the port reads the article's summary from its row as it is now", async () => {
 			const { client, commands } = createFakeClient({
 				QueryCommand: { default: { Items: [savedUserRow("a")] } },
 				BatchGetCommand: { default: { Responses: { articles: [articleRowOf("a")] } } },
 				GetCommand: {
-					default: { Item: { url: "example.com/a", summaryStatus: "ready", summary: "The town moved its harbour.", searchWords: words } },
+					default: { Item: { url: "example.com/a", summaryStatus: "ready", summary: "The town moved its harbour." } },
 				},
 			});
 			const store = initStore(client);
@@ -4515,10 +4488,7 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 			});
 
-			expect({ summary: text.summary, words: text.words }).toEqual({
-				summary: { status: "ready", summary: "The town moved its harbour." },
-				words,
-			});
+			expect(text.summary).toEqual({ status: "ready", summary: "The town moved its harbour." });
 			const reads = commands
 				.filter((command) => command.name === "GetCommand" && command.input.TableName === "articles")
 				.map(({ input: { Key, ConsistentRead, ProjectionExpression } }) => ({ Key, ConsistentRead, ProjectionExpression }));
@@ -4526,9 +4496,7 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 				{
 					Key: { url: "example.com/a" },
 					ConsistentRead: true,
-					ProjectionExpression: [...ArticleSummaryRow.keyof().options, "searchWords", "searchWordsHash"]
-						.map((field) => `#${field}`)
-						.join(", "),
+					ProjectionExpression: ArticleSummaryRow.keyof().options.map((field) => `#${field}`).join(", "),
 				},
 			]);
 		});
@@ -4701,7 +4669,6 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 				partitionRows: 2,
 				queryPages: 1,
 				matched: 1,
-				textMatches: 0,
 				fetchedShared: 0,
 				durationMs: 0,
 			});

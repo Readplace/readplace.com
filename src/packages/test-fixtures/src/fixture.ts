@@ -566,7 +566,6 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			setContentSourceTier: articleStoreMemory.setContentSourceTier,
 			setContentFetchedAt: articleStoreMemory.setContentFetchedAt,
 			setCanonicalContentHash: articleStoreMemory.setCanonicalContentHash,
-			setArticleWords: articleStoreMemory.setArticleWords,
 			readCanonicalSnapshot: articleStoreMemory.readCanonicalSnapshot,
 			replaceCanonicalContent: articleStoreMemory.replaceCanonicalContent,
 			setDisplayUrl: articleStoreMemory.setDisplayUrl,

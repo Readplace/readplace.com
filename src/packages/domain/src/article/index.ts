@@ -230,7 +230,6 @@ export {
 	SenderSelectionSchema,
 	discoveryCandidateOf,
 	discoveryNeedsArticle,
-	foundOnlyInText,
 	isSenderSelected,
 	matchesArticleDiscovery,
 	matchesSavedAtRanges,
@@ -252,7 +251,7 @@ export {
 	type SearchMatches,
 	type SearchMatchPiece,
 } from "./search-match";
-export { articleWords, storedArticleWords, type ArticleWords } from "./article-words";
+export { articleWords } from "./article-words";
 export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";
