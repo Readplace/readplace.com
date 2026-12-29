@@ -3,7 +3,15 @@ import { expect } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
 import type { Page } from "@playwright/test";
 import { z } from "zod";
-import { type BookPanelState, readBookPanel, scrollToEnd, scrollToOffset, scrollToSelection } from "./book-panel.browser";
+import {
+	type BookPanelState,
+	readBookPanel,
+	scrollToEnd,
+	scrollToOffset,
+	scrollToSelection,
+	type TapPoint,
+	tapPointAfterTwoFrames,
+} from "./book-panel.browser";
 import { selectPassage } from "./highlight-a-passage.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
@@ -98,9 +106,20 @@ export async function highlight(page: Page, exact: string): Promise<void> {
 export async function tapInPlace(page: Page, selector: string): Promise<void> {
 	const target = page.locator(selector).first();
 	await expect(target).toBeVisible({ timeout: SETTLE_MS });
-	const box = await target.boundingBox();
-	assert(box, `${selector} is laid out`);
-	await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+	let previous: TapPoint | undefined;
+	await expect
+		.poll(
+			async () => {
+				const point = await page.evaluate(tapPointAfterTwoFrames, selector);
+				const settled = point.hit && point.x === previous?.x && point.y === previous?.y;
+				previous = point;
+				return settled;
+			},
+			{ timeout: SETTLE_MS },
+		)
+		.toBe(true);
+	assert(previous, `${selector} is laid out`);
+	await page.touchscreen.tap(previous.x, previous.y);
 }
 
 export async function panelState(page: Page): Promise<BookPanelState> {

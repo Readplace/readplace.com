@@ -1,8 +1,10 @@
 import { test } from "@packages/e2e-harness";
 import { devices } from "@playwright/test";
 import {
+	CLOSE_PANEL,
 	expectNoteClosesFirst,
 	expectOpenAfterNoteAndDelete,
+	expectPanel,
 	expectPlaceKept,
 	FIRST_PASSAGE,
 	highlight,
@@ -10,6 +12,7 @@ import {
 	openBook,
 	readToTheEnd,
 	standAt,
+	tapInPlace,
 } from "./book-panel-fixture";
 
 test.use({ browserName: "webkit" });
@@ -32,6 +35,8 @@ test.describe("The book panel in WebKit", () => {
 			await expectPlaceKept(page);
 			await expectNoteClosesFirst(page);
 			await expectOpenAfterNoteAndDelete(page);
+			await tapInPlace(page, CLOSE_PANEL);
+			await expectPanel(page, { open: false });
 
 			await readToTheEnd(page);
 			await expectPlaceKept(page);

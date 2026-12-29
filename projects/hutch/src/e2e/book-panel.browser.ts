@@ -97,3 +97,20 @@ export function listenAsTheAndroidApp(attribute: string): void {
 export function pressBackInTheAndroidApp(): void {
 	document.dispatchEvent(new Event("readplace-book-panel-back"));
 }
+
+export interface TapPoint {
+	x: number;
+	y: number;
+	hit: boolean;
+}
+
+export async function tapPointAfterTwoFrames(selector: string): Promise<TapPoint> {
+	await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	const target = document.querySelector(selector);
+	if (!target) throw new Error(`${selector} is in the page`);
+	const box = target.getBoundingClientRect();
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	const hit = document.elementFromPoint(x, y);
+	return { x, y, hit: hit !== null && target.contains(hit) };
+}
