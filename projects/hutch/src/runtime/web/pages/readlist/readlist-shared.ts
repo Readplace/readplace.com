@@ -86,6 +86,9 @@ import {
 } from "./readlist-context";
 import { composeReadlistNav } from "./readlist-nav-layout";
 import { readlistScopedStore } from "./readlist-scoped-store";
+import { MINUTES_TO_SPARE } from "./readlist-minutes/longest-within";
+import { renderReadlistMinutes } from "./readlist-minutes/readlist-minutes.component";
+import { initFindMinutesToSpare, minutesToSpareOffered } from "./readlist-minutes/readlist-minutes.load";
 import {
 	pinnedReadlistSlugs,
 	type ReadlistSlug,
@@ -839,6 +842,25 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		return overlayResolution(listed.crawlByUrl, listed.summaryByUrl, resolved);
 	};
 
+	const minutesHtmlFor = async (
+		req: Request,
+		page: { userId: UserId; state: ReadlistUrlState; rowCount: number },
+	): Promise<string> => {
+		const { userId, state, rowCount } = page;
+		if (!minutesToSpareOffered({ state, rowCount })) return "";
+		const limit = MINUTES_TO_SPARE.find((minutes) => String(minutes) === req.query.minutes);
+		const findMinutesToSpare = initFindMinutesToSpare({
+			findArticlesByUser: storeFor(state.readlist).findArticlesByUser,
+			loadCrawls: (articles) => loadCrawls(deps.findArticleCrawlStatuses, articles, deps.logError),
+		});
+		return renderReadlistMinutes({
+			state,
+			answer: limit === undefined ? undefined : { limit, articles: await findMinutesToSpare({ userId, limit }) },
+			now: deps.now(),
+			readerPathForReadlist: readerPathForReadlist(req),
+		});
+	};
+
 	const renderReadlistListing = async (
 		req: Request,
 		res: Response,
@@ -858,7 +880,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	): Promise<void> => {
 		const effectiveAccessPromise = deps.getEffectiveAccess(input.userId);
 		const urls = input.result.articles.map((article) => article.url);
-		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer] =
+		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer, minutesHtml] =
 			await Promise.all([
 				loadSummaries({
 					findGeneratedSummaries: deps.findGeneratedSummaries,
@@ -885,6 +907,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 				savesAcrossReadlists({ userId: input.userId, context: input.context, urls }),
 				deps.resolveReaderProvenances(input.result.articles.map((article) => article.provenance)),
 				effectiveAccessPromise.then((access) => deps.keepOffer.eligibility(input.userId, access)),
+				minutesHtmlFor(req, { userId: input.userId, state: input.context.state, rowCount: input.result.articles.length }),
 			]);
 		const { crawlByUrl, summaryByUrl } = await resolveListedOnView(req, {
 			userId: input.userId,
@@ -937,7 +960,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
 		const allowance = takeDailySaveNotice(req, res, deps.now());
 		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, input.saveError ? "message" : "alert");
-		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query });
+		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query, minutesHtml });
 		if (keepOffer.shown) {
 			deps.recordAnalyticsEvent(
 				req,

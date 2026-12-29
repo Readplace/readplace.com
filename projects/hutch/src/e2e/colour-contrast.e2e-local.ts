@@ -1343,6 +1343,36 @@ test.describe("Keep panel holds its WCAG contrast in both themes", () => {
 	});
 });
 
+test.describe("Minutes to spare holds its WCAG contrast in both themes", () => {
+	test.use({ timezoneId: "UTC", viewport: VIEWPORT });
+
+	test("the row and its answer clear their contrast minimum", async ({ page }, testInfo) => {
+		const stamp = `${testInfo.workerIndex}-${Date.now()}`;
+		const email = `colour-contrast-minutes-${stamp}@example.com`;
+		const userId = await createChipReader(page, email);
+		for (let index = 0; index < 3; index += 1) {
+			const seeded = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
+				data: {
+					url: `https://example.com/colour-contrast-minutes-${stamp}-${index}`,
+					title: `An unread article numbered ${index}`,
+					content: "<p>Seeded so the readlist offers the minutes to spare.</p>",
+					contentFetchedAt: "2026-07-16T08:00:00.000Z",
+					savedByUserId: userId,
+				},
+			});
+			assert.equal(seeded.status(), 201);
+		}
+		await loginChipReader(page, email);
+
+		for (const theme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme: theme });
+			await page.goto(`${BASE_URL}/queue?minutes=10`, { waitUntil: "domcontentloaded" });
+			await expect(page.locator("[data-test-minutes-answer]")).toBeVisible({ timeout: SETTLE_MS });
+			await auditRoot(page, { root: ".readlist__results", theme, view: "queue/minutes-to-spare" });
+		}
+	});
+});
+
 test.describe("Account colour roles hold their WCAG contrast in both themes", () => {
 	test.use({ timezoneId: "UTC", viewport: VIEWPORT });
 

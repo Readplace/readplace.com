@@ -672,6 +672,21 @@ export const enUS = {
 			},
 		},
 	},
+	readlistMinutes: {
+		label: "Minutes to spare",
+		option: "{limit} minutes",
+		heading: {
+			one: "{count} article takes {limit} minutes or less",
+			other: "{count} articles, each {limit} minutes or less",
+		},
+		none: {
+			heading: "Nothing unread here takes {limit} minutes or less",
+			text: "Articles with no reading time or no text to open aren't counted.",
+		},
+		reason: {
+			lead: "Takes {minutes} of your {limit} minutes, saved ",
+		},
+	},
 	readlistPastReads: {
 		title: "You've already seen this before",
 		refresh: "Refresh previously read",
