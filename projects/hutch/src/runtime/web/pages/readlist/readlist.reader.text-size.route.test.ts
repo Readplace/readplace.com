@@ -102,10 +102,10 @@ describe("Text size in the reader", () => {
 
 		const main = await readerMain(agent, `/queue/${WORK_ID}/view?${query}`);
 
-		const row = main.querySelector("[data-test-reader-menu-panel]")?.firstElementChild;
-		assert(row, "the menu must open with a row");
+		const row = main.querySelector("[data-test-reader-menu-panel] > [data-test-reader-text-size]");
+		assert(row, "the menu must hold the text size row");
 		const action = row.getAttribute("action");
-		assert(action, "the first row must be a form that posts");
+		assert(action, "the text size row must be a form that posts");
 		const url = new URL(action, TEST_APP_ORIGIN);
 		expect(url.pathname).toBe(`/queue/${WORK_ID}/text-size`);
 		expect(url.search).toBe(`?${query}`);

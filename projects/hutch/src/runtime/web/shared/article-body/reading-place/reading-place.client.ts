@@ -78,6 +78,7 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 	let waiting: Noted | undefined;
 	let betweenSends: number | undefined;
 	let browserPlaced = false;
+	let readerMoved = false;
 
 	function linkNamesTarget(): boolean {
 		const { hash, search } = deps.address();
@@ -146,6 +147,7 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		const target = storedTarget(form);
 		if (target === undefined) return;
 		hold = holdAt(target);
+		readerMoved = false;
 		if (hold !== undefined) continueFrom(hold.shown);
 	}
 
@@ -229,7 +231,7 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 	}
 
 	deps.addScrollListener(() => {
-		if (browserPlaced || (hold !== undefined && goesOn(hold))) return;
+		if (browserPlaced || (hold !== undefined && (!readerMoved || goesOn(hold)))) return;
 		hold = undefined;
 		deps.clearTimer(resting);
 		resting = deps.setTimer(noteRest, REST_MS);
@@ -237,6 +239,7 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 	deps.addHiddenListener(sendWaiting);
 	deps.addReaderInputListener(() => {
 		browserPlaced = false;
+		readerMoved = true;
 	});
 	deps.addResizeListener(() => {
 		if (hold === undefined) return;

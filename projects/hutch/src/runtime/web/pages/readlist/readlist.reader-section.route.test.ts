@@ -8,6 +8,8 @@ import { BROWSER_REQUEST_HEADERS, loginAgent, useTestServer } from "../../../tes
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../../shared/article-body/reader-slot/section-pages";
 
 const useApp = useTestServer();
+const SMALL_THRESHOLD_BYTES = 600;
+const useSmallThreshold = useTestServer({ readerSectionThresholdBytes: SMALL_THRESHOLD_BYTES });
 const useBook = useTestServer({
 	readBookSection: async ({ requested, place }) => {
 		const current = (requested ?? place?.part) === 2 ? 2 : 1;
@@ -23,12 +25,12 @@ const useBook = useTestServer({
 type Harness = ReturnType<typeof useApp>;
 
 const LONG_BODY = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p>${"word ".repeat(Math.ceil(READER_SECTION_PAGE_THRESHOLD_BYTES / 5))}</p>`;
-const LONG_BODY_OF_FEW_WORDS = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p><a href="https://example.com/${"a".repeat(READER_SECTION_PAGE_THRESHOLD_BYTES)}">Three</a></p>`;
+const LONG_BODY_OF_FEW_WORDS = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p><a href="https://example.com/${"a".repeat(SMALL_THRESHOLD_BYTES)}">Three</a></p>`;
 const SHORT_BODY = "<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p>";
 
-async function ownerWith(input: { body: string; readlist?: string; pending?: boolean; book?: boolean }) {
+async function ownerWith(input: { body: string; readlist?: string; pending?: boolean; book?: boolean; smallThreshold?: boolean }) {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	const harness = (input.book ? useBook : useApp)(fixture);
+	const harness = (input.book ? useBook : input.smallThreshold ? useSmallThreshold : useApp)(fixture);
 	const agent = await loginAgent(harness.server, harness.auth);
 	const user = await harness.auth.findUserByEmail("test@example.com");
 	assert(user, "the logged-in user must exist");
@@ -165,7 +167,7 @@ describe("Owner reader sections (GET /queue/:id/view?section=N)", () => {
 	});
 
 	it("marks a highlight on the stored page of a book without prepared pages", async () => {
-		const { agent, id, savePlace } = await ownerWith({ body: LONG_BODY_OF_FEW_WORDS });
+		const { agent, id, savePlace } = await ownerWith({ body: LONG_BODY_OF_FEW_WORDS, smallThreshold: true });
 		const second = parse((await agent.get(`/queue/${id}/view?section=2`).expect(200)).text);
 		const action = second.querySelector("[data-test-highlight-create-form]")?.getAttribute("action");
 		assert(action, "the page offers the highlight form");

@@ -295,8 +295,18 @@ describe("Holding the place while late content arrives", () => {
 		expect(page.scrollY).toBe(SAVED_LINE + 357);
 	});
 
-	it("ends when the reader scrolls", () => {
+	it("goes on through a scroll the reader did not make", () => {
 		const { page, lateContent, scrollTo } = open();
+		scrollTo(SAVED_LINE + 2);
+
+		lateContent(48);
+
+		expect(page.scrollY).toBe(SAVED_LINE + 48);
+	});
+
+	it("ends when the reader scrolls", () => {
+		const { page, lateContent, scrollTo, touch } = open();
+		touch();
 		scrollTo(SAVED_LINE + 2);
 
 		lateContent(48);
@@ -443,7 +453,8 @@ describe("Clearing the place at the end of the text", () => {
 	});
 
 	it("waits 15 seconds after the clear before the next place", () => {
-		const { rest, wait, sent } = open();
+		const { rest, wait, sent, touch } = open();
+		touch();
 		rest(END);
 
 		rest(500);

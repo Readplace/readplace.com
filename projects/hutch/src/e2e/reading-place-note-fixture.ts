@@ -40,6 +40,7 @@ export function readingPlaceNoteSpec(engine: string): void {
 				await expect.poll(async () => Math.abs((await shareAtEdge()) - rested)).toBeLessThan(0.02);
 
 				const cleared = placeAnswer();
+				await page.keyboard.press("Shift");
 				await page.evaluate(scrollToShareOf, { selector: END, share: 1 });
 				assert.equal((await cleared).status(), 204, "the place must be cleared");
 				await openReader(page, { articleId, query: surface.query });
