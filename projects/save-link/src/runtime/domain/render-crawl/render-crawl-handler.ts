@@ -246,7 +246,9 @@ export function initRenderCrawlHandler(deps: {
 				? { ...fetched, html: result.article.html, mediaType: "image" }
 				: directResourceKind === "plain-text"
 					? { ...fetched, html: result.evaluationHtml, mediaType: "plain-text", plainText: result.evaluationHtml }
-					: { ...fetched, html: result.evaluationHtml },
+					: directResourceKind === "feed"
+						? { ...fetched, html: result.evaluationHtml, mediaType: "feed" }
+						: { ...fetched, html: result.evaluationHtml },
 			ctx,
 		);
 		if (committed.via === "unreadable") return { kind: "no-body", outcome: "unreadable" };

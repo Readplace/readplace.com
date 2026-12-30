@@ -1,0 +1,8 @@
+<section class="feed-links" data-test-feed-links>
+  <h2 class="feed-links__title">{{t "reader.feedLinks.title"}}</h2>
+  <p class="feed-links__lede">{{t "reader.feedLinks.lede"}}</p>
+  <form method="POST" action="{{track '/import/from-url' source='reader' content='review-feed-links'}}">
+    <input type="hidden" name="url" value="{{url}}">
+    <button type="submit" class="btn btn--neutral">{{t "reader.feedLinks.review"}}</button>
+  </form>
+</section>

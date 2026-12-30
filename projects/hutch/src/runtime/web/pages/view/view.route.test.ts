@@ -20,6 +20,7 @@ import {
 	createFakePublishSaveAnonymousLink,
 } from "@packages/test-fixtures";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
+import { FEED_LINKS_OPENING_TAG } from "@packages/crawl-article";
 import { calculateReadTime, shownSummary } from "@packages/domain/article";
 import { MAX_POLLS } from "@packages/web-shell";
 import type { ViewOpenedEvent } from "@packages/web-analytics";
@@ -2041,6 +2042,28 @@ describe("View routes", () => {
 			expect(parsed.searchParams.get(SAVE_SURFACE_QUERY)).toBe(SAVE_SURFACES.readerView);
 			expect(parsed.searchParams.get("utm_source")).toBe("medium");
 		});
+	});
+
+	it.each(["", "/reader"])("offers no feed links on /view%s", async (path) => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		await fixture.articleStore.saveArticleGlobally({
+			url: ARTICLE_URL,
+			metadata: { title: "Paper Boats", siteName: "example.com", excerpt: "", wordCount: 2 },
+			estimatedReadTime: calculateReadTime(2),
+			savedAt: new Date("2026-12-27T01:02:03.000Z"),
+		});
+		await fixture.articleStore.writeContent({
+			url: ARTICLE_URL,
+			content: `${FEED_LINKS_OPENING_TAG}<ol><li><a href="https://example.com/folding">Folding a boat</a></li></ol></div>`,
+		});
+		await fixture.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
+
+		const response = await request(harness.server).get(`/view${path}?url=${ENCODED}&poll=1`).redirects(1);
+
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.querySelector("[data-test-reader-content]")?.textContent).toContain("Folding a boat");
+		expect(doc.querySelectorAll("[data-test-feed-links]")).toHaveLength(0);
 	});
 
 	describe("reader-view-failed OOB on poll fragments", () => {

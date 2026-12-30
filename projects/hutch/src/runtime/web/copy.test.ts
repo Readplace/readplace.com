@@ -25,6 +25,7 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"shared/crawl-estimate",
 	"shared/download-guide",
 	"shared/epub",
+	"shared/feed-links",
 	"shared/issue-links",
 	"shared/next-read",
 	"shared/past-reads",

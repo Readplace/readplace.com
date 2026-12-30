@@ -559,6 +559,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -593,6 +594,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -628,6 +630,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -664,6 +667,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -699,6 +703,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -751,6 +756,7 @@ describe("initArticleReader", () => {
 				renderShareOob: undefined,
 				highlightShareFor: undefined,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 			};
 		}
 
@@ -815,6 +821,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -852,6 +859,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -885,6 +893,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -923,6 +932,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -959,6 +969,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -993,6 +1004,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1027,6 +1039,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1061,6 +1074,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1093,6 +1107,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1135,6 +1150,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1182,6 +1198,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1221,6 +1238,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1258,6 +1276,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1303,6 +1322,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1338,6 +1358,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1378,6 +1399,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1414,6 +1436,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1464,6 +1487,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1504,6 +1528,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1550,6 +1575,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1595,6 +1621,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1632,6 +1659,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1672,6 +1700,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1709,6 +1738,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1746,6 +1776,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1794,6 +1825,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -1838,6 +1870,7 @@ describe("initArticleReader", () => {
 			const { deps } = initFakeDeps({ crawl: params.crawl, content: undefined });
 			const component = await initArticleReader(deps).handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: "0123456789abcdef0123456789abcdef",
@@ -2061,6 +2094,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2111,6 +2145,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2166,6 +2201,7 @@ describe("initArticleReader", () => {
 				renderShareOob: undefined,
 				highlightShareFor: undefined,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 			};
 		}
 
@@ -2359,6 +2395,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2396,6 +2433,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2435,6 +2473,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2466,6 +2505,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2497,6 +2537,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2529,6 +2570,7 @@ describe("initArticleReader", () => {
 
 			const component = await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 				readerSection: TEST_READER_SECTION,
+				offersFeedLinks: false,
 				viewer: ANONYMOUS_VIEWER,
 				articleUrl: ARTICLE_URL,
 				articleId: undefined,
@@ -2609,6 +2651,7 @@ describe("initArticleReader", () => {
 				toHtml(
 					await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 						readerSection: TEST_READER_SECTION,
+						offersFeedLinks: false,
 						viewer: ANONYMOUS_VIEWER,
 						articleUrl: GATED_URL,
 						articleId: undefined,
@@ -2661,6 +2704,7 @@ describe("initArticleReader", () => {
 				toHtml(
 					await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 						readerSection: TEST_READER_SECTION,
+						offersFeedLinks: false,
 						viewer: ANONYMOUS_VIEWER,
 						articleUrl: GATED_URL,
 						articleId: undefined,
@@ -2698,6 +2742,7 @@ describe("initArticleReader", () => {
 				toHtml(
 					await reader.handleSummaryPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 						readerSection: TEST_READER_SECTION,
+						offersFeedLinks: false,
 						viewer: ANONYMOUS_VIEWER,
 						articleUrl: GATED_URL,
 						articleId: undefined,
@@ -2736,6 +2781,7 @@ describe("initArticleReader", () => {
 				toHtml(
 					await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 						readerSection: TEST_READER_SECTION,
+						offersFeedLinks: false,
 						viewer: ANONYMOUS_VIEWER,
 						articleUrl: GATED_URL,
 						articleId: undefined,
@@ -2781,6 +2827,7 @@ describe("initArticleReader", () => {
 				toHtml(
 					await reader.handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 						readerSection: TEST_READER_SECTION,
+						offersFeedLinks: false,
 						viewer: ANONYMOUS_VIEWER,
 						articleUrl: GATED_URL,
 						articleId: undefined,
@@ -3097,6 +3144,7 @@ describe("the reader's gave-up poll", () => {
 		const { deps } = initFakeDeps({ crawl: params.crawl, content: undefined, requestResolutionOnView: params.requestResolutionOnView });
 		const component = await initArticleReader(deps).handleReaderPoll({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, enclosure: ABSENT_ENCLOSURE,
 			readerSection: TEST_READER_SECTION,
+			offersFeedLinks: false,
 			viewer: ANONYMOUS_VIEWER,
 			articleUrl: ARTICLE_URL,
 			articleId: "0123456789abcdef0123456789abcdef",

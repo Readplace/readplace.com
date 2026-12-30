@@ -145,6 +145,7 @@ export interface PollHighlights {
 export interface HandlePollParams {
 	articleUrl: string;
 	readerSection: ReaderSectionInput;
+	offersFeedLinks: boolean;
 	viewer: Viewer;
 	generatedContent: GeneratedContentAccess;
 	enclosure: EnclosureRead;

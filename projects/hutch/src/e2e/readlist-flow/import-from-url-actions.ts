@@ -97,7 +97,7 @@ export function createImportFromUrlActions(
 				await openFromUrlPanel(page, config)
 				await submitUrl(page, `${config.baseUrl}/e2e/fixtures/links-page-empty`)
 				const error = page.locator('[data-test-alert="import"] [data-test-alert-message]')
-				await expect(error).toContainText("outbound links")
+				await expect(error).toContainText("no links to save")
 				await page.goto(`${config.baseUrl}/queue`, { waitUntil: 'domcontentloaded' })
 				importFromUrlProgress.pageWithoutLinksSurfaced = true
 			},

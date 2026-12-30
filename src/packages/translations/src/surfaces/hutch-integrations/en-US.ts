@@ -603,10 +603,10 @@ export const enUS = {
 	},
 	importFromUrl: {
 		title: "Import from a link",
-		description: "Paste a newsletter or index page link, and Readplace finds all the links for you to review.",
+		description: "Paste a newsletter, index page or feed link, and Readplace finds all the links for you to review.",
 		submit: "Fetch link",
 		placeholder: "https://newsletter.example/issue-42",
-		meta: "Readplace will load the page and list every outbound link.",
+		meta: "On a page, Readplace lists every link to another site. In an RSS or Atom feed, it lists every post.",
 	},
 	importUpload: {
 		title: "Upload a file",
@@ -641,10 +641,10 @@ export const enUS = {
 		isBook: "That file is an EPUB book, not a list of links. Upload it from the book upload page.",
 		sessionNotFound: "That import session has expired. Please upload the file again.",
 		urlInvalid: "That URL can't be crawled — Readplace blocks private-network and non-http(s) addresses.",
-		urlFetchFailed: "We couldn't fetch that page. It might be down, blocking automated requests, or returned an error. If the page is slow, try saving its HTML and using the upload tab.",
-		urlUnsupported: "That URL doesn't point at an HTML page. Paste a link to an article index or newsletter web view.",
-		urlTooLarge: "That page is too large to scan for links.",
-		urlNoLinks: "We couldn't find any outbound links on that page.",
+		urlFetchFailed: "Readplace couldn't fetch that link. The site returned an error, or it might be down, slow or blocking automated requests. Check the link and try again. If it's a web page, you can also save its HTML and use the upload tab.",
+		urlUnsupported: "Readplace couldn't read that link as a web page or a feed. Paste a link to an article index, a newsletter web view, or an RSS or Atom feed.",
+		urlTooLarge: "That page or feed is too large to scan for links. The limit is {limit}. Paste a link to a smaller page or feed.",
+		urlNoLinks: "Readplace found no links to save on that page or in that feed. Paste a link to another page or feed.",
 	},
 	exportPage: {
 		title: "Export your data",

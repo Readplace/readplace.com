@@ -37,7 +37,7 @@ export type DeferredCrawlBody = {
 	finalUrl?: string;
 	httpStatus?: number;
 	renderedThrough?: TierSourceMetadata["renderedThrough"];
-} & ({ mediaType?: "image" } | { mediaType: "plain-text"; plainText: string });
+} & ({ mediaType?: "image" | "feed" } | { mediaType: "plain-text"; plainText: string });
 
 export type DeferredCrawlContext = {
 	url: string;

@@ -63,8 +63,8 @@ describe("POST /import/from-url routes", () => {
 			expect(ids).toEqual(["import-from-url-description", "import-from-url-meta"]);
 			const descriptions = ids.map((id) => doc.getElementById(id)?.textContent);
 			expect(descriptions).toEqual([
-				"Paste a newsletter or index page link, and Readplace finds all the links for you to review.",
-				"Readplace will load the page and list every outbound link.",
+				"Paste a newsletter, index page or feed link, and Readplace finds all the links for you to review.",
+				"On a page, Readplace lists every link to another site. In an RSS or Atom feed, it lists every post.",
 			]);
 		});
 

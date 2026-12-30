@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FEED_LINKS_OPENING_TAG } from "@packages/crawl-article";
 import { render } from "@packages/web-shell";
 import { highlightActionUrl } from "../../../pages/readlist/highlight-surface";
 import { READLIST_PATH } from "../../../pages/readlist/readlist.url";
@@ -9,6 +10,7 @@ import {
 	highlightSharePayload,
 	renderHighlightPopovers,
 } from "../highlight-popover/highlight-popover.component";
+import { renderFeedLinks } from "../../feed-links/feed-links.component";
 import { highlightTextFragment } from "../highlight-popover/highlight-text-fragment";
 import type { HighlightFormScope } from "../highlights/highlight-note-dialog.component";
 import { renderHighlightPreviews } from "../highlights/highlight-preview.component";
@@ -42,6 +44,7 @@ export interface ReaderReadyInput {
 	url: string;
 	readerSection: ReaderSectionInput;
 	presentation: ReaderPresentation;
+	offersFeedLinks: boolean;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -104,7 +107,7 @@ function partsOf(page: SectionPage, section: ReaderSectionInput, continuation: b
 	};
 }
 
-export function renderBookContinuation(input: ReaderReadyInput): string {
+export function renderBookContinuation(input: Omit<ReaderReadyInput, "offersFeedLinks">): string {
 	const page = prepareReaderContent({ ...input, section: input.readerSection });
 	const { content, pagerHtml } = partsOf(page, input.readerSection, true);
 	return content + pagerHtml;
@@ -125,6 +128,10 @@ export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady 
 	return {
 		html: render(TEMPLATE, {
 			...partsOf(page, input.readerSection, false),
+			feedLinksHtml:
+				input.offersFeedLinks && input.content.startsWith(FEED_LINKS_OPENING_TAG)
+					? renderFeedLinks({ url: input.url })
+					: "",
 			emailIssue: input.presentation === "email-issue",
 			previewsHtml: renderHighlightPreviews(rows),
 			panelsHtml:

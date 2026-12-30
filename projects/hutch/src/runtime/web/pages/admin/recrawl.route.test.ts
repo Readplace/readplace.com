@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import { JSDOM } from "jsdom";
 import request from "supertest";
+import { FEED_LINKS_OPENING_TAG } from "@packages/crawl-article";
 import { ANONYMOUS_VIEWER, MinutesSchema } from "@packages/domain/article";
 import { mintPrivateItemUrl, UploadIdSchema } from "@packages/media-contracts";
 import type { UserId } from "@packages/domain/user";
@@ -885,6 +886,29 @@ describe("Admin recrawl routes", () => {
 			"document-title",
 			"article-body-reader-notice",
 		]);
+	});
+
+	it.each(["", "/reader"])("offers no feed links on /admin/recrawl%s", async (path) => {
+		const harness = buildHarness({ adminEmails: [ADMIN_EMAIL] });
+		await harness.auth.createUser({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+		await harness.articleStore.saveArticleGlobally({
+			url: ARTICLE_URL,
+			metadata: { title: "Paper Boats", siteName: "example.com", excerpt: "", wordCount: 2 },
+			estimatedReadTime: MinutesSchema.parse(1),
+			savedAt: new Date(),
+		});
+		await harness.articleStore.writeContent({
+			url: ARTICLE_URL,
+			content: `${FEED_LINKS_OPENING_TAG}<ol><li><a href="https://example.com/folding">Folding a boat</a></li></ol></div>`,
+		});
+		await harness.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
+		const agent = await harness.signInAsAdmin();
+
+		const response = await agent.get(`/admin/recrawl${path}?url=${ENCODED}`).expect(200);
+
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.querySelector("[data-test-reader-content]")?.textContent).toContain("Folding a boat");
+		expect(doc.querySelectorAll("[data-test-feed-links]")).toHaveLength(0);
 	});
 
 	describe("GET /admin/recrawl/reader (poll) — validation", () => {

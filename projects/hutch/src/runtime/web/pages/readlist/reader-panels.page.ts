@@ -146,6 +146,7 @@ export function initReaderPanelRoutes(
 			pollCount,
 			pollUrlBuilder: pollUrlBuilderFor(req, article.id.value),
 			readerSection: ownerReaderSection(req, article),
+			offersFeedLinks: !isNativeSurface(req),
 			capture: parseCaptureWatch(req.query),
 			extensionInstallUrl: extensionInstallUrlIfMissing(req),
 			summaryToggleUrl: `${READLIST_PATH}/${article.id.value}/summary-toggle`,
@@ -197,6 +198,7 @@ export function initReaderPanelRoutes(
 				readerPollUrl: state.readerPollUrl,
 				readerSection: ownerReaderSection(req, article),
 				presentation: readerPresentationFor(article.url),
+				offersFeedLinks: !isNativeSurface(req),
 				appOrigin: deps.appOrigin,
 				now: deps.now(),
 			});
@@ -215,6 +217,7 @@ export function initReaderPanelRoutes(
 			pollCount,
 			pollUrlBuilder: pollUrlBuilderFor(req, article.id.value),
 			readerSection: ownerReaderSection(req, article),
+			offersFeedLinks: !isNativeSurface(req),
 			capture: parseCaptureWatch(req.query),
 			extensionInstallUrl: extensionInstallUrlIfMissing(req),
 			summaryToggleUrl: `${READLIST_PATH}/${article.id.value}/summary-toggle`,

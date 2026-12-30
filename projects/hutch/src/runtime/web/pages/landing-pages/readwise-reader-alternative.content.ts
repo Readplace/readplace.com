@@ -13,10 +13,10 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-26",
+	lastModified: "2026-12-27",
 	title: "Readwise Reader Alternative, With the Gaps Listed | Readplace",
 	description:
-		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS, YouTube, podcast subscription and listening features it doesn't have.",
+		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS and podcast subscriptions, YouTube and listening features it doesn't have.",
 	keywords:
 		"readwise reader alternative, cheaper readwise reader, read it later app with ai summaries",
 	headline: "A Readwise Reader alternative, with the gaps listed",
@@ -99,7 +99,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 					readplace: "One colour, a note on each, in your markdown and EPUB downloads",
 					competitor: "Yes, exported to Notion, Obsidian and more",
 				},
-				{ feature: "RSS", readplace: "No", competitor: "Yes" },
+				{ feature: "RSS subscriptions", readplace: "No", competitor: "Yes" },
 				{ feature: "YouTube", readplace: "No", competitor: "Watch and highlight the transcript" },
 				{
 					feature: "Podcasts",

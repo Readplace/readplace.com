@@ -9,3 +9,8 @@ export const MAX_HTML_BYTES = {
 	bytes: 28 * 1024 * 1024,
 	label: "28 MB",
 } as const;
+
+export const MAX_FEED_BYTES = {
+	bytes: 5 * 1024 * 1024,
+	label: "5 MB",
+} as const;

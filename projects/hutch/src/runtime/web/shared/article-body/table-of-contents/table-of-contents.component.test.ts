@@ -88,6 +88,7 @@ function pageInTheSlot(input: {
 }): SectionPage | undefined {
 	return renderReaderSlot({
 		presentation: "article",
+		offersFeedLinks: false,
 		readerSection: input.readerSection ?? TEST_READER_SECTION,
 		url: TEST_READER_URL,
 		articleId: undefined,
@@ -185,7 +186,7 @@ describe("renderTableOfContents", () => {
 
 	it("links every row to a heading the reader slot renders from the same content", () => {
 		const doc = parse(
-			`${render({ crawl: { status: "ready" }, content: HEADED_CONTENT })}${renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: HEADED_CONTENT, appOrigin: APP_ORIGIN }).html}`,
+			`${render({ crawl: { status: "ready" }, content: HEADED_CONTENT })}${renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: HEADED_CONTENT, appOrigin: APP_ORIGIN }).html}`,
 		);
 
 		const slot = doc.querySelector("[data-test-reader-content]");
@@ -238,7 +239,7 @@ describe("renderTableOfContents", () => {
 	it("leaves the leading title heading out of the card while the reader body keeps it and its anchor", () => {
 		const content = articleBody("<h2>Field notes</h2><p>One</p><h2>Method <a href=\"#method\">¶</a></h2><p>Two</p>");
 		const doc = parse(
-			`${render({ crawl: { status: "ready" }, content, title: "Field notes" })}${renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content, appOrigin: APP_ORIGIN }).html}`,
+			`${render({ crawl: { status: "ready" }, content, title: "Field notes" })}${renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content, appOrigin: APP_ORIGIN }).html}`,
 		);
 
 		const slot = doc.querySelector("[data-test-reader-content]");

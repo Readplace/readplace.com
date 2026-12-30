@@ -25,6 +25,29 @@ describe("decodeHtml", () => {
 		);
 	});
 
+	it.each(['encoding="windows-1251"', "encoding = 'windows-1251'"])(
+		"reads a feed whose XML declaration alone names its encoding: %s",
+		(encoding) => {
+			const declaration = `<?xml version="1.0" ${encoding}?>`;
+			const buffer = Buffer.concat([
+				Buffer.from(`${declaration}<rss><title>`),
+				Buffer.from("e2e5f1ede0", "hex"),
+				Buffer.from("</title></rss>"),
+			]);
+
+			expect(decodeHtml({ buffer, contentType: "application/rss+xml" })).toBe(`${declaration}<rss><title>весна</title></rss>`);
+		},
+	);
+
+	it.each(['<?xml version="1.0"?>', '<?xml version="1.0" encoding="no-such-encoding"?>', '<?xml version="1.0" encoding="UTF-16"?>', '<?xml version="1.0" encoding?>'])(
+		"replaces only the invalid bytes when %s names no readable encoding",
+		(declaration) => {
+			const buffer = Buffer.concat([Buffer.from(`${declaration}<rss>`), Buffer.from("6f6bff6f6b", "hex")]);
+
+			expect(decodeHtml({ buffer, contentType: "text/xml" })).toBe(`${declaration}<rss>ok\ufffdok`);
+		},
+	);
+
 	it("takes the header over the meta tag when they disagree", () => {
 		const head = '<meta charset="iso-8859-1">';
 
