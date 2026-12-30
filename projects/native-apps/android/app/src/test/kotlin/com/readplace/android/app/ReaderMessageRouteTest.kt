@@ -117,6 +117,22 @@ class ReaderMessageRouteTest {
 	}
 
 	@Test
+	fun `the book panel reports opening and closing`() {
+		assertEquals(
+			listOf(ReaderMessageRoute.BOOK_PANEL_OPENED, ReaderMessageRoute.BOOK_PANEL_CLOSED),
+			listOf(route("bookPanelOpened"), route("bookPanelClosed")),
+		)
+	}
+
+	@Test
+	fun `Back goes to the page while the book panel is open and leaves it otherwise`() {
+		assertEquals(
+			listOf("document.dispatchEvent(new Event(\"readplace-book-panel-back\"))", null),
+			listOf(ReaderMessageRoute.scriptOnBack(bookPanelOpen = true), ReaderMessageRoute.scriptOnBack(bookPanelOpen = false)),
+		)
+	}
+
+	@Test
 	fun `a message the bridge does not recognise is ignored`() {
 		assertEquals(ReaderMessageRoute.IGNORE, route("scrolled"))
 	}

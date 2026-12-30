@@ -3,7 +3,7 @@ import type { FinalizeArticle } from "./finalize-article";
 import type { MediaWriteContext } from "./put-image-object.types";
 
 export type FetchedPage = { html: string; finalUrl?: string; thumbnail?: ThumbnailCascade; renderedThrough?: string } & (
-	| { mediaType?: "image" }
+	| { mediaType?: "image" | "feed" }
 	| { mediaType: "plain-text"; plainText: string }
 );
 

@@ -60,6 +60,7 @@ export interface ReaderSlotInput {
 	now: Date;
 	readerSection: ReaderSectionInput;
 	presentation: ReaderPresentation;
+	offersFeedLinks: boolean;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -178,6 +179,7 @@ function ready(input: ReaderSlotInput, content: ArticleBody, oob: boolean): Read
 		url: input.url,
 		readerSection: input.readerSection,
 		presentation: input.presentation,
+		offersFeedLinks: input.offersFeedLinks,
 		highlights: input.highlights,
 	});
 	return { ...withEmptyNotice(rendered.html, input.noticeOob), states: rendered.states, page: rendered.page };

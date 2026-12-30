@@ -54,7 +54,7 @@ describe("mcpWidgets", () => {
 		}
 	});
 
-	it("counts a save as a successful save_link call", () => {
-		assert.ok(widgets.calledButNeverSaved.query.includes(`sum(tool = "save_link" and outcome = "ok") as saves by user_id`));
+	it("counts a save as a successful save_link or save_links call", () => {
+		assert.ok(widgets.calledButNeverSaved.query.includes(`sum((tool = "save_link" or tool = "save_links") and outcome = "ok") as saves by user_id`));
 	});
 });

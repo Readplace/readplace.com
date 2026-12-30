@@ -524,6 +524,68 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		expect(extractPdf).not.toHaveBeenCalled();
 	});
 
+	it("dispatches a feed to the feed path, composing its posts as a page", async () => {
+		const feed = `<rss version="2.0"><channel>
+<title>Paper &amp; Boats</title>
+<description>&lt;p&gt;Folding "tips"&lt;/p&gt;</description>
+<item><title>Fold &lt;one&gt;</title><link>/posts/1?a=1&amp;b=2</link></item>
+<item><link>https://example.com/posts/2</link><description>${"word ".repeat(60)}</description></item>
+<item><link>https://example.com/posts/3</link></item>
+<item><title>No address</title></item>
+<item></item>
+</channel></rss>`;
+		const fakeFetch: typeof fetch = async () =>
+			new Response(feed, {
+				status: 200,
+				headers: { "content-type": "application/rss+xml", etag: '"feed-1"', "last-modified": "Fri, 25 Dec 2026 00:00:00 GMT" },
+			});
+		const crawlArticle = initCrawl({ fetch: fakeFetch });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/feed.xml" });
+
+		assertFetched(result);
+		expect(result.mediaType).toBe("feed");
+		expect(result.html).toBe(`<!DOCTYPE html>
+<html><head>
+<title>Paper &amp; Boats</title>
+<meta name="description" content="Folding &quot;tips&quot;">
+</head><body>
+<div data-feed-links="true">
+<p>Folding &quot;tips&quot;</p>
+<ol>
+<li><a href="https://example.com/posts/1?a=1&amp;b=2">Fold &lt;one&gt;</a></li>
+<li><a href="https://example.com/posts/2">${"word ".repeat(48).trim()}…</a></li>
+<li><a href="https://example.com/posts/3">https://example.com/posts/3</a></li>
+<li>No address</li>
+</ol>
+</div>
+</body></html>`);
+		expect(result.etag).toBe('"feed-1"');
+		expect(result.lastModified).toBe("Fri, 25 Dec 2026 00:00:00 GMT");
+	});
+
+	it.each([
+		{
+			name: "without title, description and addresses",
+			feed: "<rss><channel><item><title>Only words</title></item></channel></rss>",
+			html: "<!DOCTYPE html>\n<html><head>\n</head><body>\n<ol>\n<li>Only words</li>\n</ol>\n</body></html>",
+		},
+		{
+			name: "without posts",
+			feed: "<feed><title>Quiet</title></feed>",
+			html: "<!DOCTYPE html>\n<html><head>\n<title>Quiet</title>\n</head><body>\n</body></html>",
+		},
+	])("composes a feed $name", async ({ feed, html }) => {
+		const fakeFetch: typeof fetch = async () =>
+			new Response(feed, { status: 200, headers: { "content-type": "application/xml" } });
+		const crawlArticle = initCrawl({ fetch: fakeFetch });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/feed.xml" });
+
+		assertFetched(result);
+		expect(result.html).toBe(html);
+	});
+
 	it("dispatches an image content-type to the image path, carrying the bytes and tagging mediaType:image", async () => {
 		const imageBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>();
@@ -1536,6 +1598,28 @@ describe("initCrawlArticle — oversized HTML body cap", () => {
 		});
 		expect(logError).toHaveBeenCalledWith(
 			`[CrawlArticle] Body too large (${oversizeBytes} bytes, cap ${MAX_HTML_BYTES.label}) for https://example.com/huge-index`,
+		);
+	});
+
+	it("refuses a feed over its own cap, naming that cap in the reason and the log", async () => {
+		const oversizeBytes = 5 * 1024 * 1024 + 1;
+		const start = Buffer.from("<rss><channel>");
+		const body = Buffer.concat([start, Buffer.alloc(oversizeBytes - start.byteLength, 0x20)]);
+		const fakeFetch: typeof fetch = async () =>
+			new Response(body, { status: 200, headers: { "content-type": "application/rss+xml" } });
+		const logError = jest.fn();
+		const crawlArticle = initCrawl({ fetch: fakeFetch, logError });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/feed.xml" });
+
+		expect(result).toEqual({
+			status: "unsupported",
+			reason: `content body too large: ${oversizeBytes} bytes (cap ${5 * 1024 * 1024} bytes)`,
+			unsupportedReason: { kind: "content-too-large", bytes: oversizeBytes },
+			finalUrl: "https://example.com/feed.xml",
+		});
+		expect(logError).toHaveBeenCalledWith(
+			`[CrawlArticle] Body too large (${oversizeBytes} bytes, cap 5 MB) for https://example.com/feed.xml`,
 		);
 	});
 

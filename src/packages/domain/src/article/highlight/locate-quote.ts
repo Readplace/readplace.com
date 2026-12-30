@@ -4,7 +4,7 @@ import { normaliseText, occurrencesOf, type TextRange } from "./text-anchoring";
 export type QuoteLocation =
 	| ({ status: "found" } & TextRange)
 	| { status: "not-found" }
-	| { status: "ambiguous"; matches: number };
+	| ({ status: "ambiguous"; matches: number } & TextRange);
 
 function searchView(value: string): string {
 	return normaliseText([{ text: value, blockBoundaryBefore: false }])
@@ -37,5 +37,10 @@ export function locateQuote(params: {
 					view.slice(0, start).trimEnd().endsWith(textBefore),
 				);
 	if (preceded.length === 1) return found(preceded[0]);
-	return { status: "ambiguous", matches: starts.length };
+	return {
+		status: "ambiguous",
+		matches: starts.length,
+		start: starts[0],
+		end: starts[0] + quote.length,
+	};
 }

@@ -30,6 +30,7 @@ interface RefreshDetail {
 		wordCount: number;
 		imageUrl?: string;
 		publishedOn?: string;
+		directResourceKind?: "feed";
 	};
 	estimatedReadTime: number;
 	etag?: string;
@@ -123,6 +124,25 @@ describe("initRefreshArticleContentHandler (S3 read + tier-write + publish)", ()
 
 		expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({
 			metadata: expect.objectContaining({ publishedOn: "2025-10-08" }),
+		}));
+	});
+
+	it("carries a feed's resource kind into the tier-1 manifest", async () => {
+		const putTierSource: PutTierSource = jest.fn().mockResolvedValue(undefined);
+
+		const handler = initRefreshArticleContentHandler({
+			findRefreshAdmissionRow: admitRow,
+			resolveOriginalUrl: async (url) => url,
+			readRefreshHtml: jest.fn().mockResolvedValue(HTML),
+			putTierSource,
+			publishEvent: initRecordingPublishEvent().publishEvent,
+			logger: noopLogger,
+		});
+
+		await handler(createSqsEvent({ ...DETAIL, metadata: { ...DETAIL.metadata, directResourceKind: "feed" } }), buildLambdaContext(), () => {});
+
+		expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({
+			metadata: expect.objectContaining({ directResourceKind: "feed" }),
 		}));
 	});
 

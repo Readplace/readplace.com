@@ -36,6 +36,7 @@ interface Harness {
 function harness(): Harness {
 	const reader = renderReaderReady({
 		presentation: "article",
+		offersFeedLinks: false,
 		readerSection: READER_SECTION,
 		url: "https://example.com/post",
 		content: articleBody(CONTENT),
@@ -106,6 +107,7 @@ function harness(): Harness {
 		sendBeacon: () => undefined,
 		share: undefined,
 		isAutoPopoverOpen: () => false,
+		openBookPanel: () => null,
 		paintDraft: () => undefined,
 		clearDraft: () => undefined,
 		paintPending: () => false,

@@ -439,6 +439,70 @@ describe("initExtractLinksFromPageUrl", () => {
 		expect(result).toEqual({ status: "UNSUPPORTED_CONTENT_TYPE", contentType: "application/pdf" });
 	});
 
+	it.each([
+		"application/rss+xml; charset=utf-8",
+		"application/atom+xml; charset=utf-8",
+		"application/rdf+xml; charset=utf-8",
+		"application/xml; charset=utf-8",
+		"text/xml; charset=utf-8",
+		"text/html",
+	])("lists a feed's posts, its own site's included: %s", async (contentType) => {
+		const feed = `<?xml version="1.0"?><rss version="2.0"><channel><link>https://news.example/</link>
+<item><link>https://news.example/post-1</link></item>
+<item><title>No address</title></item>
+<item><link>https://other.com/post-2</link></item>
+</channel></rss>`;
+		const extract = initExtractLinksFromPageUrl({
+			validateUrl: validateSaveableUrl,
+			crawlFetch: fakeFetch(async () => new Response(feed, { status: 200, headers: { "content-type": contentType } })),
+		});
+
+		const result = await extract("https://news.example/feed");
+
+		expect(result).toEqual({
+			status: "OK",
+			links: {
+				urls: ["https://news.example/post-1", "https://other.com/post-2"],
+				truncated: false,
+				totalFound: 2,
+			},
+		});
+	});
+
+	it("returns OK with no links for an empty feed", async () => {
+		const extract = initExtractLinksFromPageUrl({
+			validateUrl: validateSaveableUrl,
+			crawlFetch: fakeFetch(
+				async () =>
+					new Response("<rss><channel></channel></rss>", {
+						status: 200,
+						headers: { "content-type": "application/rss+xml" },
+					}),
+			),
+		});
+
+		const result = await extract("https://news.example/feed");
+
+		expect(result).toEqual({ status: "OK", links: { urls: [], truncated: false, totalFound: 0 } });
+	});
+
+	it("refuses XML that is not a feed", async () => {
+		const extract = initExtractLinksFromPageUrl({
+			validateUrl: validateSaveableUrl,
+			crawlFetch: fakeFetch(
+				async () =>
+					new Response("<urlset><url><loc>https://news.example/post-1</loc></url></urlset>", {
+						status: 200,
+						headers: { "content-type": "application/xml" },
+					}),
+			),
+		});
+
+		const result = await extract("https://news.example/sitemap.xml");
+
+		expect(result).toEqual({ status: "UNSUPPORTED_CONTENT_TYPE", contentType: "application/xml" });
+	});
+
 	it("treats a missing content-type as UNSUPPORTED_CONTENT_TYPE", async () => {
 		const extract = initExtractLinksFromPageUrl({
 			validateUrl: validateSaveableUrl,

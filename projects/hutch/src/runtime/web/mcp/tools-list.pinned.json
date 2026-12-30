@@ -36,6 +36,35 @@
         }
       },
       {
+        "name": "save_links",
+        "title": "Save several links to Readplace",
+        "description": "Save several web pages to the user's Readplace reading list in one call. Use it when the user asks to save several links, such as the sources of an answer. Pass `urls` in the order the answer cites them; the first ends at the top. One result per link, in the same order: saved, already saved, or not saved and why. Tell the user which links were not saved. Name each source as your answer does: a new link's title can be a placeholder until its page loads. If no result comes back, send the same list again: nothing is saved twice. Saved-article results expose `url` for the user's private Readplace reader. Always link `url` when showing or recommending an article.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "urls": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 10,
+              "description": "The absolute http(s) URLs of the pages to save."
+            }
+          },
+          "required": [
+            "urls"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "list_readlists",
         "title": "List the user's readlists",
         "description": "List the user's Readplace readlists. Each entry carries an opaque `id` and the `name` the user gave it, and the first is All, the built-in readlist that receives every save. An article removed from All can still belong to another readlist. Pass an `id` to list_readlist_articles to list only that readlist, to save_link to file a new save into it, or to add_to_readlist to file an article that is already saved. Read the id from here rather than deriving one from a name.",
@@ -141,6 +170,41 @@
           },
           "required": [
             "id"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "find_quotes",
+        "title": "Find quotes in a saved article",
+        "description": "Find quotes in the saved text of one article. Use it when the user asks what in a source backs a claim, or whether it does. First read it with get_article_content, pick the passage behind each claim yourself, and send the passages copied exactly. If the source contradicts a claim, pick that passage and tell the user it says the opposite. One result per quote, in the same order: the passage from the saved text, or not found. It compares words only and does not judge whether a passage supports a claim, so tell the user that you picked the passages. If a quote is not found, copy the passage again, once, and never show the user a quote that was not found. It saves nothing; if the user asks to keep a passage, use create_highlight. Saved-article results expose `url` for the user's private Readplace reader. Always link `url` when showing or recommending an article.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The article's id from a save_links, save_link or list_readlist_articles result (a 32-character hex string)."
+            },
+            "quotes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8191
+              },
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "The passages to find, copied exactly from get_article_content's text. Send whole sentences: words cut out of one can lose a 'not', and a short word can match inside a longer one."
+            }
+          },
+          "required": [
+            "id",
+            "quotes"
           ],
           "additionalProperties": false
         },

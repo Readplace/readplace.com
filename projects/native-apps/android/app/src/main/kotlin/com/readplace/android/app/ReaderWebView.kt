@@ -106,9 +106,13 @@ fun ReaderWebView(
 	}
 	var webView by remember { mutableStateOf<WebView?>(null) }
 	var canGoBack by remember { mutableStateOf(false) }
+	var bookPanelOpen by remember { mutableStateOf(false) }
 	val isDark = LocalIsDarkTheme.current
 
-	BackHandler(enabled = canGoBack) { webView?.goBack() }
+	BackHandler(enabled = bookPanelOpen || canGoBack) {
+		val script = ReaderMessageRoute.scriptOnBack(bookPanelOpen)
+		if (script == null) webView?.goBack() else webView?.evaluateJavascript(script, null)
+	}
 
 	AndroidView(
 		modifier = modifier,
@@ -161,6 +165,7 @@ fun ReaderWebView(
 					onLogout = onLogout,
 					onOpenExternally = onOpenExternally,
 					onCanGoBackChange = { canGoBack = it },
+					onPageLeft = { bookPanelOpen = false },
 				)
 				// The progress client is attached before the first navigation starts so the
 				// sheet's bar tracks it from zero.
@@ -186,6 +191,7 @@ fun ReaderWebView(
 					scope = scope,
 					onMarkedRead = onMarkedRead,
 					onStatusChanged = onStatusChanged,
+					onBookPanelChange = { bookPanelOpen = it },
 					onCaptureBlocked = onCaptureBlocked,
 					claimAutomaticCapture = claimAutomaticCapture,
 					onCaptureAvailable = onCaptureAvailable,
@@ -320,6 +326,7 @@ private class ReaderNavigationClient(
 	private val onLogout: () -> Unit,
 	private val onOpenExternally: (String) -> Unit,
 	private val onCanGoBackChange: (Boolean) -> Unit,
+	private val onPageLeft: () -> Unit,
 ) : WebViewClient() {
 	override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
 		val replayed = StoredReaderReplay.of(
@@ -357,6 +364,7 @@ private class ReaderNavigationClient(
 
 	override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
 		load.pageStarted()
+		onPageLeft()
 	}
 
 	override fun onPageCommitVisible(view: WebView, url: String?) {
@@ -503,6 +511,7 @@ private class ReaderBridge(
 	private val scope: CoroutineScope,
 	private val onMarkedRead: () -> Unit,
 	private val onStatusChanged: () -> Unit,
+	private val onBookPanelChange: (Boolean) -> Unit,
 	private val onCaptureBlocked: () -> Deferred<CaptureEnding>,
 	private val claimAutomaticCapture: () -> Boolean,
 	private val onCaptureAvailable: () -> Deferred<CaptureEnding>,
@@ -547,6 +556,8 @@ private class ReaderBridge(
 				onMarkedRead()
 			}
 			ReaderMessageRoute.RECONCILE_STATUS -> onStatusChanged()
+			ReaderMessageRoute.BOOK_PANEL_OPENED -> onBookPanelChange(true)
+			ReaderMessageRoute.BOOK_PANEL_CLOSED -> onBookPanelChange(false)
 			ReaderMessageRoute.IGNORE -> Unit
 		}
 	}

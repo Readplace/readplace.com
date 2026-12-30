@@ -877,3 +877,28 @@ describe("download emphasis", () => {
 		]);
 	});
 });
+
+describe("the book panel's button", () => {
+	it.each([
+		["the web reader", WebReader],
+		["the app reader", ChromelessReader],
+	])("comes just before More options in %s", (_surface, renderActions) => {
+		const { top } = renderActions({
+			actionBtns: { ...ACTION_BTNS, menu: { deleteItemsHtml: "" }, bookPanel: { popoverId: "book-panel" } },
+		});
+		const button = parse(top.to("text/html").body).querySelector('[data-test-action="book-panel-open"]');
+		assert(button, "a book's toolbar opens its panel");
+
+		expect({
+			opens: button.getAttribute("popovertarget"),
+			name: button.textContent,
+			drawing: drawingOf(button.querySelector("svg")),
+			next: button.nextElementSibling?.hasAttribute("data-test-more-slot"),
+		}).toEqual({
+			opens: "book-panel",
+			name: "Highlights and article history",
+			drawing: iconDrawing("highlighter"),
+			next: true,
+		});
+	});
+});

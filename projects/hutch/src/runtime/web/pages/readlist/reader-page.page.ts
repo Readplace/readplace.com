@@ -167,6 +167,28 @@ const readerListenBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNo
 })();
 </script>`;
 
+const readerBookPanelBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNonce}">
+(function () {${readerBridgePostFn}
+	var shown = false;
+	function report(open) {
+		if (open === shown) { return; }
+		shown = open;
+		post({ type: open ? "bookPanelOpened" : "bookPanelClosed" });
+	}
+	document.addEventListener("toggle", function (event) {
+		if (event.target.matches("[data-book-panel]")) { report(event.newState === "open"); }
+	}, true);
+	document.addEventListener("htmx:afterSettle", function () {
+		if (shown) { report(document.querySelector("[data-book-panel]:popover-open") !== null); }
+	});
+	document.addEventListener("readplace-book-panel-back", function () {
+		var open = Array.prototype.slice.call(document.querySelectorAll(":popover-open"));
+		var above = open.filter(function (popover) { return !popover.matches("[data-book-panel]"); });
+		(above.pop() || open.pop()).hidePopover();
+	});
+})();
+</script>`;
+
 const readerCaptureBridgeScript = (cspNonce: CspNonce) => `<script nonce="${cspNonce}">
 (function () {${readerBridgePostFn}
 	var offered = false;
@@ -632,7 +654,8 @@ export function initReaderPageRoutes(deps: Pick<
 		} = resolved;
 		const { highlightRows, section } = resolved;
 		const bodyBytes = Buffer.byteLength(state.content ?? "");
-		if (!isNativeSurface(req) && ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS) {
+		const isBook = ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS;
+		if (!isNativeSurface(req) && isBook) {
 			res.vary(OFFLINE_REQUEST_HEADER);
 			res.vary(CONTINUE_BOOK_HEADER);
 		}
@@ -717,6 +740,7 @@ export function initReaderPageRoutes(deps: Pick<
 				appOrigin: deps.appOrigin,
 				enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
 				readerSection: section,
+				offersFeedLinks: !isNativeSurface(req),
 				content: state.content,
 				summary: state.summary,
 				summaryPollUrl: state.summaryPollUrl,
@@ -739,6 +763,7 @@ export function initReaderPageRoutes(deps: Pick<
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
 				readerNotice,
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
+				crawlVersions: isBook ? state.crawlVersions : undefined,
 				epubSend,
 				sendNoticeHtml,
 				issueLinks,
@@ -759,6 +784,7 @@ export function initReaderPageRoutes(deps: Pick<
 								readerMarkReadBridgeScript(cspNonce) +
 								readerStatusChangedBridgeScript(cspNonce) +
 								(offersListen ? readerListenBridgeScript(cspNonce) + READER_LISTEN_SCRIPT : "") +
+								(isBook ? readerBookPanelBridgeScript(cspNonce) : "") +
 								(state.readerView.kind !== "not-an-article" ? readerCaptureBridgeScript(cspNonce) : ""),
 						},
 						{
@@ -798,6 +824,7 @@ export function initReaderPageRoutes(deps: Pick<
 					appOrigin: deps.appOrigin,
 					enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
 					readerSection: section,
+					offersFeedLinks: !isNativeSurface(req),
 					content: state.content,
 					summary: state.summary,
 					summaryPollUrl: state.summaryPollUrl,

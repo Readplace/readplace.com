@@ -5,7 +5,7 @@ import {
 	type ReadlistSlug,
 } from "@packages/domain/readlist";
 import { buildMcpReaderPath } from "../pages/readlist/owner-reader-link";
-import type { McpReadlist, McpArticle, RelatedArticleResult, RelatedArticleOutput, McpServerDeps, McpRequestContext } from "./mcp-ports.types";
+import type { McpReadlist, McpArticle, RelatedArticleResult, RelatedArticleOutput, McpServerDeps, McpRequestContext, McpToolCallRecord } from "./mcp-ports.types";
 
 interface TextContent {
 	readonly type: "text";
@@ -18,7 +18,7 @@ export interface ToolResult {
 	readonly isError?: boolean;
 }
 
-export type MeteredResult = ToolResult & { saveNotice?: AllowanceNotice };
+export type MeteredResult = ToolResult & { saveNotice?: AllowanceNotice } & Pick<McpToolCallRecord, "linkSaves">;
 
 type ToolHandler = (
 	rawArgs: unknown,
@@ -42,7 +42,13 @@ export const NOT_AN_ARTICLE_REPLY =
 	"This link isn't an article, so there's no reader view — open the link itself.";
 
 export const PENDING_REPLY =
-	"That article is still being fetched; its reader view isn't ready yet. Try again shortly.";
+	"That article is still being fetched; its reader view isn't ready yet. Check again in about 2 minutes.";
+
+export const GONE_REPLY =
+	"The site says this page doesn't exist, so there's no text to read. The link is still saved.";
+
+export const UNAVAILABLE_REPLY =
+	"Readplace has no readable text for this page and isn't fetching it now. The link is still saved.";
 
 const TOO_LARGE_FOR_MCP_REPLY =
 	"This article is too large to read through the assistant. Open it in the Readplace reader instead.";

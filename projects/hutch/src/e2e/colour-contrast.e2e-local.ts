@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { Page } from "@playwright/test";
+import { FEED_LINKS_OPENING_TAG } from "@packages/crawl-article";
 import { LENSES, NON_TEXT_MINIMUM, contrastRatio, expect, test, textMinimum } from "@packages/e2e-harness";
 import { z } from "zod";
 import { EXPERIMENT_COOKIE_NAME } from "../runtime/web/experiments/homepage-assignment";
@@ -1165,6 +1166,14 @@ test.describe("The reader's pipeline panels hold their WCAG contrast in both the
 				summary: { summaryState: { status: "skipped", reason: "content-too-short" } },
 				crawl: [],
 			},
+			{
+				state: "feed-links",
+				root: "[data-test-feed-links]",
+				hook: 'button[type="submit"]',
+				summary: {},
+				crawl: [],
+				content: `${FEED_LINKS_OPENING_TAG}<ol><li><a href="https://example.com/folding">Folding a boat</a></li></ol></div>`,
+			},
 		];
 		const seededPanels: { state: string; root: string; hook: string; readerUrl: string }[] = [];
 		for (const panel of panels) {
@@ -1173,7 +1182,7 @@ test.describe("The reader's pipeline panels hold their WCAG contrast in both the
 				data: {
 					url,
 					title: "A page still in the pipeline",
-					content: "<p>Seeded body under the summary panel.</p>",
+					content: panel.content ?? "<p>Seeded body under the summary panel.</p>",
 					contentFetchedAt: "2026-07-10T09:14:00.000Z",
 					savedByUserId: userId,
 					...panel.summary,

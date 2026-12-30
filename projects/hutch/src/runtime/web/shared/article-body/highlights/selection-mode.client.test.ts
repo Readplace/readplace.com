@@ -67,6 +67,7 @@ function mainHtml(input: { content?: string; highlights: readonly Spec[]; scoped
 	const text = servedText(content);
 	const reader = renderReaderReady({
 		presentation: "article",
+		offersFeedLinks: false,
 		readerSection: READER_SECTION,
 		url: READER_URL,
 		content: articleBody(content),
@@ -204,6 +205,7 @@ function harness(options: Options = {}): Harness {
 		sendBeacon: (url) => h.beacons.push(url),
 		share: undefined,
 		isAutoPopoverOpen: () => false,
+		openBookPanel: () => null,
 		paintDraft: () => undefined,
 		clearDraft: () => undefined,
 		paintPending: () => false,

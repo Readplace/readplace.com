@@ -36,6 +36,16 @@ export const MCP_OPERATIONS = [
 		effect: "save",
 	},
 	{
+		name: "save_links",
+		title: "Save several links to Readplace",
+		description:
+			"Save several web pages to the user's Readplace reading list in one call. Use it when the user asks to save several links, such as the sources of an answer. Pass `urls` in the order the answer cites them; the first ends at the top. One result per link, in the same order: saved, already saved, or not saved and why. Tell the user which links were not saved. Name each source as your answer does: a new link's title can be a placeholder until its page loads. If no result comes back, send the same list again: nothing is saved twice. " +
+			ARTICLE_LINK_GUIDANCE,
+		summary:
+			"saves several links in one call, such as the sources of an answer, with a result for each one.",
+		effect: "save",
+	},
+	{
 		name: "list_readlists",
 		title: "List the user's readlists",
 		description:
@@ -68,6 +78,16 @@ export const MCP_OPERATIONS = [
 		description:
 			"Return the cleaned, readable HTML of one saved article, looked up by id. If the reader view is still being fetched, reports that it is not ready yet rather than failing. Use get_article when the user wants a link to open: its `url` opens the private Readplace reader.",
 		summary: "returns one saved article's clean reader text.",
+		effect: "read",
+	},
+	{
+		name: "find_quotes",
+		title: "Find quotes in a saved article",
+		description:
+			"Find quotes in the saved text of one article. Use it when the user asks what in a source backs a claim, or whether it does. First read it with get_article_content, pick the passage behind each claim yourself, and send the passages copied exactly. If the source contradicts a claim, pick that passage and tell the user it says the opposite. One result per quote, in the same order: the passage from the saved text, or not found. It compares words only and does not judge whether a passage supports a claim, so tell the user that you picked the passages. If a quote is not found, copy the passage again, once, and never show the user a quote that was not found. It saves nothing; if the user asks to keep a passage, use create_highlight. " +
+			ARTICLE_LINK_GUIDANCE,
+		summary:
+			"finds quoted words in the saved text of one article, or says they are not there.",
 		effect: "read",
 	},
 	{

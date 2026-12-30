@@ -88,7 +88,7 @@ export type PublishRefreshArticleContent = (params: {
 		wordCount: number;
 		imageUrl?: string;
 		publishedOn?: string;
-		directResourceKind?: "image" | "plain-text";
+		directResourceKind?: "image" | "plain-text" | "feed";
 	};
 	estimatedReadTime: number;
 	etag?: string;

@@ -52,7 +52,7 @@ function readerContent(doc: Document): Element {
 
 describe("renderReaderReady", () => {
 	it("renders the article content as document text a reader or extractor can read", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>Body copy</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>Body copy</p>") }).html);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
 		assert(slot, "reader slot must be rendered");
@@ -62,7 +62,7 @@ describe("renderReaderReady", () => {
 	});
 
 	it("carries the article content on a styled div, not a frame the page has to measure", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
 
 		const content = readerContent(doc);
 		expect(content.tagName).toBe("DIV");
@@ -70,7 +70,7 @@ describe("renderReaderReady", () => {
 	});
 
 	it("lets the browser take the body's direction from the article's own text", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>مرحبا بالعالم</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>مرحبا بالعالم</p>") }).html);
 
 		expect(readerContent(doc).getAttribute("dir")).toBe("auto");
 	});
@@ -79,6 +79,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<p>safe</p><img src="https://cdn.example.com/x.jpg" onerror="alert(1)">'),
@@ -96,6 +97,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody("<style>body { position: fixed; }</style><p>safe</p>"),
@@ -110,6 +112,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<a href="https://readplace.com/queue" target="_blank">Readlist</a>'),
@@ -126,6 +129,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<a href="https://example.com/post" target="_blank">Post</a>'),
@@ -144,7 +148,7 @@ describe("renderReaderReady", () => {
 			'<p><a href="#lispm">#</a>\n<A HREF="ftp://ftp.cs.cmu.edu/user/ai/lang/lisp/code/impdep/explorer/0.html" NAME="lispm">\nLisp Machines</A></p>';
 
 		const doc = parse(
-			renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody(captured), appOrigin: APP_ORIGIN }).html,
+			renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody(captured), appOrigin: APP_ORIGIN }).html,
 		);
 
 		expect(articleUrlsAnAnchorWalkWouldMint(doc, articleUrl)).toEqual([
@@ -157,6 +161,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody("<h2>Why it matters</h2><p>One</p><h3>How to start</h3><p>Two</p>"),
@@ -172,6 +177,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<h2 id="article-body-reader-slot">Overview</h2><p>Body copy</p>'),
@@ -189,6 +195,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<h2>Overview</h2><p><a href="&amp;amp;#106;avascript:alert(1)">Click</a></p>'),
@@ -203,7 +210,7 @@ describe("renderReaderReady", () => {
 
 	it("flags the slot with hx-swap-oob when oob is true so HTMX swaps replace the live slot", () => {
 		const doc = parse(
-			renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody("<p>x</p>"), oob: true, appOrigin: "https://readplace.com" }).html,
+			renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody("<p>x</p>"), oob: true, appOrigin: "https://readplace.com" }).html,
 		);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
@@ -212,7 +219,7 @@ describe("renderReaderReady", () => {
 	});
 
 	it("omits hx-swap-oob when oob is absent (initial SSR render)", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
 		assert(slot, "reader slot must be rendered");
@@ -223,6 +230,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -245,6 +253,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -271,6 +280,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -287,6 +297,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -305,6 +316,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -323,6 +335,7 @@ describe("renderReaderReady", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -339,7 +352,7 @@ describe("renderReaderReady paged body", () => {
 	const longBody = articleBody([1, 2, 3].map(chapter).join(""));
 
 	it("renders a pager whose next link boosts like the next-read link", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: longBody }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: longBody }).html);
 
 		const pager = doc.querySelector("[data-test-section-pager]");
 		assert(pager, "a paged body must render the pager");
@@ -360,6 +373,7 @@ describe("renderReaderReady paged body", () => {
 	it("gives every section of a book its own direction", () => {
 		const sectionOf = (current: number) => ({
 			presentation: "article" as const,
+			offersFeedLinks: false,
 			readerSection: {
 				...TEST_READER_SECTION,
 				requested: current,
@@ -380,7 +394,7 @@ describe("renderReaderReady paged body", () => {
 	});
 
 	it("renders no pager for a body under the threshold", () => {
-		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: articleBody(chapter(1).slice(0, 200)) }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: articleBody(chapter(1).slice(0, 200)) }).html);
 
 		expect(doc.querySelector("[data-test-section-pager]")).toBeNull();
 	});
@@ -388,7 +402,7 @@ describe("renderReaderReady paged body", () => {
 	it("pages the same body under a smaller threshold and not under the production threshold", () => {
 		const smallBody = articleBody([1, 2, 3].map((n) => `<h2>Chapter ${n}</h2><p>${"word ".repeat(60)}</p>`).join(""));
 		const render = (thresholdBytes: number) =>
-			parse(renderReaderReady({ presentation: "article", readerSection: { ...TEST_READER_SECTION, thresholdBytes }, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: smallBody }).html);
+			parse(renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: { ...TEST_READER_SECTION, thresholdBytes }, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: smallBody }).html);
 
 		expect(render(600).querySelector("[data-test-section-pager]")).not.toBeNull();
 		expect(render(READER_SECTION_PAGE_THRESHOLD_BYTES).querySelector("[data-test-section-pager]")).toBeNull();
@@ -433,6 +447,7 @@ describe("renderReaderReady highlight share", () => {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: { ...TEST_READER_SECTION, thresholdBytes: input.thresholdBytes ?? READER_SECTION_PAGE_THRESHOLD_BYTES },
 				url: TEST_READER_URL,
 				appOrigin: APP_ORIGIN,
@@ -540,13 +555,14 @@ describe("renderReaderReady with no highlights", () => {
 		const content = articleBody(uniqueBody());
 		const owner = renderReaderReady({
 			presentation: "article",
+			offersFeedLinks: false,
 			readerSection: TEST_READER_SECTION,
 			url: TEST_READER_URL,
 			appOrigin: APP_ORIGIN,
 			content,
 			highlights: { rows: [], canonicalContentHash: undefined, scope: SCOPE, share: SHARE },
 		});
-		const anonymous = renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content });
+		const anonymous = renderReaderReady({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content });
 
 		expect(normalisations).not.toHaveBeenCalled();
 		expect(owner.states).toEqual([]);
@@ -563,6 +579,7 @@ describe("renderReaderReady with no highlights", () => {
 		const readerSection = { ...TEST_READER_SECTION, requested: 2, thresholdBytes: 600 };
 		const ready = renderReaderReady({
 			presentation: "article",
+			offersFeedLinks: false,
 			readerSection,
 			url: TEST_READER_URL,
 			appOrigin: APP_ORIGIN,

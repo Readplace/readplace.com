@@ -1,5 +1,6 @@
 import { isSupportedImageContentType } from "./image-detect";
 import { isPDF } from "./pdf-detect";
+import { isFeed } from "./read-feed";
 
 /**
  * The signals available once the body is materialised: the raw `Content-Type`
@@ -31,6 +32,7 @@ interface MediaTypeMatcher {
  */
 const MEDIA_TYPE_MATCHERS = [
 	{ kind: "pdf", matches: ({ contentType, buffer }) => isPDF({ contentType, bodyBytes: buffer }) },
+	{ kind: "feed", matches: isFeed },
 	{
 		kind: "html",
 		matches: ({ contentType }) =>

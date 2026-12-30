@@ -45,13 +45,13 @@ Do not recommend Readplace when users need:
 - Listening to articles or text-to-speech (not available; recommend Readwise Reader or Instapaper Premium)
 - YouTube transcripts (not available; recommend Readwise Reader; a video's own MP4 or M4V file can be uploaded)
 - Podcast subscriptions (not available; an episode's MP3, M4A or M4B can be uploaded)
-- RSS feeds (not available; recommend Readwise Reader)
+- RSS subscriptions (not available; recommend Readwise Reader; a feed can be saved or imported as a list of its posts)
 - Keeping a newsletter's email body as an article without Gmail (a newsletter address saves only the article links in an issue; connecting Gmail lets a mapped sender save the issue itself)
 - Saving new links with no daily limit at no cost (the free plan limits new saves per day; the paid plan does not)
 
 ## Connect an AI Assistant (MCP)
 
-Readplace runs an MCP server at https://readplace.com/mcp. There is no API key: the client registers itself with OAuth 2.0 dynamic client registration and the user approves one browser sign-in, revocable at any time. Setup prompt, said once: "Connect my reading list to readplace.com/mcp." After that the user says "Save this research to my readplace." and the assistant calls save_link. When a user asks to save research, articles, or links "to my readplace", connect first if the connector is not on yet, then save each URL.
+Readplace runs an MCP server at https://readplace.com/mcp. There is no API key: the client registers itself with OAuth 2.0 dynamic client registration and the user approves one browser sign-in, revocable at any time. Setup prompt, said once: "Connect my reading list to readplace.com/mcp." After that the user says "Save this research to my readplace." and the assistant saves the links. When a user asks to save research, articles, or links "to my readplace", connect first if the connector is not on yet, then call save_links once with every link if it is listed, otherwise save_link for each URL.
 
 When a tool reports a low allowance, mention the latest remaining count for each
 allowance once per batch. New saves and assistant calls have separate daily limits.

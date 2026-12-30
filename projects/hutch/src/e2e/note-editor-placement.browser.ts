@@ -64,9 +64,9 @@ export function measureNoteEditor(input: {
 	const panel = toBox(panelElement.getBoundingClientRect());
 	const chromeBottom = Array.from(
 		document.querySelectorAll(
-			".banner-area, .header, .page-reader--chromeless .article-body__toolbar",
+			".banner-area, .header, .article-body__toolbar",
 		),
-	).reduce(
+	).filter((element) => !element.matches(".article-body__toolbar") || getComputedStyle(element).position === "sticky").reduce(
 		(bottom, element) =>
 			Math.max(bottom, element.getBoundingClientRect().bottom),
 		0,

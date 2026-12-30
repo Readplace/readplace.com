@@ -742,7 +742,7 @@ export const RefreshArticleContentCommand = defineEvent({
 			wordCount: z.number(),
 			imageUrl: z.string().optional(),
 			publishedOn: z.string().optional(),
-			directResourceKind: z.enum(["image", "plain-text"]).optional(),
+			directResourceKind: z.enum(["image", "plain-text", "feed"]).optional(),
 		}),
 		estimatedReadTime: z.number(),
 		etag: z.string().optional(),

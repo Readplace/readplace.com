@@ -326,10 +326,12 @@ describe("MCP server over the real app", () => {
 		});
 		expect(response.body.result.tools.map((t: { name: string }) => t.name)).toEqual([
 			"save_link",
+			"save_links",
 			"list_readlists",
 			"list_readlist_articles",
 			"get_article",
 			"get_article_content",
+			"find_quotes",
 			"create_readlist",
 			"add_to_readlist",
 			"mark_as_read",
@@ -371,6 +373,27 @@ describe("MCP server over the real app", () => {
 		);
 	});
 
+	it("finds a passage over /mcp and leaves no highlight", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const accessToken = await obtainAccessToken(harness);
+		const id = await saveAndGetFirstId(harness, accessToken);
+		await harness.articleStore.writeContent({ url: "https://example.com/article", content: HIGHLIGHT_BODY });
+
+		const found = await callTool(harness, accessToken, tool("find_quotes", { id, quotes: [HIGHLIGHT_SENTENCE, "words nobody wrote"] }));
+		expect(found.body.result.isError).toBeUndefined();
+		expect(found.body.result.structuredContent).toMatchObject({
+			status: "ready",
+			articleId: id,
+			quotes: [
+				{ position: 1, status: "found", passage: HIGHLIGHT_SENTENCE, matches: 1 },
+				{ position: 2, status: "not_found" },
+			],
+		});
+
+		const listed = await callTool(harness, accessToken, tool("list_highlights", { id }));
+		expect(listed.body.result.structuredContent.highlights).toEqual([]);
+	});
+
 	it("fetches a saved article's metadata, content, and summary by id", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const accessToken = await obtainAccessToken(harness);
@@ -403,6 +426,9 @@ describe("MCP server over the real app", () => {
 
 		const content = await callTool(harness, otherToken, tool("get_article_content", { id }));
 		expect(content.body.result.structuredContent).toEqual({ found: false });
+
+		const quotes = await callTool(harness, otherToken, tool("find_quotes", { id, quotes: ["a passage"] }));
+		expect(quotes.body.result.structuredContent).toEqual({ found: false });
 
 		const summary = await callTool(harness, otherToken, tool(GET_ARTICLE_SUMMARY_LEGACY_NAME, { id }));
 		expect(summary.body.result.structuredContent).toEqual({ found: false });

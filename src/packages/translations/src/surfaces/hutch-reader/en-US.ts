@@ -219,6 +219,10 @@ export const enUS = {
 		railLandmark: {
 			label: "Article details",
 		},
+		bookPanel: {
+			title: "Highlights and article history",
+			close: "Close",
+		},
 		readerPending: {
 			bookmark: "Readplace is looking for the article. You can open the original link now.",
 			openOriginal: "Open original link",
@@ -465,6 +469,11 @@ export const enUS = {
 		seoTitle: "{title} — Readplace Reader",
 		nextRead: {
 			lock: "Find your next read",
+		},
+		feedLinks: {
+			title: "Links in this feed",
+			lede: "Choose which ones to save. Readplace reads the feed again first. It doesn't check for new posts by itself.",
+			review: "Review links",
 		},
 		issueLinks: {
 			title: "Links in this issue",

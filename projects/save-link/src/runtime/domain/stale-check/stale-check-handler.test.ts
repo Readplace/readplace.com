@@ -893,11 +893,17 @@ it.each([
 	expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({ url: storedUrl, html, evaluationHtml: raw, metadata: expect.objectContaining({ kind: "live", originalUrl: URL_UNDER_TEST, sourceUrl: URL_UNDER_TEST }) }));
 });
 
-it.each<{ kind: "image" | "plain-text"; contentType: string; body: string }>([
-	{ kind: "image", contentType: "image/png", body: "captured image bytes" },
-	{ kind: "plain-text", contentType: "text/plain", body: '\n\t  0 < 1 && café\n  "data"\n' },
-])("preserves verified $kind through fetching, finalization, refresh serialization, and candidate storage", async ({ kind, contentType, body }) => {
-	const url = `https://example.com/resource.${kind === "image" ? "png" : "txt"}`;
+it.each<{ kind: "image" | "plain-text" | "feed"; extension: string; contentType: string; body: string }>([
+	{ kind: "image", extension: "png", contentType: "image/png", body: "captured image bytes" },
+	{ kind: "plain-text", extension: "txt", contentType: "text/plain", body: '\n\t  0 < 1 && café\n  "data"\n' },
+	{
+		kind: "feed",
+		extension: "xml",
+		contentType: "application/rss+xml",
+		body: "<rss><channel><title>Notes</title><item><title>One</title><link>https://example.com/one</link></item></channel></rss>",
+	},
+])("preserves verified $kind through fetching, finalization, refresh serialization, and candidate storage", async ({ kind, extension, contentType, body }) => {
+	const url = `https://example.com/resource.${extension}`;
 	const parseHtml = jest.fn();
 	const putImageObject = jest.fn();
 	const finalizeArticle = initFinalizeArticle({
@@ -951,6 +957,9 @@ it.each<{ kind: "image" | "plain-text"; contentType: string; body: string }>([
 		assert(code);
 		expect(code.textContent).toBe(body);
 		expect(staged.evaluationHtml).toBe(body);
+		expect(putImageObject).toHaveBeenCalledTimes(0);
+	} else if (kind === "feed") {
+		expect(staged.html).toBe('<div data-feed-links="true">\n<ol>\n<li><a href="https://example.com/one">One</a></li>\n</ol>\n</div>');
 		expect(putImageObject).toHaveBeenCalledTimes(0);
 	} else {
 		expect(putImageObject).toHaveBeenCalledWith(expect.objectContaining({ body: Buffer.from(body), contentType }));

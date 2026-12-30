@@ -1,3 +1,5 @@
+import assert from "node:assert";
+import { composeFeedPage } from "./compose-feed-page";
 import { logUnsupportedCrawl, originTransportDiagnostic, publisherDeniesFetch } from "./crawl-diagnostics";
 import { documentLandingPageFailure, type RejectDocumentLandingPage } from "./document-landing-page";
 import { createHash } from "node:crypto";
@@ -22,7 +24,7 @@ import { decodeHtml } from "./decode-html";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
 import { withResolvedUrl } from "./follow-redirects";
 import { headerOrUndefined } from "./header-utils";
-import { MAX_HTML_BYTES } from "./html-body-limit";
+import { MAX_FEED_BYTES, MAX_HTML_BYTES } from "./html-body-limit";
 import { initLogFetchFailure } from "./log-fetch-failure";
 import { classifyMediaType, type SupportedMediaType } from "./media-type";
 import { metaRefreshTarget } from "./meta-refresh";
@@ -32,6 +34,7 @@ import { parsePlainTextFromBuffer } from "./parse-plain-text";
 import { MAX_PDF_BYTES } from "./pdf-page-limits";
 import { isProxyWorthyResponse } from "./proxied-ladder-fallback";
 import { readBodyWithCap } from "./read-capped-body";
+import { readFeed } from "./read-feed";
 import { type BodyTransfer, describeTransfer, startBodyTransfer, transferSummary } from "./transfer-progress";
 import { resolveDocumentUrl } from "./resolve-document-url";
 import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope, SavePdfImage } from "./pdf-extract.types";
@@ -199,11 +202,12 @@ export const CRAWL_PERSONAS = [
 ] as const;
 
 const HTML_PARSE_BYTE_CAP = {
-	html: MAX_HTML_BYTES.bytes,
-	"plain-text": MAX_HTML_BYTES.bytes,
-	pdf: Number.POSITIVE_INFINITY,
-	image: Number.POSITIVE_INFINITY,
-} satisfies Record<SupportedMediaType, number>;
+	html: MAX_HTML_BYTES,
+	"plain-text": MAX_HTML_BYTES,
+	feed: MAX_FEED_BYTES,
+	pdf: { bytes: Number.POSITIVE_INFINITY, label: "none" },
+	image: { bytes: Number.POSITIVE_INFINITY, label: "none" },
+} satisfies Record<SupportedMediaType, { bytes: number; label: string }>;
 
 type ConditionalGetParams = {
 	url: string;
@@ -625,14 +629,15 @@ export function initCrawlArticle(deps: {
 			logUnsupportedCrawl(deps, { url: currentUrl, reason, message: `[CrawlArticle] Unsupported content-type "${contentType}" for ${currentUrl}${suffix}` });
 			return { status: "unsupported", reason, finalUrl: terminalUrl(response) };
 		}
-		if (buffer.byteLength > HTML_PARSE_BYTE_CAP[effectiveMediaType]) {
+		const cap = HTML_PARSE_BYTE_CAP[effectiveMediaType];
+		if (buffer.byteLength > cap.bytes) {
 			const suffix = redirectSuffix({ requestedUrl: currentUrl, responseUrl: terminalUrl(response) });
 			logError(
-				`[CrawlArticle] Body too large (${buffer.byteLength} bytes, cap ${MAX_HTML_BYTES.label}) for ${currentUrl}${suffix}`,
+				`[CrawlArticle] Body too large (${buffer.byteLength} bytes, cap ${cap.label}) for ${currentUrl}${suffix}`,
 			);
 			return {
 				status: "unsupported",
-				reason: `content body too large: ${buffer.byteLength} bytes (cap ${MAX_HTML_BYTES.bytes} bytes)`,
+				reason: `content body too large: ${buffer.byteLength} bytes (cap ${cap.bytes} bytes)`,
 				unsupportedReason: { kind: "content-too-large", bytes: buffer.byteLength },
 				finalUrl: terminalUrl(response),
 			};
@@ -761,6 +766,18 @@ async function dispatchSupportedMedia(input: {
 			});
 		case "plain-text":
 			return parsePlainTextFromBuffer({ buffer, bodyHash, response, documentUrl });
+		case "feed": {
+			const feed = readFeed({ buffer, contentType, baseUrl: documentUrl });
+			assert(feed, "a body classified as a feed must read as one");
+			return {
+				status: "fetched",
+				mediaType: "feed",
+				html: composeFeedPage(feed),
+				etag: headerOrUndefined(response.headers, "etag"),
+				lastModified: headerOrUndefined(response.headers, "last-modified"),
+				bodyHash,
+			};
+		}
 		case "image":
 			return parseImageFromBuffer({
 				buffer,

@@ -13,7 +13,7 @@ function importErrorMessages() {
 		import_url_invalid: t("importErrors.urlInvalid"),
 		import_url_fetch_failed: t("importErrors.urlFetchFailed"),
 		import_url_unsupported: t("importErrors.urlUnsupported"),
-		import_url_too_large: t("importErrors.urlTooLarge"),
+		import_url_too_large: t("importErrors.urlTooLarge", { limit: importLimits().maxPageSize }),
 		import_url_no_links: t("importErrors.urlNoLinks"),
 	} as const;
 }

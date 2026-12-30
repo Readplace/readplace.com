@@ -6,7 +6,7 @@ import {
 	GET_ARTICLE_TOOL,
 } from "../tool-definitions";
 import type { McpServerDeps, McpRequestContext } from "../mcp-ports.types";
-import { type ToolOutputs, type ToolResult, data, toolError, NOT_AN_ARTICLE_REPLY, PENDING_REPLY, fitOneMcpResponse, notFoundResult, formatArticle } from "../tool-result";
+import { type ToolOutputs, type ToolResult, data, toolError, NOT_AN_ARTICLE_REPLY, PENDING_REPLY, GONE_REPLY, UNAVAILABLE_REPLY, fitOneMcpResponse, notFoundResult, formatArticle } from "../tool-result";
 
 export function initArticleReadTools(
 	deps: Pick<McpServerDeps, "getArticle" | "getArticleContent" | "getArticleSummary" | "getRelatedArticles">,
@@ -57,6 +57,10 @@ export function initArticleReadTools(
 					return data(NOT_AN_ARTICLE_REPLY, result);
 				case "pending":
 					return data(PENDING_REPLY, result);
+				case "gone":
+					return data(GONE_REPLY, result);
+				case "unavailable":
+					return data(UNAVAILABLE_REPLY, result);
 				case "ready":
 					return fitOneMcpResponse(data(result.content, result));
 			}

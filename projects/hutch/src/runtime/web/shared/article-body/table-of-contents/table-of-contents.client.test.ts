@@ -16,6 +16,7 @@ const HEADED_CONTENT = "<h2>Alpha</h2><p>One</p><h3>Beta</h3><p>Two</p><h2>Gamma
 function readerHtml(html: string): string {
 	const reader = renderReaderReady({
 		presentation: "article",
+		offersFeedLinks: false,
 		readerSection: TEST_READER_SECTION,
 		url: TEST_READER_URL,
 		content: articleBody(html),

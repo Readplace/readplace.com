@@ -71,6 +71,7 @@ export interface ArticleBodyInput {
 	report?: ReportArticleDialogInput;
 	readerSection: ReaderSectionInput;
 	presentation: ReaderPresentation;
+	offersFeedLinks: boolean;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -131,6 +132,7 @@ export function renderArticleBody(input: ArticleBodyInput): RenderedArticleBody 
 		now: input.now,
 		readerSection: input.readerSection,
 		presentation: input.presentation,
+		offersFeedLinks: input.offersFeedLinks,
 		highlights: input.highlights,
 	});
 

@@ -17,7 +17,7 @@ function fetchedPage(page: {
 	evaluationHtml: string;
 	wordCount: number;
 	httpStatus?: number;
-	directResourceKind?: "image" | "plain-text";
+	directResourceKind?: "image" | "plain-text" | "feed";
 	articleHtml?: string;
 	finalUrl?: string;
 }): CrawlAndFinalizeResult {
@@ -122,7 +122,7 @@ describe("deferJavascriptShells", () => {
 		await expect(crawl({ url, includeEvaluationHtml: true })).resolves.toEqual(result);
 	});
 
-	it.each<"image" | "plain-text">(["image", "plain-text"])("keeps a %s resource", async (directResourceKind) => {
+	it.each<"image" | "plain-text" | "feed">(["image", "plain-text", "feed"])("keeps a %s resource", async (directResourceKind) => {
 		const result = fetchedPage({ evaluationHtml: SHELL_HTML, wordCount: 0, directResourceKind });
 		const crawl = deferring(fakeCrawl(result));
 

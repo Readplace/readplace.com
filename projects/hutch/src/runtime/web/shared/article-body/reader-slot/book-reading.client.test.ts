@@ -167,6 +167,23 @@ describe("when a save swaps the reader", () => {
 		expect(app.window.location.search).toBe("?section=2");
 	});
 
+	it("asks for the next section of a swapped-in reader only once the page settles", () => {
+		const app = readingSection3();
+		app.requests.length = 0;
+		app.document.body.innerHTML = `<div class="article-body__content">${page(3)}</div><span data-book-continue></span>`;
+		app.place('[data-book-page="3"]', 210);
+		app.place("[data-book-continue]", 900);
+		app.afterSwap();
+		app.scroll();
+		const beforeSettle = app.requests.length;
+		app.settle();
+
+		expect({ beforeSettle, afterSettle: app.requests }).toEqual({
+			beforeSettle: 0,
+			afterSettle: [app.document.querySelector("[data-book-continue]")],
+		});
+	});
+
 	it("leaves the scroll to the page when a link opens a section the reader had not loaded", () => {
 		const app = readingSection3();
 		app.document.body.innerHTML = `<div class="article-body__content">${page(9)}</div>`;

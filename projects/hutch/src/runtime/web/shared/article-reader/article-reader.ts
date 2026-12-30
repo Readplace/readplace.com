@@ -97,6 +97,7 @@ interface PollResponseBodyInput {
 	now: Date;
 	readerSection: ReaderSectionInput;
 	presentation: ReaderPresentation;
+	offersFeedLinks: boolean;
 	highlights: PollHighlights | undefined;
 	highlightShare: HighlightShareInput | undefined;
 }
@@ -119,6 +120,7 @@ function renderPollResponseBody(input: PollResponseBodyInput): string {
 		now: input.now,
 		readerSection: input.readerSection,
 		presentation: input.presentation,
+		offersFeedLinks: input.offersFeedLinks,
 		highlights: input.highlights === undefined ? undefined : { ...input.highlights, share: input.highlightShare },
 	});
 	const highlightsRail =
@@ -421,6 +423,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				primary,
 				readerSection,
 				presentation: readerPresentationFor(articleUrl),
+				offersFeedLinks: false,
 				now: deps.now(),
 				url: destinationUrl,
 				articleId: undefined,
@@ -507,6 +510,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		return HtmlPage(renderPollResponseBody({
 			primary: "summary",
 			readerSection: params.readerSection,
+			offersFeedLinks: params.offersFeedLinks,
 			presentation: readerPresentationFor(articleUrl),
 			now: deps.now(),
 			url: destinationUrl,
@@ -582,6 +586,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		return HtmlPage(renderPollResponseBody({
 			primary: "reader",
 			readerSection: params.readerSection,
+			offersFeedLinks: params.offersFeedLinks,
 			presentation: readerPresentationFor(articleUrl),
 			now: deps.now(),
 			url: destinationUrl,

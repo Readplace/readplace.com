@@ -1,12 +1,18 @@
 import { MAX_IMPORT_FILE_BYTES, MAX_URLS_PER_IMPORT } from "@packages/domain/import-session";
+import { MAX_PAGE_BYTES } from "@packages/extract-links-from-page";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 
 const { t } = readerTranslator(hutchIntegrations);
 
-export function importLimits(): { readonly maxLinks: string; readonly maxFileSize: string } {
+function flooredMegabytes(bytes: number): string {
+	return t("byteSize.megabytes", { megabytes: Math.floor(bytes / 100_000) / 10 });
+}
+
+export function importLimits(): { readonly maxLinks: string; readonly maxFileSize: string; readonly maxPageSize: string } {
 	return {
 		maxLinks: MAX_URLS_PER_IMPORT.toLocaleString(currentReaderLocale()),
-		maxFileSize: t("byteSize.megabytes", { megabytes: Math.floor(MAX_IMPORT_FILE_BYTES / 100_000) / 10 }),
+		maxFileSize: flooredMegabytes(MAX_IMPORT_FILE_BYTES),
+		maxPageSize: flooredMegabytes(MAX_PAGE_BYTES),
 	};
 }

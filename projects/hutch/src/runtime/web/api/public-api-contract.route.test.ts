@@ -159,6 +159,19 @@ describe("the public API's documented contract", () => {
 		expect(urlsOf(found.body)).toEqual(["https://example.com/harbour"]);
 	});
 
+	it("lists a saved feed while the worker is stopped and after its crawl has failed", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const token = await createAccessToken(harness);
+		await save(harness, { token, url: "https://example.com/feed.xml" });
+
+		const whileStopped = await sirenGet(harness, { path: "/queue", token });
+		await harness.articleCrawl.markCrawlFailed({ url: "https://example.com/feed.xml", reason: "crawl-failed" });
+		const afterFailure = await sirenGet(harness, { path: "/queue", token });
+
+		expect(urlsOf(whileStopped.body)).toEqual(["https://example.com/feed.xml"]);
+		expect(urlsOf(afterFailure.body)).toEqual(["https://example.com/feed.xml"]);
+	});
+
 	it("varies the collection answer and the 303 to its current address on the same request headers", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const token = await createAccessToken(harness);
