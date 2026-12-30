@@ -464,7 +464,10 @@ describe("POST /queue/queues", () => {
 	});
 
 	it("sends the rail's create row to the cap alert without asking for a name once the reader is at the cap", async () => {
-		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		let distinctMillisecond = Date.now();
+		fixture.shared.now = () => new Date(distinctMillisecond++);
+		const harness = useApp(fixture);
 		const agent = await loginAgent(harness.server, harness.auth);
 		const slugs: string[] = [];
 		for (let index = 1; index <= READLIST_MAX_PER_USER; index += 1) {
