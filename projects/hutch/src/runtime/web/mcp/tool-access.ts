@@ -26,6 +26,10 @@ export const SAVE_TOOL_PHRASES = {
 	subject: "This link",
 } as const satisfies RefusalPhrases;
 
+export const SAVE_LINKS_PHRASES = {
+	subject: "This list of links",
+} as const satisfies RefusalPhrases;
+
 export const CREATE_HIGHLIGHT_PHRASES = {
 	subject: "This highlight",
 } as const satisfies RefusalPhrases;

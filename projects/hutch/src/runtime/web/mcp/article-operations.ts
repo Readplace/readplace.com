@@ -5,6 +5,7 @@ import type { ArticleStatus, SavedArticle } from "@packages/domain/article";
 import { viewerFor } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import type { AuthenticatedUserId } from "@packages/domain/user";
+import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
 import type {
 	FindArticlesAcrossReadlists,
 	FindArticlesByUser,
@@ -24,6 +25,7 @@ import type { ArticleRelatedResult, ArticleStatusResult, ArticleSummaryResult, M
 
 import { displayableReadTime } from "../shared/displayable-read-time";
 import type { ResolveOwnedArticle } from "./article-lookup";
+import { initFindMissingTextStatus } from "./missing-text-status";
 import type { ResolveReadlistMembership } from "./readlist-membership";
 
 interface McpArticleOperationDeps {
@@ -35,6 +37,7 @@ interface McpArticleOperationDeps {
 	findArticlesByUser: FindArticlesByUser;
 	findArticlesAcrossReadlists: FindArticlesAcrossReadlists;
 	readArticleContent: ReadArticleContent;
+	findArticleCrawlStatus: FindArticleCrawlStatus;
 	findGeneratedSummary: FindGeneratedSummary;
 	findRelatedArticles: FindRelatedArticles;
 	updateArticleStatusAcrossReadlists: UpdateArticleStatusAcrossReadlists;
@@ -133,6 +136,8 @@ export function initMcpArticleOperations(
 	| "markAsRead"
 	| "markAsUnread"
 > {
+	const findMissingTextStatus = initFindMissingTextStatus(deps);
+
 	async function projectArticle(userId: AuthenticatedUserId, article: SavedArticle) {
 		const membership = await deps.resolveReadlistMembership({ userId, urls: [article.url] });
 		const readlists = membership.get(article.url);
@@ -215,7 +220,7 @@ export function initMcpArticleOperations(
 			const { article } = owned;
 			const stored = await deps.readArticleContent({ url: article.url, viewer: viewerFor(userId) });
 			if (stored.kind === "not-an-article") return { status: "not_an_article" };
-			if (stored.kind === "missing") return { status: "pending" };
+			if (stored.kind === "missing") return { status: await findMissingTextStatus(article) };
 			await deps.recordEngagementActivity({
 				userId,
 				kind: "mcp-content",

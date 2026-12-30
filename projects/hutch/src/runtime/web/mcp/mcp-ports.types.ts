@@ -17,6 +17,7 @@ import type {
 	SortField,
 	SortOrder,
 } from "@packages/provider-contracts/article-store";
+import type { MissingTextStatus } from "./missing-text-status";
 import type { ToolAccess, } from "./tool-access";
 import type { ClaimRateLimitUnits } from "@packages/provider-contracts/rate-limit";
 import type { AllowanceNotice, RateLimitRule } from "@packages/domain/rate-limit";
@@ -36,6 +37,23 @@ type SaveLinkResult = { notice?: AllowanceNotice } & (
 		}
 	| { readonly ok: false; readonly message: string }
 	| { readonly ok: false; readonly refused: "daily-save-limit"; readonly message: string });
+
+export type SaveLinkOutcome =
+	| { readonly status: "saved" | "already_saved"; readonly id: string; readonly title: string }
+	| { readonly status: "not_saved"; readonly reason: "invalid_link" | "daily_limit" }
+	| { readonly status: "failed" };
+
+type SaveLinksResult =
+	| { readonly ok: false; readonly message: string }
+	| {
+			readonly ok: true;
+			readonly links: readonly {
+				readonly url: string;
+				readonly repeat: boolean;
+				readonly outcome: SaveLinkOutcome;
+			}[];
+			readonly notice?: AllowanceNotice;
+		};
 
 /** One saved article as the article tools expose it: metadata only (the reader
  * HTML is fetched separately by `get_article_content`). Dates are ISO strings
@@ -84,7 +102,7 @@ export type AddToReadlistResult =
 
 export type ArticleContentResult =
 	| { readonly status: "ready"; readonly content: ArticleBody }
-	| { readonly status: "pending" }
+	| { readonly status: MissingTextStatus }
 	| { readonly status: "not_an_article" }
 	| { readonly status: "not_found" };
 
@@ -169,6 +187,22 @@ export type CreateHighlightResult =
 	| { readonly status: "conflict" }
 	| { readonly status: "access_denied"; readonly message: string };
 
+export type QuoteInSavedText =
+	| { readonly status: "found"; readonly passage: string; readonly matches: number }
+	| { readonly status: "not_found" };
+
+export type FindQuotesResult =
+	| { readonly status: "not_found" }
+	| { readonly status: "not_an_article" }
+	| { readonly status: MissingTextStatus }
+	| {
+			readonly status: "ready";
+			readonly articleId: string;
+			readonly readlist: ReadlistSlug;
+			readonly title: string;
+			readonly quotes: readonly QuoteInSavedText[];
+		};
+
 export interface ListReadlistResult {
 	readonly total: number;
 	readonly page: number;
@@ -189,6 +223,11 @@ export interface McpServerDeps {
 		readlists: readonly ReadlistSlug[];
 		oauthClientId: string;
 	}) => Promise<SaveLinkResult>;
+	saveLinks: (params: {
+		userId: AuthenticatedUserId;
+		urls: readonly string[];
+		oauthClientId: string;
+	}) => Promise<SaveLinksResult>;
 	listReadlist: (params: {
 		userId: AuthenticatedUserId;
 		readlist?: ReadlistSlug;
@@ -249,6 +288,11 @@ export interface McpServerDeps {
 		note?: string;
 		textBefore?: string;
 	}) => Promise<CreateHighlightResult>;
+	findQuotes: (params: {
+		userId: AuthenticatedUserId;
+		id: string;
+		quotes: readonly string[];
+	}) => Promise<FindQuotesResult>;
 	resolveToolAccess: (userId: AuthenticatedUserId) => Promise<ToolAccess>;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	mcpCallRule: RateLimitRule;
@@ -263,6 +307,7 @@ export interface McpToolCallRecord {
 	readonly userId: AuthenticatedUserId;
 	readonly oauthClientId: string;
 	readonly submittedUrl?: string;
+	readonly linkSaves?: readonly { readonly url: string; readonly saved: boolean }[];
 	readonly sortOrder?: SortOrder;
 }
 

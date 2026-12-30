@@ -2,15 +2,17 @@ import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain/article";
 import {
 	articleDisplayMetadata,
 	MinutesSchema,
+	newSaveAttemptId,
 	ReaderArticleHashId,
 	storedArticleBody,
 	shownSummary,
 	viewerFor,
 } from "@packages/domain/article";
-import type { SavedArticle } from "@packages/domain/article";
+import type { SavedArticle, SavedBookmark } from "@packages/domain/article";
 import { destinationUrl, siteLabel } from "../test-helpers/article-fixtures";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { authenticatedUserIdFrom, type UserId } from "@packages/domain/user";
+import type { ArticleCrawl, FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
 import type {
 	FindArticleById,
 	FindArticlesAcrossReadlists,
@@ -62,6 +64,10 @@ function buildArticle(overrides: Partial<SavedArticle> = {}): SavedArticle {
 	};
 }
 
+function failedCrawl(reason: string): ArticleCrawl {
+	return { status: "failed", reason, outcomeRevision: 1 };
+}
+
 interface DepOverrides {
 	recordEngagementActivity?: RecordEngagementActivity;
 	findReadlistArticles?: FindReadlistArticles;
@@ -72,6 +78,7 @@ interface DepOverrides {
 	findArticlesByUser?: FindArticlesByUser;
 	findArticlesAcrossReadlists?: FindArticlesAcrossReadlists;
 	readArticleContent?: ReadArticleContent;
+	findArticleCrawlStatus?: FindArticleCrawlStatus;
 	findGeneratedSummary?: FindGeneratedSummary;
 	findRelatedArticles?: FindRelatedArticles;
 	updateArticleStatusAcrossReadlists?: UpdateArticleStatusAcrossReadlists;
@@ -109,6 +116,7 @@ function buildOps(overrides: DepOverrides = {}) {
 				pageSize: 20,
 			})),
 		readArticleContent: overrides.readArticleContent ?? (async () => ({ kind: "missing" })),
+		findArticleCrawlStatus: overrides.findArticleCrawlStatus ?? (async () => undefined),
 		findGeneratedSummary:
 			overrides.findGeneratedSummary ?? (async () => undefined),
 		findRelatedArticles:
@@ -546,6 +554,45 @@ describe("initMcpArticleOperations", () => {
 			expect(
 				await ops.getArticleContent({ userId, id: article.id.value }),
 			).toEqual({ status: "pending" });
+		});
+
+		const notFoundCrawl = failedCrawl(JSON.stringify({ kind: "not-found", httpStatus: 404 }));
+
+		it.each<{ state: string; bookmark?: SavedBookmark["status"]; crawl: ArticleCrawl | undefined; expected: string }>([
+			{ state: "its address was never resolved", bookmark: "exhausted", crawl: notFoundCrawl, expected: "unavailable" },
+			{ state: "its address is still being resolved", bookmark: "pending", crawl: notFoundCrawl, expected: "pending" },
+			{ state: "the site answered that it does not exist", crawl: notFoundCrawl, expected: "gone" },
+			{ state: "the site blocked the fetch", crawl: failedCrawl(JSON.stringify({ kind: "blocked", cause: "edge-block" })), expected: "unavailable" },
+			{ state: "the crawl failed for a reason nothing can read", crawl: failedCrawl("crawl failed"), expected: "unavailable" },
+			{ state: "the page is of an unsupported kind", crawl: { status: "unsupported", reason: JSON.stringify({ kind: "paywall" }) }, expected: "unavailable" },
+			{ state: "the crawl is running", crawl: { status: "pending", startedAt: "2026-12-26T00:00:00.000Z" }, expected: "pending" },
+			{ state: "the crawl finished without a stored body", crawl: { status: "ready" }, expected: "pending" },
+			{ state: "the row records no crawl", crawl: undefined, expected: "pending" },
+		])("answers $expected for a page without text when $state", async ({ bookmark, crawl, expected }) => {
+			const url = "https://example.com/a";
+			const article = buildArticle({
+				url,
+				...(bookmark ? { bookmark: { submittedUrl: url, attemptId: newSaveAttemptId(), status: bookmark } } : {}),
+			});
+			const ops = buildOps({
+				findArticleById: async () => article,
+				readArticleContent: async () => ({ kind: "missing" }),
+				findArticleCrawlStatus: async (requested) => (requested === url ? crawl : undefined),
+			});
+			expect(await ops.getArticleContent({ userId, id: article.id.value })).toEqual({ status: expected });
+		});
+
+		it("returns the stored text even when the crawl failed", async () => {
+			const article = buildArticle();
+			const ops = buildOps({
+				findArticleById: async () => article,
+				readArticleContent: async ({ url, viewer }) => storedArticleBody({ url, html: "<article>hi</article>", viewer, ownerUserId: undefined }),
+				findArticleCrawlStatus: async () => notFoundCrawl,
+			});
+			expect(await ops.getArticleContent({ userId, id: article.id.value })).toEqual({
+				status: "ready",
+				content: "<article>hi</article>",
+			});
 		});
 
 		it("returns the cleaned HTML when ready", async () => {

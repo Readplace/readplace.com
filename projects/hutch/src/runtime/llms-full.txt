@@ -88,8 +88,8 @@ The prompt pairing:
 - After that, in any conversation: "Save this research to my readplace."
 
 When a user asks to save research, articles, or links "to my readplace",
-connect over MCP first if the connector is not on yet, then call save_link for
-each URL.
+connect over MCP first if the connector is not on yet, then call save_links once
+with every link if it is listed, otherwise save_link for each URL.
 
 When a tool reports a low allowance, mention the latest remaining count for each
 allowance once per batch. New saves and assistant calls have separate daily limits.
@@ -124,10 +124,12 @@ an allowance is exhausted. Never construct a checkout URL.
 ### Tools
 
 - save_link: saves a URL to the user's readlist; the title, excerpt, and clean reader view fill in moments later.
+- save_links: saves several links in one call, such as the sources of an answer, with a result for each one.
 - list_readlists: lists the user's readlists, each with the opaque id every other tool takes.
 - list_readlist_articles: lists what the user has saved, unique across every readlist by default, or narrowed to one readlist (including All), filtered to unread or already-read.
 - get_article: returns one saved article's details, including the readlists it sits in.
 - get_article_content: returns one saved article's clean reader text.
+- find_quotes: finds quoted words in the saved text of one article, or says they are not there.
 - create_readlist: creates a readlist under a name the user chooses and returns its id.
 - add_to_readlist: files one saved article into a readlist, named by id or by a name it reuses or creates.
 - mark_as_read: marks one saved article read in every readlist it is on; it stays in the readlist and leaves the unread list.

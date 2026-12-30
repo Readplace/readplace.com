@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { CandidateIdSchema } from "@packages/article-state-types";
+import { CandidateIdSchema, type CrawlFailureReason } from "@packages/article-state-types";
 import {
 	HIGHLIGHT_NOTE_MAX_LENGTH,
 	type Highlight,
@@ -12,8 +12,9 @@ import {
 	viewerFor,
 } from "@packages/domain/article";
 import { describeRange } from "@packages/domain/article/highlight";
-import { ReadlistSlugSchema } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { authenticatedUserIdFrom } from "@packages/domain/user";
+import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { SaveArticleParams } from "@packages/provider-contracts/article-store";
 import { TEST_APP_ORIGIN } from "@packages/test-fixtures";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
@@ -61,7 +62,7 @@ function servedText(html: string, url = URL_A): string {
 	}).text;
 }
 
-function build(options: { createHighlight?: CreateReaderHighlight } = {}) {
+function build(options: { createHighlight?: CreateReaderHighlight; crawl?: ArticleCrawl } = {}) {
 	const store = initInMemoryArticleStore();
 	const highlights = initInMemoryHighlights();
 	const createReaderHighlight = initCreateReaderHighlight({
@@ -81,6 +82,7 @@ function build(options: { createHighlight?: CreateReaderHighlight } = {}) {
 				ownerUserId: await store.findItemOwner(url),
 			}),
 		readCanonicalSnapshot: store.readCanonicalSnapshot,
+		findArticleCrawlStatus: async () => options.crawl,
 		listArticleHighlights: highlights.listArticleHighlights,
 		createHighlight: options.createHighlight ?? createReaderHighlight,
 		appOrigin: TEST_APP_ORIGIN,
@@ -123,6 +125,10 @@ function seededRow(overrides: Partial<Highlight> & Pick<Highlight, "exact" | "st
 		anchorRevision: 0,
 		...overrides,
 	};
+}
+
+function failedCrawl(reason: CrawlFailureReason): ArticleCrawl {
+	return { status: "failed", reason: JSON.stringify(reason), outcomeRevision: 0 };
 }
 
 const BODY = "<p>Readplace keeps the passages you highlight.</p><p>Notes sit beside them.</p>";
@@ -249,6 +255,109 @@ describe("initMcpHighlightOperations", () => {
 				await harness.ops.listHighlights({ userId, id: ReaderArticleHashId.from(mail).value }),
 			).toEqual({ status: "not_an_article" });
 			expect(await harness.ops.listHighlights({ userId, id: ID_A })).toEqual({ status: "pending" });
+		});
+	});
+
+	describe("findQuotes", () => {
+		it("returns the passage cut from the saved text", async () => {
+			const harness = build();
+			await seedArticle(harness, { html: "<p>She said “it’s done” and left.</p><p>Nobody followed her.</p>" });
+
+			const result = await harness.ops.findQuotes({
+				userId,
+				id: ID_A,
+				quotes: [`She said "it's done"`, "and left. Nobody followed her."],
+			});
+
+			expect(result).toEqual({
+				status: "ready",
+				articleId: ID_A,
+				readlist: DEFAULT_READLIST_SLUG,
+				title: "Article",
+				quotes: [
+					{ status: "found", passage: `She said "it's done"`, matches: 1 },
+					{ status: "found", passage: "and left.\nNobody followed her.", matches: 1 },
+				],
+			});
+			expect(await rows(harness)).toEqual([]);
+		});
+
+		it("returns the first place and the count of a repeat", async () => {
+			const harness = build();
+			await seedArticle(harness, { html: "<p>Read it</p><p>later.</p><p>Read it later. Read it later.</p>" });
+
+			const result = await harness.ops.findQuotes({ userId, id: ID_A, quotes: ["Read it later."] });
+
+			assert(result.status === "ready");
+			expect(result.quotes).toEqual([{ status: "found", passage: "Read it\nlater.", matches: 3 }]);
+		});
+
+		it("answers not_found for one absent quote only", async () => {
+			const harness = build();
+			await seedArticle(harness, { html: BODY });
+
+			const result = await harness.ops.findQuotes({
+				userId,
+				id: ID_A,
+				quotes: ["keeps the passages", "words nobody wrote", "Notes sit beside them."],
+			});
+
+			assert(result.status === "ready");
+			expect(result.quotes).toEqual([
+				{ status: "found", passage: "keeps the passages", matches: 1 },
+				{ status: "not_found" },
+				{ status: "found", passage: "Notes sit beside them.", matches: 1 },
+			]);
+		});
+
+		it("compares the whole of a quote copied with its tags over the end of a div", async () => {
+			const harness = build();
+			await seedArticle(harness, { html: "<div><p>The moon pulls the sea.</p></div><div><p>The sun pulls less.</p></div>" });
+
+			const result = await harness.ops.findQuotes({
+				userId,
+				id: ID_A,
+				quotes: [
+					"The moon pulls the sea.</p></div><div><p>The sun pulls less.",
+					"The moon pulls the sea.</p></div><div><p>The wind makes the tides.",
+				],
+			});
+
+			assert(result.status === "ready");
+			expect(result.quotes).toEqual([
+				{ status: "found", passage: "The moon pulls the sea.\nThe sun pulls less.", matches: 1 },
+				{ status: "not_found" },
+			]);
+		});
+
+		it("answers unavailable for an image-only body", async () => {
+			const harness = build();
+			await seedArticle(harness, { html: '<p><img src="https://cdn.example.com/tide.png" alt="A tide chart"></p>' });
+
+			expect(await harness.ops.findQuotes({ userId, id: ID_A, quotes: ["A tide chart"] })).toEqual({ status: "unavailable" });
+		});
+
+		it.each<{ state: string; crawl: ArticleCrawl; expected: string }>([
+			{ state: "is still running", crawl: { status: "pending", startedAt: "2026-12-26T00:00:00.000Z" }, expected: "pending" },
+			{ state: "was blocked", crawl: failedCrawl({ kind: "blocked", cause: "edge-block" }), expected: "unavailable" },
+			{ state: "found no such page", crawl: failedCrawl({ kind: "not-found", httpStatus: 404 }), expected: "gone" },
+		])("answers $expected for an article without text whose crawl $state", async ({ crawl, expected }) => {
+			const harness = build({ crawl });
+			await harness.store.saveArticle(saveParams());
+
+			expect(await harness.ops.findQuotes({ userId, id: ID_A, quotes: ["a passage"] })).toEqual({ status: expected });
+		});
+
+		it("answers not_an_article for a webmail page, and not_found for an unknown id and for another reader's article", async () => {
+			const harness = build();
+			const mail = "https://mail.google.com/mail/u/0/";
+			await harness.store.saveArticle(saveParams(mail));
+			await seedArticle(harness, { html: BODY });
+			const quotes = ["keeps the passages"];
+
+			expect(await harness.ops.findQuotes({ userId, id: ReaderArticleHashId.from(mail).value, quotes })).toEqual({ status: "not_an_article" });
+			expect(await harness.ops.findQuotes({ userId, id: "unknown", quotes })).toEqual({ status: "not_found" });
+			expect(await harness.ops.findQuotes({ userId: otherUserId, id: ID_A, quotes })).toEqual({ status: "not_found" });
 		});
 	});
 
@@ -555,6 +664,7 @@ describe("initMcpHighlightOperations", () => {
 
 		it.each([
 			["a quote on adjacent block tags", "<p>First block.</p><p>Second block.</p>", "<p>First block.</p><p>Second block.</p>", "First block.\nSecond block."],
+			["a quote over the end of a div", "<div><p>First block.</p></div><div><p>Second block.</p></div>", "First block.</p></div><div><p>Second block.", "First block.\nSecond block."],
 			["a line break inside a quote", "<p>line one<br>line two</p>", "line one<br>line two", "line one\nline two"],
 			["a literal angle bracket", "<p>if a&lt;b then c&gt;d</p>", "if a<b then c>d", "if a<b then c>d"],
 		])("stores the served passage for %s", async (_label, html, quote, exact) => {

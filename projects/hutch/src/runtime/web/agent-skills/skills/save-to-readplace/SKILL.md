@@ -57,10 +57,12 @@ The prompt pairing to give a user:
 Once connected, these are the operations:
 
 - save_link: saves a URL to the user's readlist; the title, excerpt, and clean reader view fill in moments later.
+- save_links: saves several links in one call, such as the sources of an answer, with a result for each one.
 - list_readlists: lists the user's readlists, each with the opaque id every other tool takes.
 - list_readlist_articles: lists what the user has saved, unique across every readlist by default, or narrowed to one readlist (including All), filtered to unread or already-read.
 - get_article: returns one saved article's details, including the readlists it sits in.
 - get_article_content: returns one saved article's clean reader text.
+- find_quotes: finds quoted words in the saved text of one article, or says they are not there.
 - create_readlist: creates a readlist under a name the user chooses and returns its id.
 - add_to_readlist: files one saved article into a readlist, named by id or by a name it reuses or creates.
 - mark_as_read: marks one saved article read in every readlist it is on; it stays in the readlist and leaves the unread list.
@@ -77,9 +79,11 @@ an allowance is exhausted. Never construct a checkout URL.
 
 Call list_readlists to discover readlist names and ids. Pass its ids unchanged:
 use readlist to list one readlist, or readlists to save_link to file a new save
-into several. Every save also lands in All. All is a readlist of its own, so an
-article removed from All can still belong to another readlist. Article results
-include their current readlist memberships.
+into several. Every save also lands in All. To save several links, such as the
+sources of an answer, call save_links once if it is listed, otherwise save_link
+for each. All is a readlist of its own, so an article removed from All can still
+belong to another readlist. Article results include their current readlist
+memberships.
 
 Saved-article results expose `url` for the user's private Readplace reader.
 Always link `url` when showing or recommending an article.

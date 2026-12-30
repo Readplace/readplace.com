@@ -10,6 +10,8 @@ import {
 	CreateHighlightArgs,
 	CREATE_HIGHLIGHT_TOOL,
 	DELETE_ARTICLE_LEGACY_NAME,
+	FIND_QUOTES_TOOL,
+	FindQuotesArgs,
 	LIST_HIGHLIGHTS_TOOL,
 	LIST_READLISTS_TOOL,
 	LIST_READLIST_ARTICLES_LEGACY_NAME,
@@ -23,8 +25,10 @@ import {
 	ListReadlistArticlesArgs,
 	MARK_AS_READ_TOOL,
 	MARK_AS_UNREAD_TOOL,
+	SAVE_LINKS_TOOL,
 	SAVE_LINK_TOOL,
 	SaveLinkArgs,
+	SaveLinksArgs,
 	TOOL_DEFINITIONS,
 } from "./tool-definitions";
 
@@ -32,10 +36,12 @@ describe("MCP tool definitions", () => {
 	it("exposes the save, list, by-id read and status-write tools, the app-only delete and the highlight tools", () => {
 		expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
 			"save_link",
+			"save_links",
 			"list_readlists",
 			"list_readlist_articles",
 			"get_article",
 			"get_article_content",
+			"find_quotes",
 			"create_readlist",
 			"add_to_readlist",
 			"mark_as_read",
@@ -65,10 +71,14 @@ describe("MCP tool definitions", () => {
 	});
 
 	it("annotates every tool with its read/write and reach hints", () => {
-		expect(SAVE_LINK_TOOL.annotations).toMatchObject({
-			readOnlyHint: false,
-			openWorldHint: true,
-		});
+		for (const tool of [SAVE_LINK_TOOL, SAVE_LINKS_TOOL]) {
+			expect(tool.annotations).toEqual({
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			});
+		}
 		for (const tool of [
 			CREATE_READLIST_TOOL,
 			ADD_TO_READLIST_TOOL,
@@ -85,6 +95,7 @@ describe("MCP tool definitions", () => {
 			LIST_READLIST_ARTICLES_TOOL,
 			GET_ARTICLE_TOOL,
 			GET_ARTICLE_CONTENT_TOOL,
+			FIND_QUOTES_TOOL,
 		]) {
 			expect(tool.annotations).toMatchObject({
 				readOnlyHint: true,
@@ -294,7 +305,13 @@ describe("MCP tool definitions", () => {
 				SaveLinkArgs.parse({ url: "https://example.com/", userId: "victim" }),
 			).not.toHaveProperty("userId");
 			expect(
+				SaveLinksArgs.parse({ urls: ["https://example.com/"], userId: "victim" }),
+			).not.toHaveProperty("userId");
+			expect(
 				CreateHighlightArgs.parse({ id: "abc", quote: "a passage", userId: "victim" }),
+			).not.toHaveProperty("userId");
+			expect(
+				FindQuotesArgs.parse({ id: "abc", quotes: ["a passage"], userId: "victim" }),
 			).not.toHaveProperty("userId");
 		});
 	});

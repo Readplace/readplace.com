@@ -5,18 +5,21 @@ import {
 	type StoredHighlightState,
 	viewerFor,
 } from "@packages/domain/article";
+import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
 import type { ReadArticleContent } from "@packages/provider-contracts/article-store";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { ListArticleHighlights } from "@packages/provider-contracts/highlights";
 import { initCreateHighlightByQuote } from "../shared/article-body/highlights/create-highlight-by-quote";
 import type { CreateReaderHighlight } from "../shared/article-body/highlights/create-reader-highlight";
+import { locateQuoteInText } from "../shared/article-body/highlights/locate-quote-in-text";
 import {
 	prepareReaderContent,
 	WHOLE_DOCUMENT_SECTION,
 } from "../shared/article-body/reader-slot/reader-content";
 import { readerPresentationFor } from "../shared/article-body/reader-slot/reader-presentation";
 import type { ResolveOwnedArticle } from "./article-lookup";
-import type { McpHighlight, McpServerDeps } from "./mcp-ports.types";
+import type { McpHighlight, McpServerDeps, QuoteInSavedText } from "./mcp-ports.types";
+import { initFindMissingTextStatus } from "./missing-text-status";
 
 function justWritten(highlight: Highlight): { highlight: Highlight; shown: StoredHighlightState } {
 	return { highlight, shown: { state: "anchored", edited: false, quote: highlight.exact } };
@@ -35,14 +38,26 @@ function toMcpHighlight(params: { highlight: Highlight; shown: StoredHighlightSt
 	};
 }
 
+function quoteInSavedText({ text, quote }: { text: string; quote: string }): QuoteInSavedText {
+	const located = locateQuoteInText({ text, quote });
+	if (located.status === "not-found") return { status: "not_found" };
+	return {
+		status: "found",
+		passage: text.slice(located.start, located.end),
+		matches: located.status === "ambiguous" ? located.matches : 1,
+	};
+}
+
 export function initMcpHighlightOperations(deps: {
 	resolveOwnedArticle: ResolveOwnedArticle;
 	readArticleContent: ReadArticleContent;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
+	findArticleCrawlStatus: FindArticleCrawlStatus;
 	listArticleHighlights: ListArticleHighlights;
 	createHighlight: CreateReaderHighlight;
 	appOrigin: string;
-}): Pick<McpServerDeps, "listHighlights" | "createHighlight"> {
+}): Pick<McpServerDeps, "findQuotes" | "listHighlights" | "createHighlight"> {
+	const findMissingTextStatus = initFindMissingTextStatus(deps);
 	const createHighlightByQuote = initCreateHighlightByQuote({
 		readArticleContent: deps.readArticleContent,
 		readCanonicalSnapshot: deps.readCanonicalSnapshot,
@@ -50,6 +65,30 @@ export function initMcpHighlightOperations(deps: {
 		appOrigin: deps.appOrigin,
 	});
 	return {
+		findQuotes: async ({ userId, id, quotes }) => {
+			const owned = await deps.resolveOwnedArticle({ userId, id });
+			if (!owned) return { status: "not_found" };
+			const { article, readlist } = owned;
+			const stored = await deps.readArticleContent({ url: article.url, viewer: viewerFor(userId) });
+			if (stored.kind === "not-an-article") return { status: "not_an_article" };
+			if (stored.kind === "missing") return { status: await findMissingTextStatus(article) };
+			const { text } = prepareReaderContent({
+				content: stored.body,
+				appOrigin: deps.appOrigin,
+				url: article.url,
+				presentation: readerPresentationFor(article.url),
+				section: WHOLE_DOCUMENT_SECTION,
+			});
+			if (text.trim() === "") return { status: "unavailable" };
+			return {
+				status: "ready",
+				articleId: article.id.value,
+				readlist,
+				title: article.metadata.title,
+				quotes: quotes.map((quote) => quoteInSavedText({ text, quote })),
+			};
+		},
+
 		listHighlights: async ({ userId, id }) => {
 			const owned = await deps.resolveOwnedArticle({ userId, id });
 			if (!owned) return { status: "not_found" };
