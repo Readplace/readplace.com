@@ -333,7 +333,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("that may lead to it. Your place in an article is deleted when you reach the end, when you remove the article from the last readlist that holds it, even if you later restore it, and with your account. Server logs are kept for 30 days,");
+		expect(response.text).toContain("that may lead to it. Your place in an article is deleted when you reach the end, when you remove the article from the last readlist that holds it, even if you later restore it, and with your account. It is kept when you choose Doesn't fit for a link on a newsletter's page in your Readplace inbox, even if that takes the article out of its last readlist. Server logs are kept for 30 days,");
 	});
 
 	it("says highlights, notes and the source email's details are deleted with the article and with the account", async () => {
