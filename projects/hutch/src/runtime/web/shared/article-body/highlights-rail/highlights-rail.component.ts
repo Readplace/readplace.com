@@ -12,7 +12,6 @@ import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover, toAbsoluteDate } from "@packages/web-shell";
 import {
 	type HighlightFormScope,
-	type HighlightFormTarget,
 	highlightFormUrl,
 	highlightNoteEditPopoverId,
 	pushesHistory,
@@ -30,10 +29,6 @@ const HIGHLIGHTS_RAIL_TEMPLATE = readFileSync(
 );
 
 const DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{url}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none"{{#unless pushesHistory}} hx-push-url="false"{{/unless}} hx-disabled-elt="find button">
-	<button class="btn btn--primary" type="submit" data-test-action="highlight-delete-confirm" autofocus>{{t "articleBody.highlightsRail.deleteHighlight"}}</button>
-</form>`;
-
-const LOCAL_DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="dialog" data-highlight-local="delete" data-highlight-local-id="{{highlightId}}">
 	<button class="btn btn--primary" type="submit" data-test-action="highlight-delete-confirm" autofocus>{{t "articleBody.highlightsRail.deleteHighlight"}}</button>
 </form>`;
 
@@ -100,19 +95,17 @@ function highlightDeleteUrl(input: { highlightId: HighlightId; scope: HighlightF
 	});
 }
 
-function deleteConfirmActions(input: { highlightId: HighlightId; target: HighlightFormTarget }): string {
-	const { highlightId, target } = input;
-	if (target.kind === "local") return render(LOCAL_DELETE_ACTIONS_TEMPLATE, { highlightId });
+function deleteConfirmActions(input: { highlightId: HighlightId; scope: HighlightFormScope }): string {
 	return render(DELETE_ACTIONS_TEMPLATE, {
-		url: highlightDeleteUrl({ highlightId, scope: target.scope }),
-		pushesHistory: pushesHistory(target.scope),
+		url: highlightDeleteUrl(input),
+		pushesHistory: pushesHistory(input.scope),
 	});
 }
 
 export function renderHighlightDeleteConfirm(input: {
 	highlightId: HighlightId;
 	note: string | undefined;
-	target: HighlightFormTarget;
+	scope: HighlightFormScope;
 }): string {
 	return renderConfirmPopover({
 		id: highlightDeletePopoverId(input.highlightId),
@@ -130,7 +123,6 @@ export function renderHighlightDeleteConfirm(input: {
 
 function editView(input: { highlight: Highlight; scope: HighlightFormScope; noteOpen: boolean }) {
 	const { highlight } = input;
-	const target: HighlightFormTarget = { kind: "server", scope: input.scope };
 	const noteInput = {
 		highlightId: highlight.highlightId,
 		note: highlight.note,
@@ -144,14 +136,14 @@ function editView(input: { highlight: Highlight; scope: HighlightFormScope; note
 				? t("articleBody.highlightsRail.addNote")
 				: t("articleBody.highlightsRail.editNote"),
 		notePopoverId: highlightNoteEditPopoverId(highlight.highlightId),
-		noteDialogHtml: renderHighlightNoteEditDialog({ ...noteInput, target }),
+		noteDialogHtml: renderHighlightNoteEditDialog({ ...noteInput, scope: input.scope }),
 		noteOpen: input.noteOpen,
 		noteFallbackHtml: renderHighlightNoteFallbackForm({ ...noteInput, scope: input.scope, open: input.noteOpen }),
 		noteDeleteHtml:
 			highlight.note === undefined
 				? undefined
-				: renderHighlightNoteDeleteForm({ highlightId: highlight.highlightId, target }),
-		popoverHtml: renderHighlightDeleteConfirm({ ...noteInput, target }),
+				: renderHighlightNoteDeleteForm({ highlightId: highlight.highlightId, scope: input.scope }),
+		popoverHtml: renderHighlightDeleteConfirm({ ...noteInput, scope: input.scope }),
 	};
 }
 

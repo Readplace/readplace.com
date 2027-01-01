@@ -5,7 +5,7 @@ tldr: "Highlight and Add note appear when text is selected in the reader on the 
 excerpt: "Highlights and notes in the reader, kept on their passage when the article is fetched again."
 slug: "highlights-and-notes-stay-on-their-passage"
 date: "2026-11-09"
-lastModified: "2026-12-26"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "highlights, notes, annotations, reader, recrawl, re-anchoring, markdown, EPUB, account export, MCP tools"
 tags: ["changelog"]
@@ -24,7 +24,7 @@ Each row in the rail shows the quote, its note when it has one, a Jump link to t
 
 A new selection that overlaps or touches an existing highlight merges into it, and the notes are joined, as long as the result stays within 8,191 characters. Past that, the two sit side by side, and a long selection is kept as several highlights back to back. A note is capped at 8,191 characters.
 
-Creating a highlight in your readlist has the same gate as saving a link: a signed-in account with write access. On a public `/view` page, a visitor with no account can keep [up to 5 highlights](/blog/highlight-a-shared-article-without-an-account?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-highlight-a-shared-article-without-an-account) in that browser alone.
+Creating a highlight in your readlist has the same gate as saving a link: a signed-in account with write access. From November 2026 to January 2027, a visitor with no account could also keep [up to 5 highlights](/blog/highlight-a-shared-article-without-an-account?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-highlight-a-shared-article-without-an-account) on a public `/view` page, in that browser alone.
 
 ## On a phone and inside the iPhone app
 

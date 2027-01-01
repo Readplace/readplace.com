@@ -1105,7 +1105,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 	widgets.push(
 		...Object.values(ANALYTICS_METRIC_FILTERS).map((filter, index) => ({
 			type: "metric",
-			x: index * 8, y: 374, width: 8, height: 4,
+			x: index * 8, y: 366, width: 8, height: 4,
 			properties: {
 				region,
 				title: filter.widgetTitle,
@@ -1305,31 +1305,15 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 	widgets.push(
 		logWidget({
 			region,
-			title: "Logged-out highlights: kept, limit reached, handed over, claimed",
-			logGroupNames: analyticsSource,
-			query: [
-				`filter stream = "${STREAMS.analytics}" and event in ["${ANALYTICS_EVENTS.viewHighlight}","${ANALYTICS_EVENTS.viewHighlightsHandedOver}","${ANALYTICS_EVENTS.viewHighlightsClaimed}"]`,
-				...exclude,
-				"| stats count(*) as events, sum(highlights) as handedOver, sum(created) as created, sum(dropped) as dropped by event, action, bin(1d)",
-			].join(" "),
-			x: 0, y: 350, width: 24, height: 8,
-			view: "table",
-		}),
-	);
-
-	widgets.push(
-		logWidget({
-			region,
 			title: "Highlights copied per day, by surface",
 			logGroupNames: analyticsSource,
 			query: [
-				"fields @timestamp, event, action, surface",
-				`| filter stream = "${STREAMS.analytics}" and (event = "${ANALYTICS_EVENTS.highlightCopied}" or (event = "${ANALYTICS_EVENTS.viewHighlight}" and action = "copied"))`,
+				"fields @timestamp, surface",
+				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.highlightCopied}"`,
 				...exclude,
-				'| fields coalesce(surface, "view") as copiedOn',
-				"| stats count(*) as copied by copiedOn, bin(1d)",
+				"| stats count(*) as copied by surface, bin(1d)",
 			].join(" "),
-			x: 0, y: 358, width: 12, height: 8,
+			x: 0, y: 350, width: 12, height: 8,
 			view: "timeSeries",
 		}),
 	);
@@ -1345,7 +1329,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 				...exclude,
 				"| stats count(*) as shared by method, bin(1d)",
 			].join(" "),
-			x: 12, y: 358, width: 12, height: 8,
+			x: 12, y: 350, width: 12, height: 8,
 			view: "timeSeries",
 		}),
 	);
@@ -1374,7 +1358,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 				"| filter ispresent(creative)",
 				"| stats count(*) as visitors, sum(submitted) as submissions, sum(ready) as singles_ready, sum(book_started) as books_started, sum(downloaded) as singles_downloaded, sum(book_downloaded) as books_downloaded, sum(downloaded + book_downloaded > 0) as downloaders by creative",
 			].join(" "),
-			x: 0, y: 366, width: 12, height: 8,
+			x: 0, y: 358, width: 12, height: 8,
 			view: "table",
 		}),
 		logWidget({
@@ -1396,7 +1380,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 				"| filter ispresent(creative)",
 				"| stats count(*) as visitors, sum(signed_up) as registrations, sum(active) as activated_visitors, sum(paid) as paying_visitors by creative",
 			].join(" "),
-			x: 12, y: 366, width: 12, height: 8,
+			x: 12, y: 358, width: 12, height: 8,
 			view: "table",
 		}),
 	);

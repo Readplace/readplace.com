@@ -145,7 +145,6 @@ import type { UserId } from "@packages/domain/user";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import { initReportReadlistCap } from "../observability/readlist-cap";
 import type { ReadlistCapApproachedLine } from "../observability/events";
-import { initDynamoDbPendingViewHighlights } from "./pending-view-highlights/dynamodb-pending-view-highlights";
 import type { PublishCancelSubscriptionCommand, PublishCheckUnreadSaves, PublishComputeRelatedPasses, PublishComputeRelatedPastReads, PublishDeleteAccountCommand, PublishExportUserDataCommand, PublishLinkDequeued, PublishLinkQueued, PublishLinkSaved, PublishQueueEntryCreated, PublishRecrawlLinkInitiated, PublishRemoveMyContent, PublishResolveArticleOnView, PublishSaveAnonymousLink, PublishSaveLinkRawHtmlCommand, PublishSaveLinkRawPdfCommand, PublishStaleCheckRequested, PublishSubmitLink, PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
 import type { PublishMediaUploadCommitted, PublishMediaUploadStaged } from "@packages/domain";
 
@@ -623,7 +622,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 		readArticleImage,
 		importSessionStore,
 		savePrivateItem,
-		...initDynamoDbPendingViewHighlights({ client, tableName: tables.pendingViewHighlights, now: () => new Date() }),
 		markMediaUploadCommitted,
 		...anonymousMediaUpload,
 		mintMediaPendingPost,

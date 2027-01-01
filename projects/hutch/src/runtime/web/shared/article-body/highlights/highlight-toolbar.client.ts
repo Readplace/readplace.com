@@ -33,7 +33,6 @@ export const POINTER_SETTLE_MS = 10;
 
 const CONTENT_SELECTOR = ".article-body__content";
 const TOOLBAR_SELECTOR = "[data-highlight-toolbar]";
-const FLOOR_SELECTOR = "[data-highlight-toolbar-floor]";
 const BUTTON_SELECTOR = "[data-highlight-toolbar-button]";
 const FORM_SELECTOR = "[data-highlight-create-form]";
 const NOTE_INPUT_SELECTOR = "textarea";
@@ -42,7 +41,6 @@ const PASSAGE_REFUSAL = "passage";
 const JUMP_SELECTOR = "[data-highlight-jump]";
 const OPENED_URL_ATTRIBUTE = "data-highlight-opened-url";
 const OWNED_ATTRIBUTE = "data-highlight-toolbar-owned";
-const LOCAL_FORM_ATTRIBUTE = "data-highlight-local";
 
 interface ToolbarViewport extends PlacementViewport {
 	addEventListener(type: "scroll" | "resize", listener: () => void): void;
@@ -148,7 +146,6 @@ function startToolbar(input: {
 					rects: deps.rectsOf(range),
 					toolbar: panel,
 					viewport: visible,
-					floorTop: document.querySelector(FLOOR_SELECTOR)?.getBoundingClientRect().top,
 				})
 			: placeClearOfPassage({
 					gap: TOOLBAR_GAP_PX,
@@ -251,7 +248,7 @@ function startToolbar(input: {
 		if (filled === undefined) return;
 		const { form, passage } = filled;
 		const attempt = markAttempt({ form, save: input.save });
-		if (plainCreate && !form.hasAttribute(LOCAL_FORM_ATTRIBUTE)) {
+		if (plainCreate) {
 			pendingHighlights.begin({ form, range: input.range, passage, attempt, retried: input.save.kind === "recovery" });
 		}
 		form.requestSubmit();

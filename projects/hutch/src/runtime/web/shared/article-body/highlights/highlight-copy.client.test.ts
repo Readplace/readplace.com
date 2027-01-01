@@ -6,7 +6,7 @@ import { renderHighlightCopyStatus } from "../highlights-rail/highlight-copy-sta
 import { renderHighlightsRail } from "../highlights-rail/highlights-rail.component";
 import { COPY_FAILED_CLASS, COPY_STATUS_RESET_MS, RAIL_COPY_STATUS_CLEAR_MS } from "./highlight-copy.client";
 import { initHighlightCopy } from "./highlight-toolbar.client";
-import { renderHighlightToolbar, renderLocalHighlightToolbar } from "./highlight-toolbar.component";
+import { renderHighlightToolbar } from "./highlight-toolbar.component";
 import { TOUCH_ATTRIBUTE } from "./selection-mode.client";
 
 const HIGHLIGHT_ID = HighlightIdSchema.parse("66666666-6666-4666-8666-666666666666");
@@ -225,22 +225,6 @@ describe("initHighlightCopy", () => {
 
 		expect(h.status()).not.toBe(stale);
 		expect(h.shown()).toEqual({ status: COPIED, hidden: false, announced: COPIED });
-	});
-
-	it("beacons the public event route with the copied action on /view", async () => {
-		const fake = clipboardThat("grants");
-		const h = page({
-			fake,
-			toolbarHtml: renderLocalHighlightToolbar({
-				openedUrl: "/view/highlights/event",
-				copiedUrl: "/view/highlights/event?action=copied",
-			}),
-		});
-
-		h.copyItem().click();
-		await fake.settled();
-
-		expect(h.beacons).toEqual([`/view/highlights/event?action=copied&highlight=${HIGHLIGHT_ID}&origin=panel`]);
 	});
 
 	it("offers nothing where the clipboard API is absent", () => {

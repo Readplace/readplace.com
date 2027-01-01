@@ -22,7 +22,6 @@ function noteForm(
 			answersInPlace: true,
 			pushesHistory: true,
 			autofocus: true,
-			local: undefined,
 			noteEditor: true,
 			...overrides,
 		})}</div>`,

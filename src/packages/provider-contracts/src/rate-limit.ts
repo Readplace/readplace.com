@@ -25,8 +25,7 @@ export type RateLimitBucket =
 	| "stale-check-account"
 	| "stale-check-ip"
 	| "export"
-	| "signup-created"
-	| "view-highlights-keep";
+	| "signup-created";
 
 /**
  * Atomically count one request against `(bucket, key)` for the rule's current

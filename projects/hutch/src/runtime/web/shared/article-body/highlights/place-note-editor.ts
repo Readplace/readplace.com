@@ -159,7 +159,6 @@ function sheet(input: {
 	const docked = dockToViewportBottom({
 		toolbar: { width: editor.width, height },
 		viewport,
-		floorTop: undefined,
 	});
 	const space = {
 		top: visibleSpan(scene).top,

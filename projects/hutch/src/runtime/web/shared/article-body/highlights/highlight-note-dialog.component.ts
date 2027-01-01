@@ -13,7 +13,6 @@ import {
 } from "../../../pages/readlist/readlist.url";
 import {
 	HIGHLIGHT_NOTE_FIELD,
-	type HighlightNoteFormLocal,
 	type HighlightNoteRefusal,
 	renderHighlightNoteForm,
 } from "./highlight-note-form.component";
@@ -35,10 +34,6 @@ const DELETE_FORM_TEMPLATE = `<form class="highlight-note__delete-form" id="{{id
 	<button class="btn btn--destructive btn--s" type="submit" data-test-action="highlight-note-delete">{{t "articleBody.highlightNote.delete"}}</button>
 </form>`;
 
-const LOCAL_DELETE_FORM_TEMPLATE = `<form class="highlight-note__delete-form" id="{{id}}" method="dialog" data-highlight-local="delete-note" data-highlight-local-id="{{highlightId}}">
-	<button class="btn btn--destructive btn--s" type="submit" data-test-action="highlight-note-delete">{{t "articleBody.highlightNote.delete"}}</button>
-</form>`;
-
 const DELETE_TRIGGER_TEMPLATES = {
 	dialog: `<button class="btn btn--destructive" type="submit" form="{{formId}}" data-test-action="highlight-note-delete">{{t "articleBody.highlightNote.delete"}}</button>`,
 	panel: `<button class="menu__item" type="submit" form="{{formId}}" data-test-action="highlight-panel-note-delete">{{icon "x"}}{{t "articleBody.highlightNote.delete"}}</button>`,
@@ -56,8 +51,6 @@ export function highlightScopeInSection({ scope, section }: { scope: HighlightFo
 		readlist: [...scope.readlist.filter(([name]) => name !== "section"), ["section", String(section)]],
 	};
 }
-
-export type HighlightFormTarget = { kind: "server"; scope: HighlightFormScope } | { kind: "local" };
 
 export function highlightFormUrl(input: {
 	scope: HighlightFormScope;
@@ -98,15 +91,13 @@ function highlightNoteDeleteFormId(highlightId: HighlightId): string {
 
 export function renderHighlightNoteDeleteForm(input: {
 	highlightId: HighlightId;
-	target: HighlightFormTarget;
+	scope: HighlightFormScope;
 }): string {
-	const { highlightId, target } = input;
-	const id = highlightNoteDeleteFormId(highlightId);
-	if (target.kind === "local") return render(LOCAL_DELETE_FORM_TEMPLATE, { id, highlightId });
+	const { highlightId, scope } = input;
 	return render(DELETE_FORM_TEMPLATE, {
-		id,
-		action: highlightNoteUrl({ highlightId, scope: target.scope, content: "delete-note" }),
-		pushesHistory: pushesHistory(target.scope),
+		id: highlightNoteDeleteFormId(highlightId),
+		action: highlightNoteUrl({ highlightId, scope, content: "delete-note" }),
+		pushesHistory: pushesHistory(scope),
 		field: HIGHLIGHT_NOTE_FIELD,
 	});
 }
@@ -139,17 +130,15 @@ export function renderHighlightNoteCreateForm(input: {
 		inputId: "note-highlight-input",
 		answersInPlace: true,
 		pushesHistory: true,
-		local: undefined,
 		noteEditor: true,
 	});
 }
 
 export function renderHighlightNoteDialog(input: {
-	target: HighlightFormTarget;
+	scope: HighlightFormScope;
 	hiddenFields: readonly { name: string; value: string }[];
 	autofocus: boolean;
 }): string {
-	const { target } = input;
 	return renderConfirmPopover({
 		id: HIGHLIGHT_NOTE_DIALOG_ID,
 		key: "highlight-note",
@@ -157,54 +146,24 @@ export function renderHighlightNoteDialog(input: {
 		title: addTitle(),
 		body: "",
 		placement: "beside-passage",
-		actionsHtml: target.kind === "server"
-			? renderHighlightNoteCreateForm({
-				action: highlightFormUrl({
-					scope: target.scope,
-					path: "/highlights",
-					source: "highlight-toolbar",
-					content: "save-note",
-				}),
-				hiddenFields: input.hiddenFields,
-				value: "",
-				autofocus: input.autofocus,
-			})
-			: renderHighlightNoteForm({
-				popoverId: HIGHLIGHT_NOTE_DIALOG_ID,
-				key: "highlight-note",
-				inputId: "note-highlight-input",
-				action: "",
-				value: "",
-				hiddenFields: input.hiddenFields,
-				answersInPlace: false,
-				pushesHistory: false,
-				autofocus: input.autofocus,
-				local: { action: "create" },
-				noteEditor: true,
+		actionsHtml: renderHighlightNoteCreateForm({
+			action: highlightFormUrl({
+				scope: input.scope,
+				path: "/highlights",
+				source: "highlight-toolbar",
+				content: "save-note",
 			}),
+			hiddenFields: input.hiddenFields,
+			value: "",
+			autofocus: input.autofocus,
+		}),
 	});
-}
-
-function editFormTarget(input: { highlightId: HighlightId; target: HighlightFormTarget }): {
-	action: string;
-	pushesHistory: boolean;
-	local: HighlightNoteFormLocal | undefined;
-} {
-	const { highlightId, target } = input;
-	if (target.kind === "local") {
-		return { action: "", pushesHistory: false, local: { action: "note", highlightId } };
-	}
-	return {
-		action: highlightNoteUrl({ highlightId, scope: target.scope, content: "edit-note" }),
-		pushesHistory: pushesHistory(target.scope),
-		local: undefined,
-	};
 }
 
 export function renderHighlightNoteEditDialog(input: {
 	highlightId: HighlightId;
 	note?: string;
-	target: HighlightFormTarget;
+	scope: HighlightFormScope;
 }): string {
 	const popoverId = highlightNoteEditPopoverId(input.highlightId);
 	return renderConfirmPopover({
@@ -218,7 +177,8 @@ export function renderHighlightNoteEditDialog(input: {
 			popoverId,
 			key: "highlight-note-edit",
 			inputId: `${popoverId}-input`,
-			...editFormTarget(input),
+			action: highlightNoteUrl({ highlightId: input.highlightId, scope: input.scope, content: "edit-note" }),
+			pushesHistory: pushesHistory(input.scope),
 			value: input.note ?? "",
 			hiddenFields: [],
 			answersInPlace: false,
@@ -247,7 +207,6 @@ export function renderHighlightNoteFallbackForm(input: {
 		answersInPlace: false,
 		pushesHistory: pushesHistory(input.scope),
 		autofocus: input.open,
-		local: undefined,
 		noteEditor: false,
 	});
 }

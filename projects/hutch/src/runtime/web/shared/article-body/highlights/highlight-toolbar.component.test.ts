@@ -1,6 +1,5 @@
 import { JSDOM } from "jsdom";
-import assert from "node:assert/strict";
-import { renderHighlightToolbar, renderLocalHighlightToolbar } from "./highlight-toolbar.component";
+import { renderHighlightToolbar } from "./highlight-toolbar.component";
 
 function toolbarDocument(
 	scope: Parameters<typeof renderHighlightToolbar>[0]["scope"] = {
@@ -47,12 +46,6 @@ describe("renderHighlightToolbar", () => {
 		expect(hint?.textContent).toBe("Touch and hold a word to select it.");
 		expect(done?.textContent).toBe("Done");
 		expect(Array.from(done?.classList ?? [])).toEqual(["btn", "btn--neutral", "btn--s"]);
-	});
-
-	it("renders the selecting bar on the logged-out reader too", () => {
-		const doc = new JSDOM(renderLocalHighlightToolbar({ openedUrl: "/view/opened", copiedUrl: "/view/copied" })).window.document;
-
-		expect(doc.querySelector('[data-test-highlight-selecting] [data-test-action="highlight-selecting-done"]')).not.toBeNull();
 	});
 
 	it("renders the note dialog beside the bar, posting the selection fields with answer=dialog to the tracked url", () => {
@@ -235,82 +228,5 @@ describe("renderHighlightToolbar copied beacon", () => {
 
 		expect(doc.querySelector("[data-highlight-copy-status]")?.closest("[data-test-highlight-toolbar]")).toBeNull();
 		expect(doc.querySelector("[data-highlight-copy-status]")?.getAttribute("data-copied-text")).toBe("Highlight copied");
-	});
-});
-
-describe("renderLocalHighlightToolbar", () => {
-	const doc = (): Document =>
-		new JSDOM(
-			renderLocalHighlightToolbar({
-				openedUrl: "/view/highlights/event",
-				copiedUrl: "/view/highlights/event?action=copied",
-			}),
-		).window.document;
-
-	it("names the public event route as the opened and copied beacons", () => {
-		const toolbar = doc().querySelector("[data-test-highlight-toolbar]");
-		assert(toolbar, "the toolbar renders");
-
-		assert.equal(toolbar.getAttribute("data-highlight-opened-url"), "/view/highlights/event");
-		assert.equal(toolbar.getAttribute("data-highlight-copied-url"), "/view/highlights/event?action=copied");
-	});
-
-	it("renders the hidden copy status beside the toolbar, carrying both translated messages", () => {
-		const status = doc().querySelector("[data-highlight-copy-status]");
-		assert(status, "the copy status renders");
-
-		assert.equal(status.hasAttribute("hidden"), true);
-		assert.equal(status.getAttribute("aria-hidden"), "true");
-		assert.equal(status.getAttribute("data-copied-text"), "Highlight copied");
-		assert.equal(
-			status.getAttribute("data-copy-failed-text"),
-			"Couldn't copy the highlight. Select its text to copy it.",
-		);
-		assert.equal(status.textContent, "");
-	});
-
-	it("marks only Add note as a note trigger, so browsers without popovers hide it", () => {
-		const page = doc();
-		const addNote = page.querySelector('[data-test-action="add-note"]');
-		const highlight = page.querySelector('[data-test-action="highlight"]');
-		assert(addNote, "the Add note button renders");
-		assert(highlight, "the Highlight button renders");
-
-		assert.equal(addNote.classList.contains("highlight-note__trigger"), true);
-		assert.equal(highlight.classList.contains("highlight-note__trigger"), false);
-	});
-
-	it("keeps the create form in the browser: a dialog-method form with no htmx or server action", () => {
-		const form = doc().querySelector("[data-highlight-create-form]");
-		assert(form, "the create form renders, so a sentence tap still finds it");
-
-		assert.deepEqual(
-			form.getAttributeNames().filter((name) => name.startsWith("hx-") || name === "action"),
-			[],
-		);
-		assert.equal(form.getAttribute("method"), "dialog");
-		assert.equal(form.getAttribute("data-highlight-local"), "create");
-	});
-
-	it("keeps the note form in the browser too, still carrying the passage fields and the note", () => {
-		const form = doc().querySelector("#note-highlight-dialog form");
-		assert(form, "the note dialog renders its form");
-
-		assert.deepEqual(
-			form.getAttributeNames().filter((name) => name.startsWith("hx-") || name === "action"),
-			[],
-		);
-		assert.equal(form.getAttribute("method"), "dialog");
-		assert.equal(form.getAttribute("data-highlight-local"), "create");
-		assert.equal(form.hasAttribute("data-highlight-note-editor"), true);
-		assert.deepEqual(
-			Array.from(form.querySelectorAll("[name]")).map((field) => field.getAttribute("name")),
-			["exact", "start", "end", "origin", "answer", "note"],
-		);
-	});
-
-	it("renders no status for the local reader, which saves in the browser", () => {
-		const doc = new JSDOM(renderLocalHighlightToolbar({ openedUrl: "/opened", copiedUrl: "/copied" })).window.document;
-		expect(doc.querySelector("[data-highlight-status]")).toBeNull();
 	});
 });

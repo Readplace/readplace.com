@@ -237,35 +237,6 @@ export interface HighlightSharedEvent {
 	surface: "web" | "ios" | "android";
 }
 
-interface ViewHighlightEvent {
-	stream: typeof STREAMS.analytics;
-	event: typeof ANALYTICS_EVENTS.viewHighlight;
-	timestamp: string;
-	action: "kept" | "limit_reached" | "opened" | "copied";
-	visitor_hash: string | null;
-	visitor_id: string | null;
-}
-
-interface ViewHighlightsHandedOverEvent {
-	stream: typeof STREAMS.analytics;
-	event: typeof ANALYTICS_EVENTS.viewHighlightsHandedOver;
-	timestamp: string;
-	intent: "signup" | "login";
-	highlights: number;
-	visitor_hash: string | null;
-	visitor_id: string | null;
-}
-
-interface ViewHighlightsClaimedEvent {
-	stream: typeof STREAMS.analytics;
-	event: typeof ANALYTICS_EVENTS.viewHighlightsClaimed;
-	timestamp: string;
-	user_id: UserId;
-	created: number;
-	dropped: number;
-	visitor_hash: string | null;
-}
-
 /**
  * Carries `visitor_id` so it joins to the `user_created` conversion per device.
  */
@@ -634,7 +605,4 @@ export type AnalyticsEvent =
 	| HighlightNoteSavedEvent
 	| HighlightOpenedEvent
 	| HighlightCopiedEvent
-	| HighlightSharedEvent
-	| ViewHighlightEvent
-	| ViewHighlightsHandedOverEvent
-	| ViewHighlightsClaimedEvent;
+	| HighlightSharedEvent;
