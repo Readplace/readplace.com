@@ -11,6 +11,7 @@ import type {
 } from "@packages/provider-contracts/auth";
 import type { RevokeAllUserOAuthTokens } from "@packages/provider-contracts/oauth";
 import type { DeleteAllUserHighlights } from "@packages/provider-contracts/highlights";
+import type { DeleteAllReadingPlaces } from "@packages/provider-contracts/reading-places";
 import type {
 	DeleteAllUserArticles,
 	ListUserArticleUrls,
@@ -92,6 +93,7 @@ export interface DeleteAccountHandlerDependencies {
 	deleteAllUserArticles: DeleteAllUserArticles;
 	deleteAllTranscriptQuota: DeleteAllTranscriptQuota;
 	deleteAllUserHighlights: DeleteAllUserHighlights;
+	deleteAllReadingPlaces: DeleteAllReadingPlaces;
 	listUserArticleUrls: ListUserArticleUrls;
 	countOtherSaversByUrl: CountOtherSaversByUrl;
 	purgeArticleContent: PurgeArticleContent;
@@ -202,6 +204,7 @@ async function processCommand(
 	await deps.deleteAllInboxSavedLinks(userId);
 	await deps.deleteAllTranscriptQuota({ userId });
 	await deps.deleteAllUserHighlights(userId);
+	await deps.deleteAllReadingPlaces(userId);
 	await deps.withdrawStarterAssignment(userId);
 	await deps.deleteReaderReadyState(userId);
 	await deps.deleteOnboarding({ userId });

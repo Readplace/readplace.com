@@ -5,7 +5,7 @@ import { initResolveReaderProvenance, initResolveReaderProvenances } from "../..
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 
 export function readlistDependenciesFrom(
-	deps: Pick<AppDependencies, "setSessionReadlistFilter" | "findSessionReadlistFilter" | "validateSaveableUrl" | "findUserById" | "findArticlesByUser" | "countArticlesByUser" | "findArticleById" | "findArticleByUrl" | "findItemOwner" | "findArticleFreshness" | "findArticleCrawlVersions" | "findArticleUrlById" | "saveArticle" | "saveArticleKeepingPosition" | "readPersonalDecision" | "changePersonalPick" | "deleteArticle" | "updateArticleStatus" | "markArticleViewed" | "findReadlistArticles" | "countReadlistArticles" | "findReadlistArticleById" | "updateArticleStatusAcrossReadlists" | "deleteReadlistArticle" | "purgeReadlistArticle" | "markReadlistArticleViewed" | "listUserSavesForUrl" | "countSmartReadlistArticles" | "listUserSavesForUrls" | "deleteArticleHighlights" | "listArticleHighlights" | "findSearchableText" | "readCanonicalSnapshot" | "deleteHighlight" | "updateHighlightNote" | "moveReadlistArticles" | "listReadlistDefinitions" | "renameReadlistDefinition" | "pinReadlistDefinition" | "unpinReadlistDefinition" | "setSmartReadlistRule" | "turnOffSmartReadlistMatching" | "purgeReadlistFitOverrides" | "listReadlistFitOverrides" | "deleteReadlistFitOverride" | "listInboxAddresses" | "setInboxAddressReadlist" | "createRoutedInboxAddress" | "markSummaryToggled" | "recordEngagementActivity" | "markRelatedDismissed" | "publishLinkSaved" | "publishLinkQueued" | "publishLinkDequeued" | "publishQueueEntryCreated" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "canRecrawlIssueLinks" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "findRelatedArticles" | "findPastReads" | "listReceivedSenders" | "bulkArticles" | "resolveCanonicalIdentity" | "listIssueLinks" | "findIssueLink" | "findIssueLinkSaveStates" | "publishRemoveMyContent" | "publishSaveLinkRawHtmlCommand" | "publishSaveLinkRawPdfCommand" | "putPendingHtml" | "putPendingPdf" | "createUploadSlot" | "statPendingUpload" | "readPendingUploadPrefix" | "findGeneratedSummary" | "findGeneratedSummaries" | "markSummaryPending" | "findArticleCrawlStatus" | "findArticleCrawlStatuses" | "markCrawlPending" | "refreshArticleIfStale" | "refreshArticleIfStaleStored" | "publishSubmitLink" | "allocateSavedAt" | "allocateSavedAtSequence" | "findSavedUrls" | "findIdentityRow" | "pinContentSource" | "publishUpdateFetchTimestamp" | "readBookSection" | "readBookHighlightSource" | "readArticleContent" | "getOnboardingSignals" | "recordNativeAppAnyActivity" | "recordNativeAppSavedArticle" | "recordSmartReadlistMinimumReached" | "recordNextReadMinimumReached" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "recordOnboardingOutstandingVersion" | "recordMarkReadAcrossQueuesAcknowledged" | "recordDeleteArticleAcknowledged" | "setKeepOfferDismissed" | "presignMediaImage" | "logError" | "salt" | "now" | "presignEnclosure" | "readerSectionThresholdBytes" | "readArticleImage" | "findHomeReadlist" | "setHomeReadlist">,
+	deps: Pick<AppDependencies, "setSessionReadlistFilter" | "findSessionReadlistFilter" | "validateSaveableUrl" | "findUserById" | "setUserTextSize" | "findArticlesByUser" | "countArticlesByUser" | "findArticleById" | "findArticleByUrl" | "findItemOwner" | "findArticleFreshness" | "findArticleCrawlVersions" | "findArticleUrlById" | "saveArticle" | "saveArticleKeepingPosition" | "readPersonalDecision" | "changePersonalPick" | "deleteArticle" | "updateArticleStatus" | "markArticleViewed" | "findReadlistArticles" | "countReadlistArticles" | "findReadlistArticleById" | "updateArticleStatusAcrossReadlists" | "deleteReadlistArticle" | "purgeReadlistArticle" | "markReadlistArticleViewed" | "listUserSavesForUrl" | "countSmartReadlistArticles" | "listUserSavesForUrls" | "deleteArticleHighlights" | "listArticleHighlights" | "findSearchableText" | "readCanonicalSnapshot" | "deleteHighlight" | "updateHighlightNote" | "saveReadingPlace" | "findReadingPlace" | "deleteReadingPlace" | "moveReadlistArticles" | "listReadlistDefinitions" | "renameReadlistDefinition" | "pinReadlistDefinition" | "unpinReadlistDefinition" | "setSmartReadlistRule" | "turnOffSmartReadlistMatching" | "startUnreadCheck" | "stopUnreadCheck" | "findUnreadCheck" | "publishCheckUnreadSaves" | "purgeReadlistFitOverrides" | "listReadlistFitOverrides" | "deleteReadlistFitOverride" | "listInboxAddresses" | "setInboxAddressReadlist" | "createRoutedInboxAddress" | "markSummaryToggled" | "recordEngagementActivity" | "markRelatedDismissed" | "publishLinkSaved" | "publishLinkQueued" | "publishLinkDequeued" | "publishQueueEntryCreated" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "findRelatedArticles" | "findPastReads" | "listReceivedSenders" | "bulkArticles" | "resolveCanonicalIdentity" | "listIssueLinks" | "findIssueLink" | "findIssueLinkSaveStates" | "publishRemoveMyContent" | "publishSaveLinkRawHtmlCommand" | "publishSaveLinkRawPdfCommand" | "putPendingHtml" | "putPendingPdf" | "createUploadSlot" | "statPendingUpload" | "readPendingUploadPrefix" | "findGeneratedSummary" | "findGeneratedSummaries" | "markSummaryPending" | "findArticleCrawlStatus" | "findArticleCrawlStatuses" | "markCrawlPending" | "refreshArticleIfStale" | "refreshArticleIfStaleStored" | "publishSubmitLink" | "allocateSavedAt" | "allocateSavedAtSequence" | "findSavedUrls" | "findIdentityRow" | "pinContentSource" | "publishUpdateFetchTimestamp" | "readBookSection" | "readBookHighlightSource" | "readArticleContent" | "getOnboardingSignals" | "recordNativeAppAnyActivity" | "recordNativeAppSavedArticle" | "recordSmartReadlistMinimumReached" | "recordNextReadMinimumReached" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "recordOnboardingOutstandingVersion" | "recordMarkReadAcrossQueuesAcknowledged" | "recordDeleteArticleAcknowledged" | "setKeepOfferDismissed" | "presignMediaImage" | "logError" | "salt" | "now" | "presignEnclosure" | "readerSectionThresholdBytes" | "readArticleImage" | "findHomeReadlist" | "setHomeReadlist">,
 	built: Pick<
 		ReadlistDependencies,
 		"createReaderHighlight" | "keepOffer" | "validateNewSaveUrl" | "appOrigin" | "secureCookies" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "addArticleToReadlist" | "fileArticleIntoReadlist" | "upsertReadlist" | "deleteReadlistDefinition" | "markdownBearerAuth" | "resolveOwnedArticle" | "resolveVerificationStatus" | "requirePaidFeatures" | "getEffectiveAccess" | "claimDailySaves" | "hasNoOcrPagesLeft" | "buildBannerState" | "recordAnalyticsEvent" | "recordUngatedAnalyticsEvent"
@@ -85,6 +85,9 @@ export function readlistDependenciesFrom(
 		readCanonicalSnapshot: deps.readCanonicalSnapshot,
 		deleteHighlight: deps.deleteHighlight,
 		updateHighlightNote: deps.updateHighlightNote,
+		saveReadingPlace: deps.saveReadingPlace,
+		findReadingPlace: deps.findReadingPlace,
+		deleteReadingPlace: deps.deleteReadingPlace,
 		createReaderHighlight,
 		addArticleToReadlist,
 		fileArticleIntoReadlist,
@@ -96,6 +99,10 @@ export function readlistDependenciesFrom(
 		unpinReadlistDefinition: deps.unpinReadlistDefinition,
 		setSmartReadlistRule: deps.setSmartReadlistRule,
 		turnOffSmartReadlistMatching: deps.turnOffSmartReadlistMatching,
+		startUnreadCheck: deps.startUnreadCheck,
+		stopUnreadCheck: deps.stopUnreadCheck,
+		findUnreadCheck: deps.findUnreadCheck,
+		publishCheckUnreadSaves: deps.publishCheckUnreadSaves,
 		deleteReadlistDefinition,
 		purgeReadlistFitOverrides: deps.purgeReadlistFitOverrides,
 		listReadlistFitOverrides: deps.listReadlistFitOverrides,
@@ -104,6 +111,7 @@ export function readlistDependenciesFrom(
 		setInboxAddressReadlist: deps.setInboxAddressReadlist,
 		createRoutedInboxAddress: deps.createRoutedInboxAddress,
 		markSummaryToggled: deps.markSummaryToggled,
+		setUserTextSize: deps.setUserTextSize,
 		recordEngagementActivity: deps.recordEngagementActivity,
 		markRelatedDismissed: deps.markRelatedDismissed,
 		publishLinkSaved: deps.publishLinkSaved,
@@ -115,7 +123,6 @@ export function readlistDependenciesFrom(
 		requestResolutionOnView: deps.requestResolutionOnView,
 		requestIssueLinksOnView: deps.requestIssueLinksOnView,
 		findIssueLinkSweep: deps.findIssueLinkSweep,
-		canRecrawlIssueLinks: deps.canRecrawlIssueLinks,
 		readRelatedPassRequestState: deps.readRelatedPassRequestState,
 		markRelatedPassesRequested: deps.markRelatedPassesRequested,
 		findRelatedArticles: deps.findRelatedArticles,

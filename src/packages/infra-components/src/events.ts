@@ -293,7 +293,7 @@ export const RenderCrawlCommand = defineEvent({
 	source: "hutch.save-link",
 	detailType: "RenderCrawlCommand",
 	detailSchema: DeferredCrawlFields.extend({
-		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset"]),
+		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset", "judged-unreadable"]),
 		finalUrl: ObservedFetchTarget.optional(),
 	}),
 });
@@ -1848,3 +1848,24 @@ export const SmartReadlistsMatchedEvent = defineEvent({
 	}),
 });
 export type SmartReadlistsMatchedDetail = z.infer<typeof SmartReadlistsMatchedEvent.detailSchema>;
+
+export const CheckUnreadSavesCommand = defineEvent({
+	name: "check-unread-saves-command",
+	source: "hutch.api",
+	detailType: "CheckUnreadSavesCommand",
+	detailSchema: z.object({ userId: UserIdSchema, runId: z.uuid(), generation: z.number().int().nonnegative() }),
+});
+
+export const UnreadSavesCheckProgressedEvent = defineEvent({
+	name: "unread-saves-check-progressed",
+	source: "hutch.save-link",
+	detailType: "UnreadSavesCheckProgressed",
+	detailSchema: z.object({ userId: UserIdSchema, runId: z.uuid(), generation: z.number().int().nonnegative() }),
+});
+
+export const UnreadSavesCheckEndedEvent = defineEvent({
+	name: "unread-saves-check-ended",
+	source: "hutch.save-link",
+	detailType: "UnreadSavesCheckEnded",
+	detailSchema: z.object({ userId: UserIdSchema, runId: z.uuid(), state: z.enum(["done", "limit", "stopped"]) }),
+});

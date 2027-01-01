@@ -44,6 +44,7 @@ export type DeferredCrawlContext = {
 	originalUrl: string;
 	saveAttemptId: SaveAttemptId;
 	candidates?: CandidateReference[];
+	judgeReads?: "parsed-article";
 	trigger: CrawlTrigger;
 	userId?: UserId;
 	previousBodyHash?: string;
@@ -184,7 +185,7 @@ export function initCommitDeferredCrawl(deps: {
 		}
 		const article = finalized.ok ? finalized.article : UNREADABLE_ARTICLE;
 		const liveFailed = !finalized.ok || (body.httpStatus !== undefined && (body.httpStatus < 200 || body.httpStatus >= 300));
-		const evaluationHtml = ctx.candidates === undefined ? article.html : body.evaluationHtml ?? body.html;
+		const evaluationHtml = ctx.candidates === undefined || ctx.judgeReads === "parsed-article" ? article.html : body.evaluationHtml ?? body.html;
 
 		/* Best-effort and never throws: a redirecting PDF/comprehensive URL
 		 * claims its terminal identity here too. Refresh and recrawl are both

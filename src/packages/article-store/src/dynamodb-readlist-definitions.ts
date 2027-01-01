@@ -28,12 +28,14 @@ import type {
 	UnpinReadlistDefinition,
 } from "@packages/provider-contracts/article-store";
 import { z } from "zod";
+import { initDeleteRemovalMarkers } from "./delete-removal-markers";
 import {
 	READLIST_DEFINITION_KEY_PREFIX,
 	READLIST_DEFINITIONS_REVISION_ATTRIBUTE,
 	readlistDefinitionKey,
 	readlistDefinitionsRevisionIncrement,
 	readlistDefinitionsRevisionKey,
+	readlistPartitionValue,
 } from "./user-readlist-partition";
 
 const MAX_CREATE_ATTEMPTS = 8;
@@ -104,6 +106,8 @@ export function initDynamoDbReadlistDefinitions(deps: {
 		tableName: deps.userArticlesTableName,
 		schema: UpdatedFilingRuleRevision,
 	});
+
+	const deleteRemovalMarkers = initDeleteRemovalMarkers(deps);
 
 	const listReadlistDefinitions: ListReadlistDefinitions = async (userId) => {
 		const rows: z.infer<typeof ReadlistDefinitionRow>[] = [];
@@ -298,6 +302,7 @@ export function initDynamoDbReadlistDefinitions(deps: {
 
 	const deleteReadlistDefinition: DeleteReadlistDefinition = async (params) => {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
+		await deleteRemovalMarkers(readlistPartitionValue({ userId: params.userId, readlist: params.slug }));
 		const outcome = await transactIfConditions(() => deps.client.send(new TransactWriteCommand({
 			TransactItems: [
 				{

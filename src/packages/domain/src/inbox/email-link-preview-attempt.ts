@@ -137,10 +137,3 @@ export function previewAttemptEligibility(params: { link: StoredInboxEmailLink; 
 	if (link.status === "pending") return link.previewAttempt === undefined ? { kind: "import-pending" } : { kind: "in-flight" };
 	return settledOutcomeNeed(link, now) ?? rowNeed(link);
 }
-
-export function linkSweepClaimable(params: { sweep: LinkSweepState | undefined; now: Date }): boolean {
-	const { sweep, now } = params;
-	if (sweep === undefined) return true;
-	if (sweep.leaseUntil !== undefined && sweep.leaseUntil > now.toISOString()) return false;
-	return sweep.completedAt === undefined || sweep.completedAt < resolutionOnViewCoolDownCutoff(now);
-}

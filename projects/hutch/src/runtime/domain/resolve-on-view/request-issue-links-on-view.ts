@@ -30,8 +30,6 @@ function ownedIssuesOf(params: { urls: readonly string[]; viewer: Viewer }): Own
 
 export type CanRecrawlIssueLinks = (userId: UserId) => Promise<boolean>;
 
-export const neverRecrawlIssueLinks: CanRecrawlIssueLinks = async () => false;
-
 export function initHasPreviewAccess(getEffectiveAccess: GetEffectiveAccess): CanRecrawlIssueLinks {
 	return async (userId) => hasPaidFeatures(await getEffectiveAccess(userId));
 }

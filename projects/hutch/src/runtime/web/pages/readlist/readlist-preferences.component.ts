@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AliasName, InboxAddressEntry } from "@packages/domain/inbox";
-import type { ReadlistSlug } from "@packages/domain/readlist";
+import type { ReadlistSlug, UnreadCheckView } from "@packages/domain/readlist";
 import {
 	type AppSurface,
 	CONFIRM_POPOVER_STYLES,
@@ -67,6 +67,7 @@ export interface ReadlistPreferencesViewModel {
 	smartView: ReadlistSmartView;
 	smartRestorable: boolean;
 	smartError: string | undefined;
+	unreadCheck: UnreadCheckView | undefined;
 	inboxes: readonly InboxAddressEntry[] | undefined;
 	inboxCreate: { submittedName: string | undefined; error: InboxNameError | undefined };
 	inboxCreated: AliasName | undefined;
@@ -120,6 +121,7 @@ function preferencesSections(vm: ReadlistPreferencesViewModel) {
 			standing,
 			offer: vm.rail.offer,
 			error: vm.smartError,
+			unreadCheck: vm.unreadCheck,
 			surface: vm.surface,
 		}),
 		inboxesHtml:

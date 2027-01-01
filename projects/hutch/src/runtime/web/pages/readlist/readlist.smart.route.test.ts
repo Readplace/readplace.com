@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
+import type { UserId } from "@packages/domain/user";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { GMAIL_SCOPES } from "@packages/provider-contracts/gmail-oauth";
 import { initInMemoryGmailIntegration } from "@packages/test-fixtures/providers/gmail-integration";
@@ -415,7 +416,7 @@ describe("Smart Readlist preferences", () => {
 		expect(toggleOf(doc).ticked).toBe(true);
 		expect(new URL(section.querySelector('[data-test-smart-source="newsletters"]')?.getAttribute("href") ?? "", TEST_APP_ORIGIN).pathname).toBe("/inbox");
 		expect(new URL(section.querySelector('[data-test-smart-source="gmail"]')?.getAttribute("href") ?? "", TEST_APP_ORIGIN).pathname).toBe("/newsletters/gmail");
-		expect(Array.from(section.querySelectorAll("form"), (form) => form.getAttribute("data-test-form"))).toEqual(["smart-toggle"]);
+		expect(Array.from(section.querySelectorAll("form"), (form) => form.getAttribute("data-test-form"))).toEqual(["smart-toggle", "smart-check-unread"]);
 	});
 
 	it("edits a Smart Readlist's purpose from the Purpose card's form", async () => {
@@ -600,5 +601,249 @@ describe("Smart Readlist marks", () => {
 		const betaActions = Array.from(empty.querySelectorAll(`a[href*="/preferences"]`)).filter((link) => link.textContent?.includes("Beta"));
 		expect(betaActions).toHaveLength(1);
 		expect(preferences.querySelector('[data-test-filter="preferences"] [data-test-filter-beta]')).not.toBeNull();
+	});
+});
+
+describe("checking a Smart Readlist's unread articles", () => {
+	const DAY = 86_400_000;
+
+	async function startedFrom(prepare: (fixture: ReturnType<typeof createDefaultTestAppFixture>) => void = () => {}) {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const clock = { offset: 0 };
+		fixture.shared.now = () => new Date(Date.now() + clock.offset);
+		const logged: { message: string; error: Error | undefined }[] = [];
+		fixture.shared.logError = (message, error) => {
+			logged.push({ message, error });
+		};
+		prepare(fixture);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const user = await harness.auth.findUserByEmail("test@example.com");
+		assert(user, "the logged-in test user must exist");
+		const slug = await createReadlist(agent, { label: "Systems", smart: "1", purpose: PURPOSE });
+		return { harness, agent, slug, clock, logged, userId: user.userId, published: fixture.checkUnreadSaves.publishedCheckUnreadSaves };
+	}
+
+	function unreadPath(slug: string): string {
+		return `${preferencesPath(slug)}/smart/unread`;
+	}
+
+	function sectionPath(slug: string): string {
+		return `${preferencesPath(slug)}#readlist-smart-unread`;
+	}
+
+	function sectionOf(doc: Document): Element {
+		const section = doc.querySelector("#readlist-smart-unread");
+		assert(section, "the Smart section must render its unread check");
+		return section;
+	}
+
+	function stateOf(doc: Document): string | null {
+		return sectionOf(doc).getAttribute("data-test-smart-unread");
+	}
+
+	async function otherReadersReadlist(harness: TestHarness): Promise<{ userId: UserId; slug: string }> {
+		const other = await harness.auth.createUser({ email: "other@example.com", password: "password123" });
+		assert(other.ok, "the other reader must be created");
+		const slug = ReadlistSlugSchema.parse("others-list");
+		await harness.articleStore.createReadlistDefinition({ userId: other.userId, slug, label: "Others", createdAt: new Date() });
+		await harness.articleStore.setSmartReadlistRule({ userId: other.userId, slug, purpose: PURPOSE, effectiveAt: new Date() });
+		return { userId: other.userId, slug };
+	}
+
+	it("starts one check and lands on the section", async () => {
+		const { harness, agent, slug, userId, published } = await startedFrom();
+		const before = parse((await agent.get(preferencesPath(slug))).text);
+		expect(stateOf(before)).toBe("ready");
+		const form = before.querySelector('[data-test-form="smart-check-unread"]');
+		assert(form, "a ready check must offer its button");
+
+		const first = await agent.post(form.getAttribute("action") ?? "").type("form").send({});
+		const second = await agent.post(unreadPath(slug)).type("form").send({});
+
+		expect([first.status, first.headers.location]).toEqual([303, sectionPath(slug)]);
+		expect([second.status, second.headers.location]).toEqual([303, sectionPath(slug)]);
+		const check = await harness.articleStore.findUnreadCheck({ userId });
+		assert(check, "a press must store its check");
+		const filing = (await definitionOf(harness, slug))?.filing;
+		assert(filing?.mode === "smart", "the readlist must stay smart");
+		expect([check.readlist, check.revision, check.state, check.generation]).toEqual([slug, filing.revision, "running", 0]);
+		expect(published).toEqual([{ userId, runId: check.runId, generation: 0 }]);
+		expect(stateOf(parse((await agent.get(preferencesPath(slug))).text))).toBe("running");
+	});
+
+	it.each([
+		{ thrown: new Error("event bus unavailable"), recorded: new Error("event bus unavailable") },
+		{ thrown: "event bus unavailable", recorded: new Error("event bus unavailable") },
+	])("shows Stopped when the command cannot be sent: $thrown", async ({ thrown, recorded }) => {
+		const { harness, agent, slug, userId, logged } = await startedFrom((fixture) => {
+			fixture.checkUnreadSaves.publishCheckUnreadSaves = async () => {
+				throw thrown;
+			};
+		});
+
+		const response = await agent.post(unreadPath(slug)).type("form").send({});
+
+		expect([response.status, response.headers.location]).toEqual([303, sectionPath(slug)]);
+		const check = await harness.articleStore.findUnreadCheck({ userId });
+		assert(check, "a press must store its check");
+		expect(logged).toEqual([
+			{ message: `[ReadlistPreferences] Failed to send unread check ${check.runId} of readlist ${slug} for user ${userId}`, error: recorded },
+		]);
+		expect(stateOf(parse((await agent.get(preferencesPath(slug))).text))).toBe("stopped");
+	});
+
+	it("answers a poll with the section alone, never stored", async () => {
+		const { agent, slug } = await startedFrom();
+		await agent.post(unreadPath(slug)).type("form").send({});
+
+		const response = await agent.get(unreadPath(slug)).set("HX-Request", "true");
+
+		expect(response.status).toBe(200);
+		expect(response.headers["cache-control"]).toBe("private, no-store");
+		const doc = parse(response.text);
+		expect(Array.from(doc.body.children, (element) => element.id)).toEqual(["readlist-smart-unread"]);
+		expect(stateOf(doc)).toBe("running");
+		expect(sectionOf(doc).getAttribute("hx-get")).toBe(unreadPath(slug));
+	});
+
+	it("sends a poll to the whole page once the section is gone", async () => {
+		const { harness, agent, slug } = await startedFrom();
+		await agent.post(unreadPath(slug)).type("form").send({});
+		const poll = async (path: string) => {
+			const response = await agent.get(path).set("HX-Request", "true");
+			return [response.status, response.headers["hx-redirect"]];
+		};
+
+		await agent.post(`${preferencesPath(slug)}/smart/off`).type("form").send({});
+		expect(await poll(unreadPath(slug))).toEqual([200, preferencesPath(slug)]);
+
+		await agent.post(`${preferencesPath(slug)}/smart/on`).type("form").send({ smart: "1" });
+		await makeFreePlan(harness);
+		expect(await poll(unreadPath(slug))).toEqual([200, preferencesPath(slug)]);
+		const paused = parse((await agent.get(preferencesPath(slug))).text);
+		expect(paused.querySelectorAll("#readlist-smart-unread")).toHaveLength(0);
+		expect(purposeSurfaces(paused).filing).toBe("smart");
+
+		expect(await poll(unreadPath("gone-readlist"))).toEqual([200, preferencesPath("gone-readlist")]);
+		expect(await poll(unreadPath("Not%20A%20Slug"))).toEqual([200, "/queue?queue_error=unknown_readlist"]);
+		const typed = await agent.get(unreadPath("gone-readlist"));
+		expect([typed.status, typed.headers.location]).toEqual([303, preferencesPath("gone-readlist")]);
+	});
+
+	it("refreshes without scripts", async () => {
+		const { agent, slug } = await startedFrom();
+		await agent.post(unreadPath(slug)).type("form").send({});
+
+		const section = sectionOf(parse((await agent.get(preferencesPath(slug))).text));
+
+		const noscript = section.querySelector("noscript");
+		assert(noscript, "a running check must offer a refresh without scripts");
+		const link = parse(noscript.innerHTML).querySelector("a");
+		assert(link, "the refresh must be a link");
+		const target = new URL(link.getAttribute("href") ?? "", TEST_APP_ORIGIN);
+		expect([target.pathname, target.hash]).toEqual([preferencesPath(slug), ""]);
+		expect(link.getAttribute("href")).not.toContain("#");
+	});
+
+	it("starts nothing on a readlist that isn't Smart", async () => {
+		const { harness, agent, userId, published } = await startedFrom();
+		const regular = await createReadlist(agent, { label: "Reading" });
+
+		const response = await agent.post(unreadPath(regular)).type("form").send({});
+
+		expect([response.status, response.headers.location]).toEqual([303, preferencesPath(regular)]);
+		expect(published).toEqual([]);
+		expect(await harness.articleStore.findUnreadCheck({ userId })).toBeUndefined();
+	});
+
+	it("refuses the check to a locked account, and for another reader's readlist", async () => {
+		const { harness, agent, slug, clock, userId, published } = await startedFrom();
+		const others = await otherReadersReadlist(harness);
+
+		for (const unknown of [others.slug, "Not%20A%20Slug"]) {
+			const response = await agent.post(unreadPath(unknown)).type("form").send({});
+			expect([response.status, response.headers.location]).toEqual([303, "/queue?queue_error=unknown_readlist"]);
+		}
+		clock.offset = 8 * DAY;
+		const locked = await agent.post(unreadPath(slug)).set("Accept", "text/html").type("form").send({});
+
+		expect(locked.status).toBe(403);
+		expect(published).toEqual([]);
+		expect(await harness.articleStore.findUnreadCheck({ userId })).toBeUndefined();
+		expect(await harness.articleStore.findUnreadCheck({ userId: others.userId })).toBeUndefined();
+	});
+
+	function emptyActionKeys(doc: Document): (string | null)[] {
+		return Array.from(doc.querySelectorAll("[data-test-empty-action]"), (action) => action.getAttribute("data-test-empty-action"));
+	}
+
+	it("starts a check from the empty Smart Readlist and shows it running there", async () => {
+		const { agent, slug, published } = await startedFrom();
+		const before = parse((await agent.get(`/queue?queue=${slug}`)).text);
+		expect(emptyActionKeys(before)).toEqual(["check-unread"]);
+		const form = before.querySelector('[data-test-empty-action="check-unread"]')?.closest("form");
+		assert(form, "an empty Smart Readlist must offer the check");
+
+		const response = await agent.post(form.getAttribute("action") ?? "").type("form").send({});
+
+		expect([response.status, response.headers.location]).toEqual([303, sectionPath(slug)]);
+		expect(published).toHaveLength(1);
+		expect(emptyActionKeys(parse((await agent.get(`/queue?queue=${slug}`)).text))).toEqual(["see-progress"]);
+	});
+
+	it("offers the check again on the empty Smart Readlist once its purpose is edited", async () => {
+		const { agent, harness, slug, userId } = await startedFrom();
+		await agent.post(unreadPath(slug)).type("form").send({});
+		await harness.articleStore.setSmartReadlistRule({
+			userId,
+			slug: ReadlistSlugSchema.parse(slug),
+			purpose: "Essays on compilers.",
+			effectiveAt: new Date(),
+		});
+
+		expect(emptyActionKeys(parse((await agent.get(`/queue?queue=${slug}`)).text))).toEqual(["check-unread"]);
+	});
+
+	it("keeps the regular empty state on a free plan", async () => {
+		const { harness, agent, slug } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a paused Smart Readlist must not read the check");
+			};
+		});
+		await makeFreePlan(harness);
+
+		const response = await agent.get(`/queue?queue=${slug}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual(["preferences"]);
+	});
+
+	it("does not read the check when the readlist holds an article", async () => {
+		const { harness, agent, slug } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a readlist that holds an article must not read the check");
+			};
+		});
+		await seedInto(harness, { readlist: slug, url: "https://example.com/raft" });
+
+		const response = await agent.get(`/queue?queue=${slug}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual([]);
+	});
+
+	it("keeps the regular empty state on an empty readlist that isn't Smart, without reading the check", async () => {
+		const { agent } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a regular readlist must not read the check");
+			};
+		});
+		const regular = await createReadlist(agent, { label: "Reading" });
+
+		const response = await agent.get(`/queue?queue=${regular}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual(["preferences"]);
 	});
 });

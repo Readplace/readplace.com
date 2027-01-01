@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { highlightSectionStarts, splitReaderBook, WEB_BOOK_THRESHOLD_BYTES, pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
+import { highlightSectionStarts, splitReaderBook, WEB_BOOK_THRESHOLD_BYTES, pageOfPlace, pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
 
 const PRELUDE = '<p data-test-prelude>Contents: <a href="#section-ch-3">Chapter 3</a></p>';
 const BOOK = [
@@ -250,5 +250,24 @@ describe("independent book sections", () => {
 		const long = splitReaderBook({ html: `<h2>One</h2><div>${paragraph.repeat(11)}<p>continued</p></div><h2>Two</h2><p>end</p>`, split: "every-heading", thresholdBytes: WEB_BOOK_THRESHOLD_BYTES });
 		expect(long?.pages[0]).toEqual(`<h2>One</h2>${paragraph}`);
 		expect(long?.pages.slice(-2)).toEqual(["<p>continued</p>", "<h2>Two</h2><p>end</p>"]);
+	});
+});
+
+describe("pageOfPlace", () => {
+	const place = { words: "Where the reader stopped", block: 1, within: 0 };
+	const pageOfAnchor = new Map([["section-two", 2]]);
+
+	it.each([
+		{ title: "the stored page", stored: { part: 3, parts: 4, heading: "section-two" }, page: 3 },
+		{ title: "its heading's page when the text splits otherwise now", stored: { part: 3, parts: 5, heading: "section-two" }, page: 2 },
+		{ title: "its heading's page when the stored page is past the last", stored: { part: 5, parts: 4, heading: "section-two" }, page: 2 },
+		{ title: "page 1 when the heading is gone", stored: { part: 3, parts: 5, heading: "section-gone" }, page: 1 },
+		{ title: "page 1 for a place without the page fields", stored: {}, page: 1 },
+	])("opens $title", ({ stored, page }) => {
+		expect(pageOfPlace({ place: { ...place, ...stored }, total: 4, pageOfAnchor })).toBe(page);
+	});
+
+	it("opens page 1 without a place", () => {
+		expect(pageOfPlace({ place: undefined, total: 4, pageOfAnchor })).toBe(1);
 	});
 });

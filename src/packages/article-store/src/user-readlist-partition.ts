@@ -42,6 +42,12 @@ export function canonicalRemovalKey(userId: string, url: string) {
 
 export const HIGHLIGHT_KEY_PREFIX = "readplace:highlight/";
 
+export const READING_PLACE_KEY_PREFIX = "readplace:reading-place/";
+
+export function readingPlaceKey(url: string): string {
+	return READING_PLACE_KEY_PREFIX + createHash("sha256").update(url).digest("hex");
+}
+
 export const READLIST_FIT_OVERRIDE_KEY_PREFIX = "readplace:queue-override/";
 
 const REMOVED_LINKS_PARTITION_SUFFIX = "#removed";
@@ -56,6 +62,10 @@ export function removedLinkKey(params: { jobId: string; storedKey: string }): st
 
 export function savedLinksJobKey(userId: UserId): string {
 	return `readplace:saved-links-job/${userId}`;
+}
+
+export function unreadCheckKey(userId: UserId): string {
+	return `readplace:unread-check/${userId}`;
 }
 
 export function readlistPartitionValue(params: { userId: UserId; readlist: ReadlistSlug }): string {

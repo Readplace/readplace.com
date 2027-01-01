@@ -2517,6 +2517,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2542,6 +2543,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			canonicalRemovalKey(USER, RESOURCE_ID),
 			{ userId: USER, url: overrideUrl },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2555,6 +2557,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -2584,6 +2587,7 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 			{ userId: `${USER}#removed`, url: heldKey },
 			{ userId: USER, url: bulkKey },
 		]);
@@ -4082,19 +4086,27 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 					{ Items: [userArticleItem({ url: "a" })], Count: 1 },
 					{ Items: [queueDefinitionItem()], Count: 1 },
 					{ Items: [userArticleItem({ userId: WORK_PARTITION, url: "b" })], Count: 1 },
+					{ Items: [canonicalRemovalKey(WORK_PARTITION, RESOURCE_ID)], Count: 1 },
 				],
 			},
 		});
 
 		await initStore(client).deleteAllUserArticles(USER);
 
+		expect(queryCommands(commands)[3]?.input.ExpressionAttributeValues).toEqual({
+			":user": WORK_PARTITION,
+			":prefix": "readplace:removed-article/",
+		});
+
 		expect(commands.filter((c) => c.name === "DeleteCommand").map((d) => d.input.Key)).toEqual([
 			{ userId: USER, url: "a" },
 			{ userId: WORK_PARTITION, url: "b" },
+			canonicalRemovalKey(WORK_PARTITION, RESOURCE_ID),
 			{ userId: USER, url: "readplace:queue-def/work" },
 			{ userId: USER, url: `readplace:save-cursor/${USER}` },
 			{ userId: USER, url: "readplace:queue-revision" },
 			{ userId: USER, url: `readplace:saved-links-job/${USER}` },
+			{ userId: USER, url: `readplace:unread-check/${USER}` },
 		]);
 	});
 
@@ -5014,17 +5026,18 @@ describe("initDynamoDbSavedArticleStore readlist filing", () => {
 		expect(await initStore(absent.client).findReadlistFiling({ userId: USER, readlist: WORK, url: URL })).toBeUndefined();
 	});
 
-	it("records the removal marker before deleting a single removal, resolving the article once", async () => {
+	it("records both removal markers before deleting a single removal, resolving the article once", async () => {
 		const { client, commands } = createFakeClient({ QueryCommand: { default: { Items: [articleItem()] } } });
 
 		const deleted = await initStore(client).deleteReadlistArticle({ id: ReaderArticleHashId.from(URL), userId: USER, readlist: WORK });
 
 		expect(deleted).toBe(true);
-		expect(commands.map((c) => c.name)).toEqual(["QueryCommand", "UpdateCommand", "DeleteCommand"]);
+		expect(commands.map((c) => c.name)).toEqual(["QueryCommand", "UpdateCommand", "UpdateCommand", "DeleteCommand"]);
 		expect(commands[0]?.input.IndexName).toBe("routeId-index");
 		expect(commands[1]?.input.Key).toEqual({ userId: USER, url: RESOURCE_ID });
 		expect(commands[1]?.input.ExpressionAttributeNames).toEqual({ "#removedAt": "readlistRemovedAt#work" });
-		expect(commands[2]?.input.Key).toEqual({ userId: `${USER}#queue/work`, url: RESOURCE_ID });
+		expect(commands[2]?.input.Key).toEqual(canonicalRemovalKey(`${USER}#queue/work`, RESOURCE_ID));
+		expect(commands[3]?.input.Key).toEqual({ userId: `${USER}#queue/work`, url: RESOURCE_ID });
 	});
 
 	it("writes no marker for a single removal of an unknown article", async () => {

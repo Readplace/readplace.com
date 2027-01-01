@@ -428,6 +428,7 @@ export function initRenderCrawlHandler(deps: {
 					originalUrl: identity.originalUrl,
 					saveAttemptId,
 					candidates,
+					judgeReads: unsupportedReason === "judged-unreadable" ? "parsed-article" : undefined,
 					trigger,
 					userId,
 					previousBodyHash,

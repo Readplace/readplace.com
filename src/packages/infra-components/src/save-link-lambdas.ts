@@ -25,4 +25,5 @@ export const SAVE_LINK_LAMBDA_NAMES = {
 	reselectAfterRemoval: "reselect-after-removal",
 	filterEmailLinks: "filter-email-links",
 	matchSmartReadlists: "match-smart-readlists",
+	checkUnreadSaves: "check-unread-saves",
 } as const;

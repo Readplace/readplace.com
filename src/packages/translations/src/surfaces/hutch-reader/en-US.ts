@@ -106,6 +106,18 @@ export const enUS = {
 			createReadlist: "Create a readlist",
 			createReadlistAndAdd: "Create readlist and add",
 		},
+		textSize: {
+			label: "Text size",
+			options: {
+				small: "Small",
+				default: "Default",
+				large: "Large",
+				extraLarge: "Extra large",
+				largest: "Largest",
+			},
+			apply: "Apply",
+			saveFailed: "Couldn't save the text size. Try again.",
+		},
 		unsavedImage: {
 			label: "Image not saved",
 			describedLabel: "{description} · Image not saved",
@@ -414,7 +426,7 @@ export const enUS = {
 		},
 		actions: {
 			save: { name: "Save to My Readlist", shortName: "Save" },
-			pasteAnother: { name: "Paste another link", shortName: "Paste" },
+			pasteAnother: { name: "New link", shortName: "New" },
 			backToReadlist: "Back to readlist",
 		},
 		error: {

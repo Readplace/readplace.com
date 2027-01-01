@@ -5,6 +5,7 @@ import type { UserId } from "@packages/domain/user";
 import {
 	bindArticleStoreToReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
+	initDeleteReadingPlaceUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
 } from "./readlist-bound-article-store";
 
@@ -141,5 +142,27 @@ describe("initDeleteArticleHighlightsUnlessSavedElsewhere", () => {
 		await purge({ url: URL, userId: USER });
 
 		expect(purged).toEqual([]);
+	});
+});
+
+describe("initDeleteReadingPlaceUnlessSavedElsewhere", () => {
+	it.each([
+		{ title: "deletes the place, by the address as given, once no readlist holds the article", looks: [[], []], deletes: true },
+		{ title: "keeps the place while another readlist holds the article", looks: [[{}]], deletes: false },
+		{ title: "keeps the place when a move between two other readlists hides both copies from the first look", looks: [[], [{}]], deletes: false },
+	])("$title", async ({ looks, deletes }) => {
+		const url = "https://example.com/article?utm_source=x";
+		const remaining = [...looks];
+		const deleted: { url: string; userId: UserId }[] = [];
+		const deletePlace = initDeleteReadingPlaceUnlessSavedElsewhere({
+			listUserSavesForUrl: async () => remaining.shift() ?? [],
+			deleteReadingPlace: async (params) => {
+				deleted.push(params);
+			},
+		});
+
+		await deletePlace({ url, userId: USER });
+
+		expect(deleted).toEqual(deletes ? [{ url, userId: USER }] : []);
 	});
 });

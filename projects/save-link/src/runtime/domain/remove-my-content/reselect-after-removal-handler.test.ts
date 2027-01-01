@@ -35,6 +35,7 @@ function setup(overrides: Partial<Parameters<typeof initReselectAfterRemovalHand
 		writeCanonicalContent: async () => ({ contentLocation: "s3://content/survivor.html", candidateId: source.metadata.id, tier: source.tier }),
 		recordCrawlVersion: async () => {}, readCanonicalContent: async () => undefined, loadArticle: async () => article,
 		transitionAndPersist, resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => undefined, fetchRedditPostCard: async () => undefined,
+		publishRenderCrawlCommand: async () => { throw new Error("these cases must never hand a save to the render tier"); },
 		fetchYouTubeVideoCard: async () => undefined, putTierSource: async (params) => params.metadata, now: () => NOW, logger: noopLogger, deepseekCallFailedLog: noopLogger, ...overrides,
 	});
 	return { handler, savedInputs, exhaustedMarks };

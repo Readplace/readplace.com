@@ -43,6 +43,10 @@ import type {
 	ReadlistFitReaderVerdict,
 	ReadlistPurposeVersion,
 	ReadlistSlug,
+	UnreadCheck,
+	UnreadCheckRunId,
+	UnreadCheckStep,
+	UnreadSavesCursor,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { z } from "zod";
@@ -468,6 +472,35 @@ export type FindSmartMatchRevisions = (params: {
 	storedKey: string;
 }) => Promise<{ kind: "not-in-all" } | SmartMatchMarkers>;
 
+export interface UnreadSave {
+	storedKey: string;
+	savedAt: Date;
+	provenance: SaveProvenance | undefined;
+	revisions: ReadonlyMap<ReadlistSlug, number>;
+	filings: ReadonlyMap<ReadlistSlug, AcceptedSmartFiling>;
+	removedAt: Date | undefined;
+	cursor: UnreadSavesCursor;
+}
+
+export type FindUnreadSaves = (query: {
+	userId: UserId;
+	readlist: ReadlistSlug;
+	savedAtOrBefore: Date;
+	limit: number;
+	cursor: UnreadSavesCursor | undefined;
+}) => Promise<{ saves: UnreadSave[]; nextCursor: UnreadSavesCursor | undefined }>;
+
+export interface ReadlistStanding {
+	held: boolean;
+	removedAt: Date | undefined;
+}
+
+export type FindReadlistStandings = (params: {
+	userId: UserId;
+	readlist: ReadlistSlug;
+	storedKeys: readonly string[];
+}) => Promise<ReadonlyMap<string, ReadlistStanding>>;
+
 export type RecordSmartMatchRevision = (params: {
 	userId: UserId;
 	storedKey: string;
@@ -800,3 +833,27 @@ export type WithdrawSavedLinksJob = (params: {
 	userId: UserId;
 	jobId: SavedLinksJobId;
 }) => Promise<{ outcome: "withdrawn" } | { outcome: "stale" }>;
+
+export type StartUnreadCheck = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	readlist: ReadlistSlug;
+	revision: number;
+	pressedAt: Date;
+}) => Promise<{ outcome: "started" } | { outcome: "busy" }>;
+
+export type RecordUnreadCheckStep = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	generation: number;
+	at: Date;
+	step: UnreadCheckStep;
+}) => Promise<{ outcome: "recorded" } | { outcome: "stale" }>;
+
+export type StopUnreadCheck = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	generation: number;
+}) => Promise<{ outcome: "recorded" } | { outcome: "stale" }>;
+
+export type FindUnreadCheck = (params: { userId: UserId }) => Promise<UnreadCheck | undefined>;

@@ -49,6 +49,9 @@ import type {
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
 	TurnOffSmartReadlistMatching,
+	FindUnreadCheck,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	ListUserSavesForUrl,
 	CountSmartReadlistArticles,
 	ListUserSavesForUrls,
@@ -67,10 +70,11 @@ import type {
 	ListArticleHighlights,
 	UpdateHighlightNote,
 } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace, FindReadingPlace, SaveReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { CreateReaderHighlight } from "../../shared/article-body/highlights/create-reader-highlight";
 import type { PublishRemoveMyContent } from "@packages/provider-contracts/events";
-import type { PublishSaveLinkRawPdfCommand, PublishSubmitLink } from "@packages/provider-contracts/events";
+import type { PublishSaveLinkRawPdfCommand, PublishSubmitLink, PublishCheckUnreadSaves } from "@packages/provider-contracts/events";
 import type { PutPendingPdf } from "@packages/provider-contracts/pending-pdf";
 import type {
 	CreateUploadSlot,
@@ -85,6 +89,7 @@ import type {
 	SetKeepOfferDismissed,
 	FindHomeReadlist,
 	SetHomeReadlist,
+	SetUserTextSize,
 } from "@packages/provider-contracts/auth";
 import type {
 	FindArticleCrawlStatus,
@@ -113,7 +118,7 @@ import type {
 import type { PublishQueueEntryCreated } from "@packages/provider-contracts/events";
 import type { PublishComputeRelatedPastReads, PublishComputeRelatedPasses } from "@packages/provider-contracts/events";
 import type { RequestResolutionOnView } from "../../../domain/resolve-on-view/request-resolution-on-view";
-import type { CanRecrawlIssueLinks, RequestIssueLinksOnView } from "../../../domain/resolve-on-view/request-issue-links-on-view";
+import type { RequestIssueLinksOnView } from "../../../domain/resolve-on-view/request-issue-links-on-view";
 import type {
 	MarkRelatedPassesRequested,
 	ReadRelatedPassRequestState,
@@ -179,6 +184,9 @@ export interface ReadlistDependencies {
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	deleteHighlight: DeleteHighlight;
 	updateHighlightNote: UpdateHighlightNote;
+	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
 	createReaderHighlight: CreateReaderHighlight;
 	addArticleToReadlist: AddArticleToReadlist;
 	fileArticleIntoReadlist: FileArticleIntoReadlist;
@@ -190,6 +198,9 @@ export interface ReadlistDependencies {
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	deleteReadlistDefinition: DeleteReadlistDefinition;
 	purgeReadlistFitOverrides: PurgeReadlistFitOverrides;
 	listReadlistFitOverrides: ListReadlistFitOverrides;
@@ -198,6 +209,7 @@ export interface ReadlistDependencies {
 	setInboxAddressReadlist: InboxAddressStore["setAddressReadlist"];
 	createRoutedInboxAddress: CreateRoutedInboxAddress;
 	markSummaryToggled: MarkSummaryToggled;
+	setUserTextSize: SetUserTextSize;
 	recordEngagementActivity: RecordEngagementActivity;
 	markRelatedDismissed: MarkRelatedDismissed;
 	publishLinkSaved: PublishLinkSaved;
@@ -209,7 +221,6 @@ export interface ReadlistDependencies {
 	requestResolutionOnView: RequestResolutionOnView;
 	requestIssueLinksOnView: RequestIssueLinksOnView;
 	findIssueLinkSweep: InboxEmailStore["findLinkSweep"];
-	canRecrawlIssueLinks: CanRecrawlIssueLinks;
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
 	findRelatedArticles: FindRelatedArticles;
@@ -239,6 +250,7 @@ export interface ReadlistDependencies {
 	refreshArticleIfStale: RefreshIdentifiedArticleIfStale;
 	refreshArticleIfStaleStored: RefreshIdentifiedArticleIfStale;
 	publishSubmitLink: PublishSubmitLink;
+	publishCheckUnreadSaves: PublishCheckUnreadSaves;
 	allocateSavedAt: AllocateSavedAt;
 	allocateSavedAtSequence: AllocateSavedAtSequence;
 	findSavedUrls: FindSavedUrls;

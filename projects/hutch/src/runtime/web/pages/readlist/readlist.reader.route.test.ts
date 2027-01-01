@@ -16,10 +16,11 @@ import {
 } from "@packages/test-fixtures";
 import { initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import { MAX_CAPTURE_POLLS, MAX_POLLS } from "@packages/web-shell";
-import { ReaderArticleHashId, calculateReadTime, shownSummary, type Viewer } from "@packages/domain/article";
+import { MinutesSchema, ReaderArticleHashId, calculateReadTime, shownSummary, type Viewer } from "@packages/domain/article";
 
 import request from "supertest";
 import type { ArticleCrawlVersion } from "@packages/provider-contracts/article-store";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-extension-signal";
 import { viewPathFor } from "../view/view-path";
@@ -2660,5 +2661,68 @@ describe("GET /queue/:id/view for a reader in China mainland", () => {
 		assert(slot, "summary slot must be rendered");
 		expect([slot.getAttribute("data-summary-status"), slot.hasAttribute("hx-get")]).toEqual(["skipped", false]);
 		expect(doc.querySelector("[data-test-summary-pending-title]")).toBeNull();
+	});
+});
+
+describe("The reader's place in an article", () => {
+	const URL_IN_WORK = "https://example.com/half-read";
+	const ID = ReaderArticleHashId.from(URL_IN_WORK).value;
+
+	async function openInWork(input: { place: { words: string; block: number; within: number; heading?: string; part?: number; parts?: number } | undefined; query: string }) {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const user = await harness.auth.findUserByEmail("test@example.com");
+		assert(user, "the logged-in test user must exist");
+		const { userId } = user;
+		const readlist = ReadlistSlugSchema.parse("work");
+		await harness.articleStore.createReadlistDefinition({
+			userId,
+			slug: readlist,
+			label: "Work",
+			createdAt: new Date("2026-09-30T02:00:00.000Z"),
+		});
+		await harness.articleStore.saveReadlistArticle({
+			userId,
+			readlist,
+			url: URL_IN_WORK,
+			metadata: { title: "Half read", siteName: "example.com", excerpt: "Parsed blurb.", wordCount: 3 },
+			estimatedReadTime: MinutesSchema.parse(1),
+			provenance: { kind: "web" },
+			savedAt: new Date("2026-09-30T03:04:05.000Z"),
+		});
+		if (input.place) await fixture.readingPlaces.saveReadingPlace({ userId, url: URL_IN_WORK, place: input.place });
+
+		const response = await agent.get(`/queue/${ID}/view?${input.query}`);
+
+		expect(response.status).toBe(200);
+		const { document } = new JSDOM(response.text).window;
+		const form = document.querySelector("form[data-test-reading-place]");
+		assert(form, "the reader must hold the place form");
+		assert.equal(form.closest("#article-body-reader-slot"), null, "a poll that replaces the body must not replace the form");
+		const action = new URL(String(form.getAttribute("hx-post")), TEST_APP_ORIGIN);
+		return {
+			hidden: form.hasAttribute("hidden"),
+			path: action.pathname,
+			readlist: action.searchParams.get("queue"),
+			fields: Object.fromEntries(Array.from(form.querySelectorAll("input"), (field) => [field.name, field.value])),
+		};
+	}
+
+	it.each(["queue=work", "queue=work&platform=ios"])("prints the stored place in a hidden form: %s", async (query) => {
+		const place = { words: 'The "saved" paragraph', block: 0, within: 30, heading: "section-two", part: 2, parts: 3 };
+
+		expect(await openInWork({ place, query })).toEqual({
+			hidden: true,
+			path: `/queue/${ID}/place`,
+			readlist: "work",
+			fields: { words: 'The "saved" paragraph', block: "0", within: "30", heading: "section-two", part: "2", parts: "3" },
+		});
+	});
+
+	it("prints empty fields when none is stored", async () => {
+		const { fields } = await openInWork({ place: undefined, query: "queue=work" });
+
+		expect(fields).toEqual({ words: "", block: "", within: "", heading: "", part: "", parts: "" });
 	});
 });

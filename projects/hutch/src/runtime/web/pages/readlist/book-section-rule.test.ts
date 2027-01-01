@@ -17,7 +17,7 @@ function indexOf(opening: number): BookTextIndex {
 	return { ranges: [{ start: 0, end: opening }, { start: opening, end: 100 }], textHash: "hash", canonical: undefined };
 }
 
-function readerOf({ wordCount }: { wordCount: number }) {
+function readerOf({ wordCount, section = 1 }: { wordCount: number; section?: number }) {
 	const app = express();
 	const queue = express.Router();
 	queue.all("/:id/view", (req, res) => {
@@ -26,7 +26,7 @@ function readerOf({ wordCount }: { wordCount: number }) {
 			reads: [reads(indexOf(10)), reads(indexOf(90)), reads(undefined)],
 			may: mayReadInSections({ req, wordCount }),
 			whole: asksForWholeBook(req),
-			address: appSectionAddress({ req, wordCount, appOrigin: APP_ORIGIN }),
+			address: appSectionAddress({ req, wordCount, appOrigin: APP_ORIGIN })?.(section),
 		});
 	});
 	app.use("/queue", queue);
@@ -85,6 +85,12 @@ describe("the book section rule", () => {
 			const response = await readerOf(hugeBook).get("/queue/abc/view?shell=app");
 
 			expect(response.body.address).toBe("/queue/abc/view?shell=app&section=1");
+		});
+
+		it("names the section it is given", async () => {
+			const response = await readerOf({ ...hugeBook, section: 2 }).get("/queue/abc/view?queue=books&platform=ios&shell=app");
+
+			expect(response.body.address).toBe("/queue/abc/view?queue=books&platform=ios&shell=app&section=2");
 		});
 
 		it("keeps every parameter of the opened address, in order, and adds only section=1", async () => {

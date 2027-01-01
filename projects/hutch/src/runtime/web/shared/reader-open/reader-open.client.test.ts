@@ -195,7 +195,7 @@ function setup(bodyHtml: string, options?: { bodyClass?: string; currentHref?: s
 }
 
 function queuePage(cardHtml: string): string {
-	return `<main class="readlist"><style></style>${cardHtml}${renderReaderSkeleton({ cspNonce: generateCspNonce() })}</main>`;
+	return `<main class="readlist"><style></style>${cardHtml}${renderReaderSkeleton({ cspNonce: generateCspNonce(), textSize: undefined })}</main>`;
 }
 
 describe("initReaderOpen", () => {
@@ -241,7 +241,7 @@ describe("initReaderOpen", () => {
 
 	it("ignores a reader opener that sits outside any card", () => {
 		const app = setup(
-			`<main class="readlist"><a data-opens-reader data-test-article-title href="${READER_HREF}">Loose</a>${renderReaderSkeleton({ cspNonce: generateCspNonce() })}</main>`,
+			`<main class="readlist"><a data-opens-reader data-test-article-title href="${READER_HREF}">Loose</a>${renderReaderSkeleton({ cspNonce: generateCspNonce(), textSize: undefined })}</main>`,
 		);
 		app.beforeRequest();
 		expect(app.historyCalls).toHaveLength(0);

@@ -5,7 +5,6 @@ import {
 	PreviewAttemptGenerationSchema,
 	PreviewAttemptIdSchema,
 	type StoredInboxEmailLink,
-	linkSweepClaimable,
 	previewAttemptEligibility,
 	safeIssueLinkHref,
 	verifiedPublisherDestination,
@@ -102,19 +101,5 @@ describe("safeIssueLinkHref", () => {
 		["a private destination keeps the original", "http://127.0.0.1/admin", tracker],
 	])("%s", (_name, resolvedUrl, expected) => {
 		expect(safeIssueLinkHref({ url: tracker, resolvedUrl })).toBe(expected);
-	});
-});
-
-describe("linkSweepClaimable", () => {
-	const sweepId = LinkSweepIdSchema.parse("0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e");
-	it.each([
-		["an issue never swept", undefined, true],
-		["a sweep holding its lease", { sweepId, leaseUntil: "2026-11-29T12:30:00.000Z", completedAt: undefined, cursor: undefined }, false],
-		["a sweep whose lease expired", { sweepId, leaseUntil: "2026-11-29T11:30:00.000Z", completedAt: undefined, cursor: undefined }, true],
-		["a sweep completed inside the cooldown", { sweepId, leaseUntil: undefined, completedAt: "2026-11-29T01:00:00.000Z", cursor: undefined }, false],
-		["a sweep completed exactly at the cooldown boundary", { sweepId, leaseUntil: undefined, completedAt: "2026-11-28T12:00:00.000Z", cursor: undefined }, false],
-		["a sweep completed before the cooldown", { sweepId, leaseUntil: undefined, completedAt: "2026-11-28T11:00:00.000Z", cursor: undefined }, true],
-	])("%s", (_name, sweep, expected) => {
-		expect(linkSweepClaimable({ sweep, now })).toBe(expected);
 	});
 });

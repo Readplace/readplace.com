@@ -185,7 +185,7 @@ describe("renderHighlightToolbar", () => {
 	it("shows a refusal in the status and keeps the section a check reads", () => {
 		const doc = new JSDOM(
 			renderHighlightToolbar({
-				scope: { articleId: "abc", readlist: [], surface: [] },
+				scope: { articleId: "abc", readlist: [["section", "2"]], surface: [] },
 				rowNoteOpen: false,
 				section: 2,
 				refusal: "cancelled",

@@ -19,7 +19,7 @@ import { z } from "zod";
 import { readlistRemovedAtAttribute } from "./readlist-removal-marker";
 import { readlistRowWrite } from "./readlist-row-write";
 import { StoredSmartFilingSchema, smartFilingAttribute, storedSmartFiling } from "./smart-match-revision-marker";
-import { readlistDefinitionKey, readlistPartitionValue } from "./user-readlist-partition";
+import { canonicalRemovalKey, readlistDefinitionKey, readlistPartitionValue } from "./user-readlist-partition";
 
 function liveRuleCheck(params: { tableName: string; userId: UserId; readlist: ReadlistSlug; revision: number }) {
 	return {
@@ -76,6 +76,7 @@ export function initFileSmartReadlistMatch(deps: {
 	return async (params) => {
 		const { userId, readlist, filing } = params;
 		const key = ArticleResourceUniqueId.parse(params.url).value;
+		const partition = readlistPartitionValue({ userId, readlist });
 		try {
 			await deps.client.send(
 				new TransactWriteCommand({
@@ -100,9 +101,17 @@ export function initFileSmartReadlistMatch(deps: {
 						{
 							Update: {
 								TableName: deps.userArticlesTableName,
-								Key: { userId: readlistPartitionValue({ userId, readlist }), url: key },
+								Key: { userId: partition, url: key },
 								ExpressionAttributeNames: { "#status": "status" },
 								...readlistRowWrite({ ...params, savedAt: filing.rowSavedAt }),
+							},
+						},
+						{
+							ConditionCheck: {
+								TableName: deps.userArticlesTableName,
+								Key: canonicalRemovalKey(partition, key),
+								ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :requestedAt",
+								ExpressionAttributeValues: { ":requestedAt": filing.requestedAt.toISOString() },
 							},
 						},
 					],
@@ -113,7 +122,7 @@ export function initFileSmartReadlistMatch(deps: {
 			if (decisive === 0) return { outcome: "smart-rule-changed" };
 			const allRow = await allRows.get({ userId, url: key }, { consistentRead: true });
 			if (allRow?.savedAt === undefined) return { outcome: "not-in-all" };
-			if (decisive === 1) return { outcome: "removed-after-request" };
+			if (decisive === 1 || decisive === 3) return { outcome: "removed-after-request" };
 			const accepted = acceptedFilingOn({ allRow, readlist });
 			return acceptedFilingIsSameMembership(accepted, filing)
 				? { outcome: "filed", filing: accepted }

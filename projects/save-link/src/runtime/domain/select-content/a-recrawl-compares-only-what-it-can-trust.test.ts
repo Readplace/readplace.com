@@ -132,6 +132,7 @@ function setup(params: {
 		writeCanonicalContent, recordCrawlVersion, loadArticle: store.load, readCanonicalContent: async () => undefined, transitionAndPersist,
 		resolveOriginalUrl: async () => URL,
 		verifyWrapperSource: async ({ sourceUrl }: { sourceUrl: string }) => sourceUrl === ARCHIVE_URL ? { originalUrl: URL, sourceUrl } : undefined,
+		publishRenderCrawlCommand: async () => { throw new Error("these cases must never hand a save to the render tier"); },
 		fetchRedditPostCard: async () => undefined,
 		fetchYouTubeVideoCard: async () => undefined, putTierSource: async (put: { metadata: VerifiedTierSource["metadata"] }) => put.metadata,
 		now: () => NOW, logger: { ...noopLogger, info: (...args: unknown[]) => { infoLines.push(String(args[0])); } }, deepseekCallFailedLog: noopLogger,

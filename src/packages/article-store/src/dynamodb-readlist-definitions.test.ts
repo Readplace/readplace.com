@@ -11,6 +11,7 @@ import {
 } from "@packages/storage-client";
 import { z } from "zod";
 import { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
+import { canonicalRemovalKey } from "./user-readlist-partition";
 
 /**
  * 1. The DocumentClient `send` is a heavily-overloaded generic the test fake
@@ -787,8 +788,8 @@ describe("deleteReadlistDefinition", () => {
 		});
 
 		expect(await deleteReadlistDefinition({ userId: USER, slug: WORK })).toEqual({ deleted: true });
-		expect(commands.map((c) => c.name)).toEqual(["TransactWriteCommand"]);
-		const [removal, revision] = transactItems(commands[0]);
+		expect(commands.map((c) => c.name)).toEqual(["QueryCommand", "TransactWriteCommand"]);
+		const [removal, revision] = transactItems(commands[1]);
 		expect(removal?.Delete).toMatchObject({
 			TableName: TABLE,
 			Key: { userId: USER, url: "readplace:queue-def/work" },
@@ -801,9 +802,32 @@ describe("deleteReadlistDefinition", () => {
 		});
 	});
 
+	it("deletes the readlist's removal markers on every page before the row that names it", async () => {
+		const partition = `${USER}#queue/work`;
+		const first = canonicalRemovalKey(partition, "example.com/first");
+		const second = canonicalRemovalKey(partition, "example.com/second");
+		const commands: { name: string; input: Record<string, unknown> }[] = [];
+		const { deleteReadlistDefinition } = initDynamoDbReadlistDefinitions({
+			client: createFakeDynamo([{ Items: [first], LastEvaluatedKey: first }, {}, { Items: [second] }], (c) => commands.push(c)),
+			userArticlesTableName: TABLE,
+		});
+
+		expect(await deleteReadlistDefinition({ userId: USER, slug: WORK })).toEqual({ deleted: true });
+		expect(commands.map((c) => c.name)).toEqual([
+			"QueryCommand", "DeleteCommand", "QueryCommand", "DeleteCommand", "TransactWriteCommand",
+		]);
+		expect(commands[0]?.input).toMatchObject({
+			TableName: TABLE,
+			KeyConditionExpression: "userId = :user AND begins_with(#url, :prefix)",
+			ExpressionAttributeValues: { ":user": partition, ":prefix": "readplace:removed-article/" },
+			ConsistentRead: true,
+		});
+		expect([commands[1]?.input.Key, commands[3]?.input.Key]).toEqual([first, second]);
+	});
+
 	it("reports a readlist that no longer has a definition row", async () => {
 		const { deleteReadlistDefinition } = initDynamoDbReadlistDefinitions({
-			client: createFakeDynamo([() => { throw transactionCanceled(); }], () => {}),
+			client: createFakeDynamo([{}, () => { throw transactionCanceled(); }], () => {}),
 			userArticlesTableName: TABLE,
 		});
 
@@ -812,7 +836,7 @@ describe("deleteReadlistDefinition", () => {
 
 	it("lets an unexpected storage failure surface", async () => {
 		const { deleteReadlistDefinition } = initDynamoDbReadlistDefinitions({
-			client: createFakeDynamo([() => { throw new Error("throttled"); }], () => {}),
+			client: createFakeDynamo([{}, () => { throw new Error("throttled"); }], () => {}),
 			userArticlesTableName: TABLE,
 		});
 

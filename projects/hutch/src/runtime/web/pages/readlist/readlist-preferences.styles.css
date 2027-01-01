@@ -352,6 +352,11 @@
   text-wrap: pretty;
 }
 
+.readlist-smart__count {
+  min-height: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
 .readlist-smart__paused {
   display: flex;
   flex-direction: column;

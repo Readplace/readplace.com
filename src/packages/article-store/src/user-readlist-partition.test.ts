@@ -12,6 +12,7 @@ import {
 	removedLinkKey,
 	removedLinksPartition,
 	savedLinksJobKey,
+	unreadCheckKey,
 } from "./user-readlist-partition";
 
 const USER = "abc123" as UserId;
@@ -87,5 +88,11 @@ describe("removedLinkKey", () => {
 describe("savedLinksJobKey", () => {
 	it("keys the job row per reader", () => {
 		assert.equal(savedLinksJobKey(USER), "readplace:saved-links-job/abc123");
+	});
+});
+
+describe("unreadCheckKey", () => {
+	it("keys the unread check per reader", () => {
+		assert.equal(unreadCheckKey(USER), "readplace:unread-check/abc123");
 	});
 });

@@ -58,7 +58,7 @@ import type { FindCanaryReport, SaveCanaryReport } from "@packages/provider-cont
 import type { MintBrowserHandoffCode, RedeemBrowserHandoffCode } from "@packages/provider-contracts/browser-handoff";
 import type { Logger, LogError } from "@packages/logger";
 import type { ClaimResolutionOnView } from "@packages/provider-contracts/article-resolution-on-view";
-import type { PublishRecrawlEmailIssueLinks, PublishResolveArticleOnView } from "@packages/provider-contracts/events";
+import type { PublishCheckUnreadSaves, PublishRecrawlEmailIssueLinks, PublishResolveArticleOnView } from "@packages/provider-contracts/events";
 import type {
 	ArticleMetadata,
 	ArticleStatus,
@@ -78,6 +78,13 @@ import type {
 	UpdateHighlightNote,
 	WriteHighlightAnchor,
 } from "@packages/provider-contracts/highlights";
+import type {
+	DeleteAllReadingPlaces,
+	DeleteReadingPlace,
+	FindReadingPlace,
+	LoadReadingPlaces,
+	SaveReadingPlace,
+} from "@packages/provider-contracts/reading-places";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type {
 	FindPastReads,
@@ -222,6 +229,12 @@ import type {
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
 	TurnOffSmartReadlistMatching,
+	FindUnreadCheck,
+	RecordUnreadCheckStep,
+	StartUnreadCheck,
+	StopUnreadCheck,
+	FindReadlistStandings,
+	FindUnreadSaves,
 	FindSmartMatchRevisions,
 	RecordSmartMatchRevision,
 	FindUserByEmail,
@@ -321,6 +334,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
@@ -406,6 +420,7 @@ export interface AuthBundle {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;
@@ -624,6 +639,12 @@ export interface ArticleStoreBundle {
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	recordUnreadCheckStep: RecordUnreadCheckStep;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
+	findUnreadSaves: FindUnreadSaves;
+	findReadlistStandings: FindReadlistStandings;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	getSummaryToggleState: (params: { userId: UserId; url: string }) => Promise<{
@@ -757,6 +778,14 @@ export interface HighlightsBundle {
 	updateHighlightNote: UpdateHighlightNote;
 	setCreateCancelled: (cancelled: boolean) => void;
 	bumpAnchorRevision: (params: { userId: UserId; url: string; highlightId: HighlightId }) => void;
+}
+
+export interface ReadingPlacesBundle {
+	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
+	deleteAllReadingPlaces: DeleteAllReadingPlaces;
+	loadReadingPlaces: LoadReadingPlaces;
 }
 
 export interface RelatedArticlesBundle {
@@ -988,6 +1017,10 @@ export interface TestAppFixture {
 		publishRecrawlEmailIssueLinks: PublishRecrawlEmailIssueLinks;
 		publishedRecrawlEmailIssueLinks: Parameters<PublishRecrawlEmailIssueLinks>[0][];
 	};
+	checkUnreadSaves: {
+		publishCheckUnreadSaves: PublishCheckUnreadSaves;
+		publishedCheckUnreadSaves: Parameters<PublishCheckUnreadSaves>[0][];
+	};
 	publishedComputeRelatedPastReads: { url: string; userId: UserId; readlist?: string }[];
 	pendingHtml: PendingHtmlBundle;
 	pendingPdf: PendingPdfBundle;
@@ -995,6 +1028,7 @@ export interface TestAppFixture {
 	summary: SummaryBundle;
 	relatedArticles: RelatedArticlesBundle;
 	highlights: HighlightsBundle;
+	readingPlaces: ReadingPlacesBundle;
 	pastReads: {
 		findPastReads: FindPastReads;
 		markPastReadsReady: MarkPastReadsReady;

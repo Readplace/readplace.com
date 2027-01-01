@@ -5,6 +5,7 @@ export { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 export { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
 export { initDynamoDbReadlistFitOverrides } from "./dynamodb-readlist-fit-overrides";
 export { initDynamoDbHighlights } from "./dynamodb-highlights";
+export { initDynamoDbReadingPlaces } from "./dynamodb-reading-places";
 export { initDynamoDbHighlightAnchors } from "./dynamodb-highlight-anchors";
 export { initFindSavedArticleForLink } from "./find-saved-article-for-link";
 export { initDynamoDbArticleCrawl } from "./dynamodb-article-crawl";
@@ -17,6 +18,7 @@ export { initDynamoDbRelatedPassRequests } from "./dynamodb-related-pass-request
 export { initDynamoDbRemovedLinks } from "./dynamodb-removed-links";
 export { initDynamoDbHeldLinkIdentities } from "./dynamodb-held-link-identities";
 export { initDynamoDbSavedLinksJob } from "./dynamodb-saved-links-job";
+export { initDynamoDbUnreadCheck } from "./dynamodb-unread-check";
 export {
 	initCanonicalAliasStore,
 	type SetArticleDisplayUrl,

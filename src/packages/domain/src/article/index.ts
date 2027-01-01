@@ -264,6 +264,7 @@ export {
 	type TextQuoteSelector,
 	HighlightNoteSchema,
 } from "./highlight/highlight";
+export { type ReadingPlace, ReadingPlaceSchema } from "./reading-place";
 export { HIGHLIGHT_NOTE_MAX_LENGTH, joinNotesNewestFirst } from "./highlight/highlight-note";
 export {
 	highlightOnPage,

@@ -92,7 +92,7 @@ export type ActionButtons = {
 	epubDownloadEmphasis?: DownloadEmphasis;
 	markReadActions?: ReadonlyArray<MarkReadAction>;
 	readlistPicker: ReaderReadlistPicker | undefined;
-	menu?: { deleteItemsHtml: string; listen?: { articleId: string } };
+	menu?: { textSizeHtml: string; deleteItemsHtml: string; listen?: { articleId: string } };
 	bookPanel?: { popoverId: string };
 } & ReaderSharing;
 
@@ -266,6 +266,7 @@ function topBar(actionBtns: ActionButtons): string {
 				? undefined
 				: {
 						listen: actionBtns.menu.listen,
+						textSizeHtml: actionBtns.menu.textSizeHtml,
 						shareHtml: renderReaderShare({ actionBtns, placement: "menu" }),
 						downloadsHtml: downloadsAt("menu"),
 						deleteItemsHtml: actionBtns.menu.deleteItemsHtml,

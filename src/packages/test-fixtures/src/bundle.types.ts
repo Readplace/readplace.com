@@ -27,6 +27,7 @@ export type {
 	SubscriptionProvidersBundle,
 	RelatedArticlesBundle,
 	HighlightsBundle,
+	ReadingPlacesBundle,
 	SummaryBundle,
 	TestAppFixture,
 	TrialSchedulerBundle,

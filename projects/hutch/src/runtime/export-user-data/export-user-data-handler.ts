@@ -24,6 +24,7 @@ import type { ListReadlistDefinitions } from "@packages/provider-contracts/artic
 import type { EngagementStarterState } from "@packages/provider-contracts/engagement-starter";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { ListAllUserHighlights } from "@packages/provider-contracts/highlights";
+import type { LoadReadingPlaces } from "@packages/provider-contracts/reading-places";
 import type { FindExportRecipient, MarkExportDelivered, MarkExportFailed } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type {
@@ -32,6 +33,7 @@ import type {
 } from "../providers/user-data-export/user-data-export.types";
 import { decideExportDelivery } from "./decide-export-delivery";
 import {
+	type ExportArticle,
 	type ExportEnvelope,
 	toExportArticle,
 	toExportRemovedArticle,
@@ -53,6 +55,7 @@ export interface ExportUserDataDependencies {
 	listReadlistDefinitions: ListReadlistDefinitions;
 	findArticlesAcrossReadlists: FindArticlesAcrossReadlists;
 	listAllUserHighlights: ListAllUserHighlights;
+	loadReadingPlaces: LoadReadingPlaces;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	forEachHeldLinkPage: ForEachHeldLinkPage;
 	findHeldLinkIdentities: FindHeldLinkIdentities;
@@ -106,6 +109,7 @@ async function processCommand(
 	assert(recipient, "an export that may be delivered has a recipient");
 
 	const highlightsByArticle = groupHighlightsByArticle(await deps.listAllUserHighlights(userId));
+	const placeOf = await deps.loadReadingPlaces(userId);
 	const articles: ExportEnvelope["articles"] = [];
 	let page = 1;
 	while (true) {
@@ -117,7 +121,11 @@ async function processCommand(
 			excludeContent: true,
 		});
 		for (const article of result.articles) {
-			const exported = toExportArticle(article);
+			const place = placeOf(article.url);
+			const exported: ExportArticle = {
+				...toExportArticle(article),
+				...(place === undefined ? {} : { readingPlace: { words: place.words } }),
+			};
 			const rows = highlightsByArticle.get(ArticleResourceUniqueId.parse(article.url).value);
 			if (rows === undefined) {
 				articles.push(exported);

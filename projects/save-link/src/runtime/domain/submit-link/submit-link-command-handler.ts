@@ -171,6 +171,7 @@ export function initSubmitLinkCommandHandler(deps: {
 				userId: link.userId,
 				saveAttemptId: link.saveAttemptId,
 				candidates: [result.candidate],
+				liveAttempt: { outcome: "body" },
 				extractedAt: deps.now().toISOString(),
 			});
 			logger.info(`${logPrefix} emitted TierContentExtractedEvent`, {

@@ -68,12 +68,23 @@ describe("llms files", () => {
 		expect(FILES["llms-full.txt"]).toContain("- A file uploaded before signing up, and what was read from it, deleted within 4 days unless it is saved");
 	});
 
+	it("llms-full.txt names the reading place in its export and its data list", () => {
+		expect(FILES["llms-full.txt"].split("each article's highlights, notes and reading place").length - 1).toBe(2);
+		expect(FILES["llms-full.txt"].split("\n")).toContain("- The place in an article where the reader stopped");
+	});
+
 	it("llms-full.txt quotes the readlist cap from its constant", () => {
 		expect(FILES["llms-full.txt"]).toContain(`Up to ${READLIST_MAX_PER_USER} named readlists`);
 	});
 
 	it("llms-full.txt says what newsletters send to an AI provider in both privacy passages", () => {
 		const sentence = "For newsletters, each issue's subject, sender, link addresses and link text are sent to an AI provider to tell articles from ads and menus, and, for a readlist you described, what you wrote and the articles you kept in it or took out of it are sent with them to choose which fit.";
+
+		expect(FILES["llms-full.txt"].split(sentence).length - 1).toBe(2);
+	});
+
+	it("llms-full.txt says what a Smart Readlist sends to an AI provider in both privacy passages", () => {
+		const sentence = "For a Smart Readlist, what you wrote, the articles you kept in it or took out of it, and the address, title and excerpt of each article checked, with the sender of a saved newsletter issue, are sent to an AI provider to choose which fit.";
 
 		expect(FILES["llms-full.txt"].split(sentence).length - 1).toBe(2);
 	});

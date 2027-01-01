@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
 	type LinkSweepState,
-	linkSweepClaimable,
 	previewAttemptEligibility,
 	safeIssueLinkHref,
 	type StoredInboxEmailLink,
@@ -11,7 +10,6 @@ export type IssueLinksExtraction = "pending" | "failed" | "finished";
 
 export interface IssueLinksActivity {
 	outstanding: boolean;
-	settled: boolean;
 	revision: string;
 }
 
@@ -47,10 +45,9 @@ export function issueLinksActivity(params: {
 	links: readonly StoredInboxEmailLink[];
 	extraction: IssueLinksExtraction;
 	sweep: LinkSweepState | undefined;
-	sweepAdmissible: boolean;
 	now: Date;
 }): IssueLinksActivity {
-	const { links, extraction, sweep, sweepAdmissible, now } = params;
+	const { links, extraction, sweep, now } = params;
 	const nowIso = now.toISOString();
 	const needs = links.map((link) => previewAttemptEligibility({ link, now }).kind);
 	const outstanding =
@@ -58,6 +55,5 @@ export function issueLinksActivity(params: {
 		(sweep?.leaseUntil ?? "") > nowIso ||
 		links.some((link) => attemptInFlight(link, nowIso)) ||
 		needs.includes("import-pending");
-	const revalidates = sweepAdmissible && needs.includes("eligible") && linkSweepClaimable({ sweep, now });
-	return { outstanding, settled: !outstanding && !revalidates, revision: revisionOf({ links, extraction, sweep }) };
+	return { outstanding, revision: revisionOf({ links, extraction, sweep }) };
 }

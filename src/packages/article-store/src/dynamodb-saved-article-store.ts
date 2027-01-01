@@ -1,3 +1,4 @@
+import { initDeleteRemovalMarkers } from "./delete-removal-markers";
 import { initCommitMembership } from "./dynamodb-commit-membership";
 import { initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
 import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
@@ -25,6 +26,7 @@ import {
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { initFindReadlistRemoval, initRecordReadlistRemoval, readlistRemovedAtAttribute } from "./readlist-removal-marker";
 import { initFindSmartMatchRevisions, initRecordSmartMatchRevision } from "./smart-match-revision-marker";
+import { initFindReadlistStandings, initFindUnreadSaves } from "./unread-saves";
 import { readlistRowWrite } from "./readlist-row-write";
 import { initCompleteSmartReadlistFiling, initFileSmartReadlistMatch } from "./smart-readlist-filing";
 import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
@@ -115,6 +117,8 @@ import type {
 	FindReadlistArticles,
 	FindSearchableText,
 	FindUnreadSavesForDigest,
+	FindUnreadSaves,
+	FindReadlistStandings,
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
 	MarkReaderReadyEmailSent,
@@ -152,6 +156,7 @@ import {
 	readlistPartitionValue,
 	removedLinksPartition,
 	savedLinksJobKey,
+	unreadCheckKey,
 } from "./user-readlist-partition";
 import { listOwnedReadlistSlugs } from "./readlist-definition-rows";
 import { ArticleSummaryRow, storedSummaryOf } from "./dynamodb-generated-summary";
@@ -458,6 +463,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findReadlistRemoval: FindReadlistRemoval;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
+	findUnreadSaves: FindUnreadSaves;
+	findReadlistStandings: FindReadlistStandings;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
 	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
@@ -484,6 +491,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		schema: UserArticleRow,
 	});
 	const { listArticleHighlights, listAllUserHighlights } = initDynamoDbHighlights({ client, userArticlesTableName });
+	const deleteRemovalMarkers = initDeleteRemovalMarkers({ client, userArticlesTableName });
 	const removalRows = defineDynamoTable({ client, tableName: userArticlesTableName, schema: z.object({ userId: z.string(), url: z.string() }) });
 	const saveCursors = defineDynamoTable({
 		client,
@@ -1860,20 +1868,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 		await deleteMemberships(userId);
 		const slugs = await ownedReadlistSlugsInCreationOrder(userId);
 		for (const slug of slugs) {
-			await deleteMemberships(readlistPartitionValue({ userId, readlist: slug }));
+			const partition = readlistPartitionValue({ userId, readlist: slug });
+			await deleteMemberships(partition);
+			await deleteRemovalMarkers(partition);
 		}
 		await Promise.all(
 			slugs.map((slug) => userArticles.delete({ Key: { userId, url: readlistDefinitionKey(slug) } })),
 		);
 		await saveCursors.delete({ Key: { userId, url: saveCursorUrl(userId) } });
 		await userArticles.delete({ Key: readlistDefinitionsRevisionKey(userId) });
-		await forEachQueryPage(removalRows, {
-			KeyConditionExpression: "userId = :user AND begins_with(#url, :prefix)",
-			ExpressionAttributeNames: { "#url": "url" },
-			ExpressionAttributeValues: { ":user": userId, ":prefix": CANONICAL_REMOVAL_PREFIX },
-		}, async rows => {
-			await Promise.all(rows.map(key => removalRows.delete({ Key: key })));
-		});
+		await deleteRemovalMarkers(userId);
 		await forEachQueryPage(
 			readlistFitOverrideRows,
 			{
@@ -1891,6 +1895,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			},
 		);
 		await userArticles.delete({ Key: { userId, url: savedLinksJobKey(userId) } });
+		await userArticles.delete({ Key: { userId, url: unreadCheckKey(userId) } });
 		await forEachHeldLinkRowPage(userId, async (rows) => {
 			await Promise.all(rows.map((row) => heldLinkRows.delete({ Key: { userId: row.userId, url: row.url } })));
 		});
@@ -2539,6 +2544,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findReadlistRemoval: initFindReadlistRemoval({ client, userArticlesTableName }),
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
+		findUnreadSaves: initFindUnreadSaves({ client, userArticlesTableName }),
+		findReadlistStandings: initFindReadlistStandings({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
 		recordEmailSender,
 		fileSmartReadlistMatch: initFileSmartReadlistMatch({ client, userArticlesTableName }),

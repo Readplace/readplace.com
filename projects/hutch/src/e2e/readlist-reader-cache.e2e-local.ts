@@ -58,7 +58,7 @@ async function loginAs(page: Page, email: string): Promise<void> {
 }
 
 test.describe("Reader view browser cache", () => {
-	test("serves a repeat read of a settled reader from the browser's own cache", async ({ page }, testInfo) => {
+	test("asks the server again on a repeat read, and gets no second copy of an unchanged page", async ({ page }, testInfo) => {
 		const email = `reader-cache-${testInfo.workerIndex}-${Date.now()}@example.com`;
 		const url = `https://example.com/reader-cache-${testInfo.workerIndex}-${Date.now()}`;
 		const userId = await createOwner(page, email);
@@ -80,7 +80,8 @@ test.describe("Reader view browser cache", () => {
 
 		const repeat = await page.evaluate(readListingFromBrowser, readerUrl);
 		expect(repeat.status).toBe(200);
-		expect(repeat.transferSize).toBe(0);
+		expect(repeat.transferSize).toBeGreaterThan(0);
+		expect(repeat.transferSize).toBeLessThan(cold.transferSize);
 
 		const unversioned = await page.evaluate(readListingFromBrowser, permalink);
 		expect(unversioned.status).toBe(200);

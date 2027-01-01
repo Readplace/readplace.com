@@ -50,7 +50,10 @@ export function initHighlightTools(
 		highlight: McpHighlight;
 	}): McpHighlightOutput {
 		const url = new URL(privateArticleUrl({ articleId: params.articleId, readlist: params.readlist }));
-		if (params.highlight.state === "anchored" || params.highlight.state === "moved") url.hash = `highlight-${params.highlight.id}`;
+		if (params.highlight.state === "anchored" || params.highlight.state === "moved") {
+			url.searchParams.set("section", "1");
+			url.hash = `highlight-${params.highlight.id}`;
+		}
 		return { ...params.highlight, url: url.toString() };
 	}
 

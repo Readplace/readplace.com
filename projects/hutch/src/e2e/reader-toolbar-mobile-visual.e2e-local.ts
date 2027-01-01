@@ -218,15 +218,17 @@ async function compactRowMovesShareAndDownloadIntoTheMenu(page: Page): Promise<v
 				items
 					.filter((item) => getComputedStyle(item).display !== "none")
 					.map((item) =>
-						item.hasAttribute("data-test-menu-share-slot")
+						item.hasAttribute("data-test-reader-text-size")
+							? "text-size"
+							: item.hasAttribute("data-test-menu-share-slot")
 							? "share"
 							: item.hasAttribute("data-test-menu-downloads-slot")
 								? "download"
 								: item.getAttribute("data-test-action"),
 					),
 			),
-		["share", "download", "delete"],
-		"the menu holds Share and Download ahead of Delete",
+		["text-size", "share", "download", "delete"],
+		"the menu holds Text size, Share and Download ahead of Delete",
 	);
 }
 

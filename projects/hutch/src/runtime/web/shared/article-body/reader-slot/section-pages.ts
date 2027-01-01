@@ -1,6 +1,6 @@
 import type { PreparedBookSection } from "../../../../providers/reader-book/reader-book";
 import type { ReaderBook } from "../../../../providers/reader-book/s3-reader-book";
-import { isChapterSectionId, isPrivateItemUrl } from "@packages/domain/article";
+import { isChapterSectionId, isPrivateItemUrl, type ReadingPlace } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { withInternalTracking } from "@packages/web-shell";
 import { parseFragmentRoot } from "../parse-fragment-root";
@@ -36,6 +36,16 @@ export function requestedReaderSection(value: unknown): ReaderSectionRequest {
 
 export function readerSectionSplitFor(url: string): ReaderSectionSplit {
 	return isPrivateItemUrl(url) ? "chapter-headings" : "every-heading";
+}
+
+export function pageOfPlace(input: {
+	place: ReadingPlace | undefined;
+	total: number;
+	pageOfAnchor: ReadonlyMap<string, number>;
+}): number {
+	const { place, total, pageOfAnchor } = input;
+	if (place?.part !== undefined && place.parts === total && place.part <= total) return place.part;
+	return (place?.heading === undefined ? undefined : pageOfAnchor.get(place.heading)) ?? 1;
 }
 
 interface SectionPager {

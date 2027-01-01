@@ -170,6 +170,22 @@ describe("Highlights on a prepared book", () => {
 		expect(counts.whole).toBe(0);
 	}, 30000);
 
+	it("marks a passage on the page the place opened", async () => {
+		const { agent, articleId } = await openBook();
+		await agent.post(`/queue/${articleId}/place`).type("form").send({ words: SENTENCE, block: 2, within: 0, part: 2, parts: 3 }).expect(204);
+		const page = doc((await agent.get(`/queue/${articleId}/view`)).text);
+		expect(page.querySelector('[data-book-page="2"]')).not.toBeNull();
+
+		const created = await agent.post(createActionOf(page)).type("form").send(selectionOn(page, { from: "The lighthouse", to: "twice." }));
+
+		expect(created.status).toBe(303);
+		const highlightId = highlightIdFrom(created.headers.location);
+		expect(created.headers.location).toBe(`${sectionPath(articleId, 2)}#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`);
+		expect(marksOf(doc((await agent.get(`/queue/${articleId}/view`)).text))).toEqual([
+			{ text: SENTENCE, id: `${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`, highlight: highlightId, noteEnd: false },
+		]);
+	}, 30000);
+
 	it("lists a highlight from another section with a link to that section and appends its marks", async () => {
 		const { agent, articleId } = await openBook();
 		const highlightId = await highlight(agent, { articleId, section: 2, from: "The lighthouse", to: "twice." });

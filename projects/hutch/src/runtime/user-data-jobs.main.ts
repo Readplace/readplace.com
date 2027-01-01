@@ -66,6 +66,7 @@ import {
 	initDeleteUserArticleLinks,
 	initDynamoDbFindItemOwner,
 	initDynamoDbHighlights,
+	initDynamoDbReadingPlaces,
 	initDynamoDbHeldLinkIdentities,
 	initDynamoDbRemovedLinks,
 	initDynamoDbSavedLinksJob,
@@ -75,6 +76,7 @@ import {
 	initS3ListContentKeys,
 	initTombstoneArticle,
 } from "@packages/article-store";
+import { initDeleteReadingPlaceUnlessSavedElsewhere } from "@packages/save-article";
 import { USER_DATA_JOBS_ENV } from "./user-data-jobs.env";
 
 const env = readEnv(USER_DATA_JOBS_ENV);
@@ -107,6 +109,14 @@ const articleStore = initDynamoDbSavedArticleStore({
 const highlights = initDynamoDbHighlights({
 	client: dynamoClient,
 	userArticlesTableName: env.DYNAMODB_USER_ARTICLES_TABLE,
+});
+const readingPlaces = initDynamoDbReadingPlaces({
+	client: dynamoClient,
+	userArticlesTableName: env.DYNAMODB_USER_ARTICLES_TABLE,
+});
+const deleteReadingPlace = initDeleteReadingPlaceUnlessSavedElsewhere({
+	listUserSavesForUrl: articleStore.listUserSavesForUrl,
+	deleteReadingPlace: readingPlaces.deleteReadingPlace,
 });
 const removedLinks = initDynamoDbRemovedLinks({
 	client: dynamoClient,
@@ -355,6 +365,7 @@ const bulkWorker = initBulkWorker({
 		execute: initBulkExecution({ client: dynamoClient, userArticlesTable: env.DYNAMODB_USER_ARTICLES_TABLE, articlesTable: env.DYNAMODB_ARTICLES_TABLE,
 			usersTable: env.DYNAMODB_USERS_TABLE, findUserById: auth.findUserById, listUserSavesForUrl: articleStore.listUserSavesForUrl,
 			listArticleHighlights: highlights.listArticleHighlights,
+			deleteReadingPlace,
 			listReadlistDefinitions: readlistDefinitions.listReadlistDefinitions, publishEvent, now,
 			schedulePrivateRelease: initScheduleHeldUpload({ client: schedulerClient, group: env.TRIAL_SCHEDULER_GROUP_NAME,
 				roleArn: env.TRIAL_SCHEDULER_ROLE_ARN, eventBusArn: env.EVENT_BUS_ARN, now, publishEvent }),
@@ -400,6 +411,7 @@ export const handler = initHandleByDetailType({
 				deleteAllUserArticles: articleStore.deleteAllUserArticles,
 				deleteAllTranscriptQuota: transcriptLedger.deleteAllTranscriptQuota,
 				deleteAllUserHighlights: highlights.deleteAllUserHighlights,
+				deleteAllReadingPlaces: readingPlaces.deleteAllReadingPlaces,
 				listUserArticleUrls: articleStore.listUserArticleUrls,
 				countOtherSaversByUrl,
 				purgeArticleContent,
@@ -440,6 +452,7 @@ export const handler = initHandleByDetailType({
 				listReadlistDefinitions: readlistDefinitions.listReadlistDefinitions,
 				findArticlesAcrossReadlists: articleStore.findArticlesAcrossReadlists,
 				listAllUserHighlights: highlights.listAllUserHighlights,
+				loadReadingPlaces: readingPlaces.loadReadingPlaces,
 				readCanonicalSnapshot: initReadCanonicalSnapshot({ client: dynamoClient, tableName: env.DYNAMODB_ARTICLES_TABLE }),
 				forEachHeldLinkPage: removedLinks.forEachHeldLinkPage,
 				findHeldLinkIdentities: heldLinkIdentities.findHeldLinkIdentities,
@@ -493,6 +506,7 @@ export const handler = initHandleByDetailType({
 							roleArn: env.TRIAL_SCHEDULER_ROLE_ARN,
 							eventBusArn: env.EVENT_BUS_ARN,
 						}),
+						deleteReadingPlace,
 						publishEvent,
 						now,
 					}),

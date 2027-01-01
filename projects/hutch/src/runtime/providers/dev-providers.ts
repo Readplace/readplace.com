@@ -43,6 +43,7 @@ import {
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { initInMemoryReaderBook } from "./reader-book/in-memory-reader-book";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
 import type { ExtractPdf } from "@packages/crawl-article";
 import {
 	CRAWL_PERSONAS,
@@ -102,6 +103,7 @@ import {
 	initInMemoryComputeRelatedPastReads,
 	initInMemoryComputeRelatedPasses,
 	initInMemoryRecrawlEmailIssueLinks,
+	initInMemoryCheckUnreadSaves,
 	initInMemoryResolveArticleOnView,
 	initInMemoryQueueEntryCreated,
 	initInMemoryLinkDequeued,
@@ -199,6 +201,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
 	const highlights = initInMemoryHighlights();
 	const articleStore = initInMemoryArticleStore({ commitDailySave, highlights });
+	const readingPlaces = initInMemoryReadingPlaces();
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
 	const onboardingSignals = initInMemoryOnboardingSignals({ now: () => new Date() });
 	const oauthClients = initInMemoryOAuthClients({ now: () => new Date() });
@@ -539,6 +542,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { publishSaveLinkRawPdfCommand } = initInMemorySaveLinkRawPdfCommand({ logger: consoleLogger });
 	const { publishExportUserDataCommand } = initInMemoryExportUserDataCommand({ logger: consoleLogger });
 	const { publishDeleteAccountCommand } = initInMemoryDeleteAccountCommand({ logger: consoleLogger });
+	const { publishCheckUnreadSaves } = initInMemoryCheckUnreadSaves({ logger: consoleLogger });
 	const { publishCancelSubscriptionCommand } = initInMemoryCancelSubscriptionCommand({ logger: consoleLogger });
 	const { publishSubmitLink } = initInMemorySubmitLink();
 	const { putPendingHtml } = initInMemoryPendingHtml();
@@ -599,6 +603,9 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		saveReadingPlace: readingPlaces.saveReadingPlace,
+		findReadingPlace: readingPlaces.findReadingPlace,
+		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...initInMemoryReaderBook({ readContent: articleStore.readContent, readCanonicalSnapshot: articleStore.readCanonicalSnapshot, appOrigin: input.appOrigin }),
 		readArticleContent: initReadArticleContent({
 			storageProviderQueryOrder: [articleStore.readContent],
@@ -695,7 +702,6 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			now: () => new Date(),
 		}),
 		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
-		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: devSubscriptionProviders.findByUserId, now: () => new Date() })),
 		readRelatedPassRequestState,
 		markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,
@@ -709,6 +715,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		publishExportUserDataCommand,
 		publishDeleteAccountCommand,
 		publishCancelSubscriptionCommand,
+		publishCheckUnreadSaves,
 		putPendingHtml,
 		putPendingPdf,
 		createUploadSlot,

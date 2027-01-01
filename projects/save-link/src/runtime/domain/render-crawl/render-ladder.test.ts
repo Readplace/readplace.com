@@ -112,7 +112,7 @@ function ladderWith(script: {
 	webUnlockerFetch?: ProxiedFetchAttempt;
 	budgetAllowed?: boolean;
 	claims?: Partial<Record<RenderMeteredLeg, RenderLegClaim>>;
-	unsupportedReason?: "javascript-required" | "blocked";
+	unsupportedReason?: RenderLadderLegs["unsupportedReason"];
 	remaining?: number[];
 }) {
 	const steps: string[] = [];
@@ -228,6 +228,43 @@ describe("runRenderLadder", () => {
 			"render direct 30000",
 			"commit direct-egress exhausted",
 		]);
+	});
+
+	describe("a page the judge found unreadable", () => {
+		const directOnly = { kind: "skipped", reason: "direct-only" };
+
+		it.each([
+			{ outcome: "failed", direct: failedRender },
+			{ outcome: "blocked", direct: blockedRender },
+		])("claims no metered leg after a $outcome direct render", async ({ direct }) => {
+			const { run, steps, ledger } = ladderWith({ direct, unsupportedReason: "judged-unreadable" });
+
+			const result = await run();
+
+			assert.deepEqual(result, {
+				kind: "unrendered",
+				direct,
+				residential: directOnly,
+				webUnlockerFetch: directOnly,
+				webUnlockerRender: directOnly,
+			});
+			assert.deepEqual(steps, ["render direct 30000"]);
+			assert.deepEqual(ledger, []);
+		});
+
+		it("settles through the direct render when it returns a document", async () => {
+			const { run, steps, ledger } = ladderWith({
+				direct: renderedBody,
+				unsupportedReason: "judged-unreadable",
+				commits: { "direct-egress": committed },
+			});
+
+			const result = await run();
+
+			assert.deepEqual(result, { kind: "settled", settledThrough: "direct-egress", residentialSkipped: false });
+			assert.deepEqual(steps, ["render direct 30000", "commit direct-egress exhausted"]);
+			assert.deepEqual(ledger, []);
+		});
 	});
 
 	it("skips the residential render and its budget after an unreadable direct render on a blocked deferral", async () => {

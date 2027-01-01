@@ -49,6 +49,7 @@ describe("createTestApp + createDefaultTestAppFixture", () => {
 			publishedComputeRelatedPasses: fixture.publishedComputeRelatedPasses,
 			resolutionOnView: fixture.resolutionOnView,
 			recrawlEmailIssueLinks: fixture.recrawlEmailIssueLinks,
+			checkUnreadSaves: fixture.checkUnreadSaves,
 			publishedComputeRelatedPastReads: fixture.publishedComputeRelatedPastReads,
 			pendingHtml: fixture.pendingHtml,
 			pendingPdf: fixture.pendingPdf,
@@ -97,6 +98,7 @@ describe("createTestApp + createDefaultTestAppFixture", () => {
 			conversions: fixture.conversions,
 			mediaUpload: fixture.mediaUpload,
 			highlights: fixture.highlights,
+			readingPlaces: fixture.readingPlaces,
 		});
 
 		expect(typeof result.app).toBe("function");
