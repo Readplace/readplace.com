@@ -806,7 +806,7 @@ describe("View routes", () => {
 			expect(action.getAttribute("href")?.startsWith("/save?")).toBe(true);
 		});
 
-		it("renders a 'Paste another link' action pointing to the homepage", async () => {
+		it("renders a 'New link' action pointing to the homepage", async () => {
 			const parseArticle: ParseArticle = async () => buildParseResult();
 			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 			const applyParseResult = createFakeApplyParseResult({
@@ -847,7 +847,8 @@ describe("View routes", () => {
 			expect(actions.length).toBe(2);
 			const first = actions[0];
 			assert(first, "first cta action must be rendered");
-			expect(first.querySelector(".view__cta-label")?.textContent).toBe("Paste another link");
+			expect(first.querySelector(".view__cta-label")?.textContent).toBe("New link");
+			expect(first.querySelector(".view__cta-label-short")?.textContent).toBe("New");
 			const href = first.getAttribute("href");
 			assert(href, "paste-another-link href must be set");
 			const parsed = new URL(href, "http://localhost");
@@ -858,7 +859,7 @@ describe("View routes", () => {
 			expect(parsed.searchParams.get("utm_term")).toBe("reader-public");
 		});
 
-		it("orders the bar Paste then Save", async () => {
+		it("orders the bar New link then Save", async () => {
 			const harness = buildReaderHarness();
 
 			const response = await request(harness.server).get(`/view/${CANONICAL_PATH}`);
