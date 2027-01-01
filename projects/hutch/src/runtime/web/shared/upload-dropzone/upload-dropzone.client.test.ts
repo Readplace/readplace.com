@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { acceptsFile, classifyFile, formatBytes, initUploadDropzone, type UploadProgress, type UploadRequest } from "./upload-dropzone.client";
+import { acceptsFile, classifyFile, formatBytes, initUploadDropzone, type UploadCopy, type UploadProgress, type UploadRequest } from "./upload-dropzone.client";
 
 const ORIGIN = "https://readplace.com";
 const BOOK_ACCEPT = "application/epub+zip,.epub";
@@ -9,16 +9,25 @@ const STORAGE_URL = "https://media.example/bucket";
 interface MarkupInput {
 	signInHref?: string;
 	uploadOnChoose?: boolean;
+	copy?: UploadCopy;
 }
+
+const COPY: UploadCopy = {
+	uploading: "Uploading {loaded} of {total} ({percent})",
+	kilobytes: "{size} KB",
+	megabytes: "{size} MB",
+};
 
 function formMarkup(input: MarkupInput = {}): string {
 	const signIn = input.signInHref ? ` data-sign-in-href="${input.signInHref}"` : "";
+	const copy = JSON.stringify(input.copy ?? COPY).replaceAll('"', "&quot;");
 	const uploadOnChoose = input.uploadOnChoose ?? true;
 	return `<div id="root" data-upload-dropzone-root>
 <form id="form" method="POST" action="/import?utm_source=test" enctype="multipart/form-data"
 	hx-post="/import?utm_source=test" hx-trigger="upload-links"
 	data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
 	data-import-max-bytes="100"${signIn}
+	data-copy="${copy}"
 	data-upload-on-choose="${uploadOnChoose}"
 	data-message-unsupported="Unsupported" data-message-import-too-large="Import too large"
 	data-message-failed="Failed">
@@ -183,16 +192,17 @@ describe("formatBytes", () => {
 		[600_000, "0.6 MB"],
 		[1_500_000, "1.4 MB"],
 		[3 * 1024 * 1024, "3.0 MB"],
+		[4_718_592, "4.5 MB"],
 	])("formats %i bytes as %s", (bytes, expected) => {
-		expect(formatBytes(bytes)).toBe(expected);
+		expect(formatBytes(bytes, { copy: COPY, locale: "en-US" })).toBe(expected);
 	});
 
 	it("clamps a negative byte count to 0 KB", () => {
-		expect(formatBytes(-1)).toBe("0 KB");
+		expect(formatBytes(-1, { copy: COPY, locale: "en-US" })).toBe("0 KB");
 	});
 
 	it("clamps a NaN byte count to 0 KB", () => {
-		expect(formatBytes(Number.NaN)).toBe("0 KB");
+		expect(formatBytes(Number.NaN, { copy: COPY, locale: "en-US" })).toBe("0 KB");
 	});
 });
 
@@ -325,6 +335,15 @@ describe("initUploadDropzone", () => {
 		expect(navigations).toEqual(["/signup?return=%2Fupload"]);
 		expect(triggered).toEqual([]);
 		expect(requests).toEqual([]);
+	});
+
+	it("words the progress with the sentence the server wrote on the form", () => {
+		const { choose, file, byId, htmxEvent } = setup({ copy: { ...COPY, uploading: "{percent}: {loaded}" } });
+		choose(file(["https://a.example"], "links.txt", "text/plain"));
+
+		htmxEvent("form", "htmx:xhr:progress", { loaded: 1024, total: 2048, lengthComputable: true });
+
+		expect(byId("label").textContent).toBe("50%: 1 KB");
 	});
 
 	it("hands a link export to htmx and shows the progress htmx reports for it", () => {

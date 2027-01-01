@@ -12,9 +12,11 @@ import type { SavedCard } from "@packages/provider-contracts/payment-methods";
 import type { BillingPlan } from "@packages/provider-contracts/subscription-providers";
 import type { SubscriptionNextCharge } from "@packages/provider-contracts/subscription-billing";
 import type { EffectiveAccess } from "@packages/subscription-access";
+import { translator } from "@packages/translations";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
+import { shell } from "@packages/translations/shell";
 import type { IconName } from "@packages/ui-icons";
 import {
 	type LocalTime,
@@ -1007,11 +1009,6 @@ export interface LanguageSectionViewModel {
 	options: LocaleOptionView[];
 }
 
-const LOCALE_PRESENTATION = {
-	"en-US": { flag: "\u{1F1FA}\u{1F1F8}", country: () => t("account.language.countries.unitedStates") },
-	"en-AU": { flag: "\u{1F1E6}\u{1F1FA}", country: () => t("account.language.countries.australia") },
-} satisfies Record<SupportedLocale, { flag: string; country: () => string }>;
-
 export function buildLanguageSection(input: {
 	stored: SupportedLocale | undefined;
 	appShell: boolean;
@@ -1029,11 +1026,7 @@ export function buildLanguageSection(input: {
 			{ value: SYSTEM_LOCALE_CHOICE, label: t("account.language.system"), selected: input.stored === undefined },
 			...SUPPORTED_LOCALES.map((tag) => ({
 				value: tag,
-				label: t("account.language.optionLabel", {
-					flag: LOCALE_PRESENTATION[tag].flag,
-					country: LOCALE_PRESENTATION[tag].country(),
-					tag,
-				}),
+				label: translator(shell, tag).t("localeChoice.ownName"),
 				selected: tag === input.stored,
 			})),
 		],

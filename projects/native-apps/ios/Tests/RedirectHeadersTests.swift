@@ -38,6 +38,14 @@ final class RedirectHeadersTests: XCTestCase {
 		XCTAssertNil(followed.value(forHTTPHeaderField: "X-Readplace-Client"))
 	}
 
+	func testCarriesTheLanguageOntoTheFollowedRequestOnlyWhenTheOriginalNamedOne() {
+		let named = RedirectHeaders.preserving(from: request(["Accept-Language": "sw"]), onto: request([:]))
+		let unnamed = RedirectHeaders.preserving(from: request(["Authorization": "Bearer access-1"]), onto: request([:]))
+
+		XCTAssertEqual(named.value(forHTTPHeaderField: "Accept-Language"), "sw")
+		XCTAssertNil(unnamed.value(forHTTPHeaderField: "Accept-Language"))
+	}
+
 	func testKeepsHeadersTheRedirectAlreadyCarriesThatAreNoneOfOurs() {
 		let followed = RedirectHeaders.preserving(
 			from: request(["Authorization": "Bearer access-1"]),

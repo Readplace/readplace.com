@@ -83,6 +83,7 @@ class AppSession(
 	private val oauth: OAuth,
 	newClientBuilder: () -> OkHttpClient.Builder,
 	private val nativeUserAgent: String,
+	private val requestLanguage: () -> String,
 	private val ioDispatcher: CoroutineDispatcher,
 	private val scope: CoroutineScope,
 	private val makeWebAuthFlow: (OAuth) -> WebAuthFlow,
@@ -220,6 +221,7 @@ class AppSession(
 			client = http,
 			oauth = oauth,
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = requestLanguage,
 			ioDispatcher = ioDispatcher,
 		)
 
@@ -228,6 +230,7 @@ class AppSession(
 			client = http,
 			baseUrl = baseUrl,
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = requestLanguage,
 			diagnostics = sloganDiagnostics,
 		)
 }

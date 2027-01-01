@@ -2,6 +2,8 @@ import XCTest
 @testable import Readplace
 
 final class CatalogTextTests: XCTestCase {
+	private static let fullyTranslated: [String] = []
+
 	func testEveryTextCaseResolvesToItsCatalogValue() {
 		for entry in CatalogText.allCases {
 			XCTAssertNotEqual(entry.text, entry.rawValue)
@@ -22,6 +24,34 @@ final class CatalogTextTests: XCTestCase {
 		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
 		XCTAssertEqual(try XCTUnwrap(CatalogLookup.localization("en", of: extensionBundle)).localizedString(forKey: "shareSheet.saving", value: nil, table: nil), "Saving…")
 		XCTAssertEqual(try XCTUnwrap(CatalogLookup.localization("en-AU", of: extensionBundle)).localizedString(forKey: "errors.auth.missingCode", value: nil, table: nil), "No authorisation code was returned.")
+	}
+
+	func testEveryFullTranslationHoldsEveryKeyAndKeepsItsSlots() throws {
+		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+		let declared = Set(CatalogText.allCases.map(\.rawValue) + CatalogFormat.allCases.map(\.rawValue))
+		for bundle in [Bundle.main, extensionBundle] {
+			let english = try strings("en", of: bundle)
+			for code in Self.fullyTranslated {
+				let translated = try strings(code, of: bundle)
+				XCTAssertEqual(Set(translated.keys), declared, code)
+				for (key, value) in translated {
+					XCTAssertEqual(try slots(in: value), try slots(in: XCTUnwrap(english[key])), "\(code) \(key)")
+				}
+			}
+		}
+	}
+
+	private func strings(_ code: String, of bundle: Bundle) throws -> [String: String] {
+		let localization = try XCTUnwrap(CatalogLookup.localization(code, of: bundle))
+		let url = try XCTUnwrap(localization.url(forResource: "Localizable", withExtension: "strings"))
+		return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+	}
+
+	private func slots(in value: String) throws -> Set<String> {
+		let slot = try NSRegularExpression(pattern: #"%\d+\$@|%%"#)
+		let matches = slot.matches(in: value, range: NSRange(value.startIndex..., in: value))
+		return Set(matches.map { (value as NSString).substring(with: $0.range) })
 	}
 
 	func testEachSlottedSentenceFillsItsSlots() {

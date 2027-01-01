@@ -63,6 +63,15 @@ final class SloganSourceTests: XCTestCase {
 		)
 	}
 
+	func testItAsksForTheSlogansInTheLanguageTheAppIsShowing() async {
+		stub(status: 200, body: #"{"slogans":["Your #1 AI-Powered Reading List."]}"#)
+
+		_ = await makeSource().load()
+
+		let record = StubURLProtocol.records(path: AppConfig.slogansPath).first
+		XCTAssertEqual(record?.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testItIgnoresAnErrorStatus() async {
 		stub(status: 500, body: #"{"slogans":["Never rendered."]}"#)
 

@@ -2,6 +2,7 @@ import type { ArticleStatus } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistRef } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import { shownReadlistName } from "./built-in-readlists";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 import { READLIST_KIND_ICON } from "../../shared/readlist-kind-icon";
 
@@ -47,7 +48,7 @@ export function renderMarkStatusConfirm(input: {
 		title: t("readlistMarkStatus.title"),
 		body: t(`readlistMarkStatus.body.${input.confirm.status}`),
 		bodyItems: input.confirm.readlists.map((readlist) => ({
-			label: readlist.label,
+			label: shownReadlistName(readlist),
 			icon: READLIST_KIND_ICON[readlist.slug === DEFAULT_READLIST_SLUG ? "default" : "custom"],
 		})),
 		...(input.lead === undefined

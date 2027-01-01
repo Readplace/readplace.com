@@ -208,6 +208,32 @@ describe("share dialog copy", () => {
 		expect([copyState(dom, FALLBACK), copyState(dom, DIALOG)]).toEqual([COPIED, IDLE]);
 	});
 
+	it("announces the copy with the sentence the server wrote on the panel", async () => {
+		const fake = clipboardThat("grants");
+		const { dom } = pageWithShare(fake);
+		inside(dom, { scope: DIALOG, selector: "[data-share-panel]" }).setAttribute(
+			"data-copy",
+			JSON.stringify({ copied: "L'article", pressCtrlC: "Ctrl+C" }),
+		);
+
+		click(dom, inside(dom, { scope: DIALOG, selector: "[data-share-copy]" }));
+		await fake.settled();
+
+		expect(copyState(dom, DIALOG)).toEqual({ ...COPIED, status: "L'article" });
+	});
+
+	it("still copies and shows the check on a page saved offline before its panel carried the copy", async () => {
+		const fake = clipboardThat("grants");
+		const { dom } = pageWithShare(fake);
+		inside(dom, { scope: DIALOG, selector: "[data-share-panel]" }).removeAttribute("data-copy");
+
+		click(dom, inside(dom, { scope: DIALOG, selector: "[data-share-copy]" }));
+		await fake.settled();
+
+		expect(fake.writes).toEqual([COPIED_LINK]);
+		expect(copyState(dom, DIALOG)).toEqual({ ...COPIED, status: "" });
+	});
+
 	it("leaves every other click to the page", () => {
 		const fake = clipboardThat("grants");
 		const { dom } = pageWithShare(fake);

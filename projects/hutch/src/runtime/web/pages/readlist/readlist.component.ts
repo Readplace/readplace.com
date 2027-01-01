@@ -1,4 +1,4 @@
-import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered } from "./built-in-readlists";
+import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered, shownReadlistName } from "./built-in-readlists";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
@@ -56,7 +56,8 @@ import {
 import { NO_ADD_LINK, renderReadlistAddLink, renderReadlistSaveFeedback } from "./readlist-add-link.component";
 import { READER_PAGE_SCRIPTS, renderReaderSkeleton } from "./reader-skeleton/reader-skeleton.component";
 import type { ReadlistRailViewModel } from "./readlist-rail";
-import { DEFAULT_READLIST, UNREAD_CHECK_RULE, type UnreadCheckView } from "@packages/domain/readlist";
+import type { OfflineDownloadCopy } from "../../shared/offline-reader/offline-download.client";
+import { UNREAD_CHECK_RULE, type UnreadCheckView } from "@packages/domain/readlist";
 import type { TextSize } from "@packages/domain/user";
 import { READLIST_SMART_UNREAD_SECTION_ID, readlistSmartUnreadPath } from "./readlist-smart-unread.component";
 import { type TabId, tabLabel, tabQuery } from "./readlist.tabs";
@@ -242,7 +243,7 @@ function nothingRead(): EmptyCopy {
 function customReadlistEmpty(): EmptyCopy {
 	return {
 		title: t("readlistEmpty.customReadlist.title"),
-		text: t("readlistEmpty.customReadlist.text", { all: DEFAULT_READLIST.label }),
+		text: t("readlistEmpty.customReadlist.text", { all: t("defaultReadlist.name") }),
 	};
 }
 
@@ -511,6 +512,25 @@ function installClientOf(context: OnboardingContext): DeviceClient {
 interface OfflineDownloadControl {
 	href: string;
 	stateClass: string;
+	copy: string;
+}
+
+function offlineDownloadCopy(): string {
+	const copy: OfflineDownloadCopy = {
+		listingUnavailable: t("readlistOffline.listingUnavailable"),
+		preparing: t("readlistOffline.preparing"),
+		downloading: t("readlistOffline.downloading", { done: "{done}", total: "{total}" }),
+		resume: t("readlistOffline.resume", { done: "{done}", total: "{total}" }),
+		available: t("readlistOffline.available", { available: "{available}" }),
+		availableSomeNotReady: t("readlistOffline.availableSomeNotReady", {
+			available: "{available}",
+			notReady: "{notReady}",
+		}),
+		signedOut: t("readlistOffline.signedOut"),
+		signedOutFrom: t("readlistOffline.signedOutFrom", { done: "{done}" }),
+		saved: t("readlistOffline.saved"),
+	};
+	return JSON.stringify(copy);
 }
 
 function offlineDownloadControl(input: { filters: ReadlistUrlState; isEmpty: boolean; homeSlug?: ReadlistUrlState["readlist"] }): OfflineDownloadControl {
@@ -526,6 +546,7 @@ function offlineDownloadControl(input: { filters: ReadlistUrlState; isEmpty: boo
 			{ source: "queue-listing", content: "download-offline" },
 		),
 		stateClass: offered ? "readlist-listing__offline--offered" : "readlist-listing__offline--withheld",
+		copy: offlineDownloadCopy(),
 	};
 }
 
@@ -627,14 +648,14 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 		bulkForm: options.bulkEnabled && discovery.applied.length > 0 && vm.articles.length > 0 ? {
 			href: withInternalTracking(`/queue/manage/preview${readlistReturnQuery(filters)}`, { source: "manage-articles", content: "preview" }),
 			originCreatedAt: options.originCreatedAt,
-			label: options.rail.activeReadlist.label,
+			label: shownReadlistName(options.rail.activeReadlist),
 			visible: vm.articles.map(article => article.id),
 			pick: bulkPickOffered(filters),
 			unread: filters.tab === "queue" && filters.readlist !== HAND_PICKED_SCOPE,
 			readEverywhere: filters.tab === "queue",
 			destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug) && list.slug !== filters.readlist),
 		} : undefined,
-		builtInTitle: options.rail.activeReadlist.label,
+		builtInTitle: shownReadlistName(options.rail.activeReadlist),
 		builtInCaption: builtInCaption(filters.readlist),
 		readlistNavHtml: renderReadlistNav(
 			buildReadlistNav({
@@ -771,7 +792,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 
 	return {
 		seo: {
-			title: t("readlistPage.seoTitle", { readlist: options.rail.activeReadlist.label }),
+			title: t("readlistPage.seoTitle", { readlist: shownReadlistName(options.rail.activeReadlist) }),
 			description: t("readlistPage.seoDescription"),
 			canonicalUrl: "/queue",
 			robots: "noindex, nofollow",

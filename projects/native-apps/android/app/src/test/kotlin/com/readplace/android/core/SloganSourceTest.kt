@@ -38,11 +38,12 @@ class SloganSourceTest {
 
 	private val diagnostics = RecordingDiagnostics()
 
-	private fun source(): SloganSource =
+	private fun source(requestLanguage: () -> String = { "en-US" }): SloganSource =
 		initSloganSource(
 			client = client,
 			baseUrl = server.url("/").toString().removeSuffix("/"),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = requestLanguage,
 			diagnostics = diagnostics,
 		)
 
@@ -92,6 +93,15 @@ class SloganSourceTest {
 			"sign-in has no token, so the request must not claim one",
 			request.headers["Authorization"],
 		)
+	}
+
+	@Test
+	fun `asks for the slogans in the language the app is showing`() = runTest {
+		publish("""{"slogans":["Your #1 AI-Powered Reading List."]}""")
+
+		source(requestLanguage = { "sw" }).load()
+
+		assertEquals("sw", server.takeRequest().headers["Accept-Language"])
 	}
 
 	@Test
@@ -251,6 +261,7 @@ class SloganSourceTest {
 			client = client,
 			baseUrl = unreachableBaseUrl(),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 
@@ -268,6 +279,7 @@ class SloganSourceTest {
 			client = client,
 			baseUrl = "not a url",
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 

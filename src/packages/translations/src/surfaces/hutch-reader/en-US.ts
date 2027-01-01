@@ -527,6 +527,10 @@ export const enUS = {
 			choice: {
 				legend: "Send to an app",
 			},
+			status: {
+				copied: "Link copied to clipboard",
+				pressCtrlC: "Press Ctrl+C",
+			},
 			target: {
 				email: "Email",
 			},

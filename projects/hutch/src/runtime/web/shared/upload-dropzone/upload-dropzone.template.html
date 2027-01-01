@@ -1,6 +1,7 @@
 <div data-upload-dropzone-root>
 <form class="upload-dropzone-form" id="{{formId}}" method="POST" action="{{importAction}}" enctype="multipart/form-data"
   hx-post="{{importAction}}" hx-trigger="upload-links" hx-target="next [data-upload-dropzone-staging]" hx-swap="innerHTML"
+  data-copy="{{copy}}"
   data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
   data-import-max-bytes="{{importMaxBytes}}"
   data-upload-on-choose="{{uploadOnChoose}}"

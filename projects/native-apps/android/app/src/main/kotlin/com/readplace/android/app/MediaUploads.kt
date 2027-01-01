@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import com.readplace.android.BuildConfig
+import com.readplace.android.R
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.EphemeralCookieJar
 import com.readplace.android.core.NativeCleartextPolicy
@@ -66,6 +67,7 @@ class MediaUploads private constructor(context: Context) {
 				.build(),
 			oauth = credentials.oauth,
 			nativeUserAgent = AppConfig.nativeUserAgent(BuildConfig.VERSION_CODE, Build.VERSION.RELEASE),
+			requestLanguage = { context.getString(R.string.request_language) },
 			ioDispatcher = Dispatchers.IO,
 		)
 	}

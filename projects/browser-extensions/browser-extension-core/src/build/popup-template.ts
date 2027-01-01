@@ -1,6 +1,7 @@
 import assert from "node:assert";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { translator } from "@packages/translations";
 import { browserExtension } from "@packages/translations/browser-extension";
+import type { SupportedLocale } from "@packages/translations/locale";
 import { iconSvg } from "@packages/ui-icons";
 import { renderIllustration } from "@packages/web-shell";
 import { SYSTEM_THEME_VARIABLES } from "@packages/web-shell/design-system.styles";
@@ -8,8 +9,6 @@ import { SYSTEM_THEME_VARIABLES } from "@packages/web-shell/design-system.styles
 export type PopupUtmSource = "chrome-extension" | "firefox-extension";
 
 const APP_ORIGIN = "https://readplace.com";
-
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
 
 function escapedText(text: string): string {
 	return text
@@ -31,7 +30,12 @@ function trackedHref(input: { path: string; utmSource: PopupUtmSource; utmConten
 	return url.href.replaceAll("&", "&amp;");
 }
 
-export function renderPopupTemplate(input: { template: string; utmSource: PopupUtmSource }): string {
+export function renderPopupTemplate(input: {
+	template: string;
+	utmSource: PopupUtmSource;
+	locale: SupportedLocale;
+}): string {
+	const { t } = translator(browserExtension, input.locale);
 	const values: Record<string, string> = {
 		brandHomeHref: trackedHref({ path: "/", utmSource: input.utmSource, utmContent: "brand-home" }),
 		allReadlistHref: trackedHref({ path: "/queue", utmSource: input.utmSource, utmContent: "save-all-result" }),

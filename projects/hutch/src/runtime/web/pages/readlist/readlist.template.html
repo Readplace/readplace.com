@@ -66,7 +66,7 @@
                 <header class="readlist-listing__header {{listingHeaderStateClass}}">
                   {{{countHtml}}}
                   <a class="readlist-listing__sort" href="{{sortUrl}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-sort>{{sortLabel}} {{icon sortIconName}}</a>
-                  <div class="readlist-listing__offline {{offlineDownload.stateClass}}" data-offline-download="{{offlineDownload.href}}" data-test-offline-download>
+                  <div class="readlist-listing__offline {{offlineDownload.stateClass}}" data-offline-download="{{offlineDownload.href}}" data-copy="{{offlineDownload.copy}}" data-test-offline-download>
                     <button class="btn btn--neutral btn--s" id="readlist-offline-download" type="button" data-offline-download-start data-test-offline-download-start>{{t "readlistOffline.download"}}</button>
                     <progress class="readlist-listing__offline-progress" aria-labelledby="readlist-offline-download" hidden data-offline-download-progress data-test-offline-download-progress></progress>
                     <span class="readlist-listing__offline-status" aria-live="polite" data-offline-download-status data-test-offline-download-status></span>

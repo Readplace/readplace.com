@@ -1929,3 +1929,27 @@ describe("EPUB return visit confirmation", () => {
 		}
 	});
 });
+
+describe("the footer's language menu", () => {
+	function footerLinks(state: BannerState): { href: string | null; current: string | null }[] {
+		const { document } = new JSDOM(Base(createTestPageBody(), state).to("text/html").body).window;
+		return Array.from(document.querySelectorAll("[data-test-footer-locales] a"), (link) => ({
+			href: link.getAttribute("href"),
+			current: link.getAttribute("aria-current"),
+		}));
+	}
+
+	it("links a signed-out page to itself in every language, keeping its parameters and marking the current one", () => {
+		expect(footerLinks({ ...GUEST_STATE, currentPath: "/install?client=chrome" })).toEqual([
+			{ href: "?client=chrome&locale=en-US", current: "true" },
+			{ href: "?client=chrome&locale=en-AU", current: null },
+		]);
+	});
+
+	it("offers no menu on a page that does not know its own path", () => {
+		const { document } = new JSDOM(Base(createTestPageBody(), GUEST_STATE).to("text/html").body).window;
+
+		expect(document.querySelectorAll("footer.footer")).toHaveLength(1);
+		expect(document.querySelectorAll("[data-test-footer-locales]")).toHaveLength(0);
+	});
+});

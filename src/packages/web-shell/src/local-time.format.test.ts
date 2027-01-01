@@ -7,6 +7,7 @@ import {
 	toRelativeOrDate,
 	toRelativePhrase,
 } from "./local-time.format";
+import { relativeLabel } from "./local-time.instant";
 
 const ISO = "2026-06-24T09:00:00.000Z";
 
@@ -231,5 +232,24 @@ describe("formatting in en-AU", () => {
 	it("falls back to a day-first date past the relative cutoff", () => {
 		const now = new Date("2026-07-30T09:00:00.000Z");
 		expect(toRelativeOrDate({ iso: ISO, now, locale: "en-AU" }).label).toBe("24 June 2026");
+	});
+});
+
+describe("relative times across languages", () => {
+	const now = new Date("2026-06-24T12:00:00.000Z");
+
+	it.each([
+		{ ms: 30_000, expected: "just now" },
+		{ ms: 5 * 60_000, expected: "5m ago" },
+		{ ms: 3 * 3_600_000, expected: "3h ago" },
+		{ ms: 2 * 86_400_000, expected: "2d ago" },
+	])("reads $expected in en-AU, as in en-US", ({ ms, expected }) => {
+		const iso = new Date(now.getTime() - ms).toISOString();
+		expect(toRelativeOrDate({ iso, now, locale: "en-AU" }).label).toBe(expected);
+	});
+
+	it("speaks Swahili", () => {
+		expect(relativeLabel({ tag: "sw", ago: 0, unit: "second" })).toBe("sasa hivi");
+		expect(relativeLabel({ tag: "sw", ago: 5, unit: "minute" })).toBe("dakika 5 zilizopita");
 	});
 });

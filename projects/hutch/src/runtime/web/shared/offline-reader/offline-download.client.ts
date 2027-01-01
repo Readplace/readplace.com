@@ -10,8 +10,21 @@ import {
 } from "./offline-cache";
 import { initOfflineOwnership } from "./offline-owner";
 import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
+import { filledCopy } from "../filled-copy";
 
 export { offlineOwnerMarker, stampOfflineCopy } from "./offline-cache";
+
+export interface OfflineDownloadCopy {
+	listingUnavailable: string;
+	preparing: string;
+	downloading: string;
+	resume: string;
+	available: string;
+	availableSomeNotReady: string;
+	signedOut: string;
+	signedOutFrom: string;
+	saved: string;
+}
 
 export interface DownloadResponse {
 	status: number;
@@ -70,6 +83,7 @@ export interface OfflineDownloadDeps {
 
 const READY_ATTR = "data-offline-download-ready";
 const CONTROL_ATTR = "data-offline-download";
+const COPY_ATTR = "data-copy";
 const START = "[data-offline-download-start]";
 const PROGRESS = "[data-offline-download-progress]";
 const STATUS = "[data-offline-download-status]";
@@ -82,8 +96,6 @@ const NEXT_PAGE = "main nav.pagination a[rel='next'][href]";
 const OFFLINE_PREFETCH_ATTR = "data-offline-prefetch";
 const ARTICLE_IMAGES = "[data-article-body] img, [data-article-body] picture source";
 const STILL_GENERATING = "#article-body-reader-slot[hx-get], #article-body-summary-slot[hx-get]";
-const LISTING_UNAVAILABLE = "Couldn't load your unread articles";
-const PREPARING = "Preparing download…";
 const ARTICLES_IN_FLIGHT = 6;
 const SETTLE_WAIT_CAP_MS = 15 * 60 * 1000;
 const CARD = ".readlist-article";
@@ -154,9 +166,16 @@ function count(value: number, locale: SupportedLocale): string {
 	return value.toLocaleString(locale);
 }
 
-function finishedStatus(input: { total: number; notReady: number; locale: SupportedLocale }): string {
-	const available = `${count(input.total - input.notReady, input.locale)} available offline`;
-	return input.notReady === 0 ? available : `${available}, ${count(input.notReady, input.locale)} not ready`;
+interface CopyInLocale {
+	copy: OfflineDownloadCopy;
+	locale: SupportedLocale;
+}
+
+function finishedStatus(input: { total: number; notReady: number } & CopyInLocale): string {
+	const available = count(input.total - input.notReady, input.locale);
+	return input.notReady === 0
+		? filledCopy(input.copy.available, { available })
+		: filledCopy(input.copy.availableSomeNotReady, { available, notReady: count(input.notReady, input.locale) });
 }
 
 function isWholePage(response: DownloadResponse): boolean {
@@ -210,22 +229,40 @@ function parseRunProgress(record: string | null): RunProgress | undefined {
 	}
 }
 
-function resumeStatus(progress: RunProgress, locale: SupportedLocale): string {
-	return `${count(progress.kept, locale)} of ${count(progress.total, locale)} downloaded. Press to continue.`;
+function resumeStatus(input: { progress: RunProgress } & CopyInLocale): string {
+	const { progress, copy, locale } = input;
+	return filledCopy(copy.resume, { done: count(progress.kept, locale), total: count(progress.total, locale) });
 }
 
-function signedOutStatus(kept: number, locale: SupportedLocale): string {
-	const resume = kept === 0 ? "" : ` from ${count(kept, locale)}`;
-	return `You were signed out. Sign in and press again to continue${resume}.`;
+function downloadingStatus(input: { done: number; total: number } & CopyInLocale): string {
+	const { done, total, copy, locale } = input;
+	return filledCopy(copy.downloading, { done: count(done, locale), total: count(total, locale) });
+}
+
+function signedOutStatus(input: { kept: number } & CopyInLocale): string {
+	const { kept, copy, locale } = input;
+	return kept === 0 ? copy.signedOut : filledCopy(copy.signedOutFrom, { done: count(kept, locale) });
 }
 
 export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 	if (deps.caches === undefined) return;
+	if (deps.document.querySelector(`[${CONTROL_ATTR}]:not([${COPY_ATTR}])`) !== null) return;
 	const storage = deps.caches;
 	const root = deps.document.documentElement;
 	if (root.hasAttribute(READY_ATTR)) return;
 	root.setAttribute(READY_ATTR, "");
-	const locale = (): SupportedLocale => supportedLocaleOrDefault(root.lang);
+	let parsedCopy: OfflineDownloadCopy | undefined;
+
+	function pageCopy(): OfflineDownloadCopy {
+		if (parsedCopy !== undefined) return parsedCopy;
+		const parsed: OfflineDownloadCopy = JSON.parse(attribute(pick(deps.document, `[${CONTROL_ATTR}]`), COPY_ATTR));
+		parsedCopy = parsed;
+		return parsed;
+	}
+
+	function copyInLocale(): CopyInLocale {
+		return { copy: pageCopy(), locale: supportedLocaleOrDefault(root.lang) };
+	}
 
 	const state: DownloadState = { running: false, started: false, done: 0, total: 1, status: "" };
 	const page = { leaving: false };
@@ -259,7 +296,7 @@ export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 		if (progress === undefined) return;
 		const controls = Array.from(deps.document.querySelectorAll(`[${CONTROL_ATTR}]`));
 		if (!controls.some((control) => listingKeyOf(attribute(control, CONTROL_ATTR)) === progress.listing)) return;
-		Object.assign(state, { started: true, done: progress.kept, total: progress.total, status: resumeStatus(progress, locale()) });
+		Object.assign(state, { started: true, done: progress.kept, total: progress.total, status: resumeStatus({ progress, ...copyInLocale() }) });
 	}
 
 	function keep(cache: DownloadCache, key: string, copy: DownloadResponse): Promise<void> {
@@ -307,7 +344,7 @@ export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 		const created = deps.document.createElement("span");
 		created.className = "chip chip--badge chip--success";
 		created.setAttribute(OFFLINE_TAG_ATTR, "");
-		created.textContent = "Saved offline";
+		created.textContent = pageCopy().saved;
 		created.insertAdjacentHTML("beforeend", iconSvg("check"));
 		meta.append(created);
 	}
@@ -524,7 +561,7 @@ export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 		}
 
 		function progressed(): void {
-			if (state.total !== undefined) state.status = `Downloading ${count(state.done, locale())} of ${count(state.total, locale())}`;
+			if (state.total !== undefined) state.status = downloadingStatus({ done: state.done, total: state.total, ...copyInLocale() });
 			paint();
 		}
 
@@ -583,10 +620,10 @@ export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 
 		await Promise.all([walk, ...Array.from({ length: ARTICLES_IN_FLIGHT }, worker)]);
 
-		if (run.failure instanceof SignedOut) return signedOutStatus(run.kept, locale());
-		if (run.failure !== undefined || page.leaving) return LISTING_UNAVAILABLE;
+		if (run.failure instanceof SignedOut) return signedOutStatus({ kept: run.kept, ...copyInLocale() });
+		if (run.failure !== undefined || page.leaving) return pageCopy().listingUnavailable;
 		deps.runRecord.clear();
-		return finishedStatus({ total: seen.size, notReady: run.notReady, locale: locale() });
+		return finishedStatus({ total: seen.size, notReady: run.notReady, ...copyInLocale() });
 	}
 
 	function start(listingHref: string): void {
@@ -596,11 +633,11 @@ export function initOfflineDownload(deps: OfflineDownloadDeps): void {
 			started: true,
 			done: 0,
 			total,
-			status: total === undefined ? PREPARING : `Downloading 0 of ${count(total, locale())}`,
+			status: total === undefined ? pageCopy().preparing : downloadingStatus({ done: 0, total, ...copyInLocale() }),
 		});
 		paint();
 		download(listingHref)
-			.catch(() => LISTING_UNAVAILABLE)
+			.catch(() => pageCopy().listingUnavailable)
 			.then((status) => {
 				Object.assign(state, { running: false, status });
 				paint();

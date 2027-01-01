@@ -1,4 +1,4 @@
-import { handPicked, HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE, shownReadlistName } from "./built-in-readlists";
 import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER, type ReadlistSlug, type ReadlistRef } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
@@ -44,9 +44,9 @@ export function buildReadlistRail(input: {
 		}
 	}
 	const readlists = [handPicked(), ...input.context.readlists];
-	const label = saved === home?.slug ? readlists.find(({ slug }) => slug === saved)?.label : undefined;
+	const savedHome = saved === home?.slug ? readlists.find(({ slug }) => slug === saved) : undefined;
 	return {
-		home: home && { ...home, returnTo: landing.pathname + landing.search, status: label && t("readlistNav.home.saved", { label }) },
+		home: home && { ...home, returnTo: landing.pathname + landing.search, status: savedHome && t("readlistNav.home.saved", { label: shownReadlistName(savedHome) }) },
 		readlists,
 		activeReadlist: input.context.activeReadlist,
 		newReadlistAction: `${READLIST_CREATE_PATH}${readlistReturnQuery(input.context.state)}`,

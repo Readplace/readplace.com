@@ -35,6 +35,7 @@ final class NativeRefreshRecoveryTests: XCTestCase {
 			if let operation { XCTAssertEqual(id, operation) } else { operation = id }
 			XCTAssertEqual(try store.authRecords.read().pending?.id, id, "operation must be durable before any request")
 			let proof = try XCTUnwrap(request.value(forHTTPHeaderField: "DPoP"))
+			XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 			proofs.append(proof)
 			attempts.append(try XCTUnwrap(request.value(forHTTPHeaderField: "X-Readplace-Auth-Attempt-Id")))
 			let parts = proof.split(separator: ".")
@@ -180,6 +181,7 @@ final class NativeRefreshRecoveryTests: XCTestCase {
 		XCTAssertEqual(body["token"] as? String, "new-refresh")
 		XCTAssertEqual(body["readplace_refresh_protocol"] as? Int, 1)
 		XCTAssertEqual(revocation.request.value(forHTTPHeaderField: "DPoP")?.split(separator: ".").count, 3)
+		XCTAssertEqual(revocation.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 	}
 
 	func testCommitObservesOtherProcessLogoutOrNewerTokens() async throws {
@@ -333,6 +335,7 @@ final class NativeRefreshRecoveryTests: XCTestCase {
 			}
 			XCTAssertEqual(request.url?.path, "/diagnostics/auth")
 			XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer login-permit")
+			XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 			let batch = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 			let events = try XCTUnwrap(batch["events"] as? [[String: Any]]).compactMap { $0["event"] as? String }
 			XCTAssertTrue(events.contains("login_prompt_shown"))

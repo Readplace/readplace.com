@@ -1,11 +1,11 @@
-import { type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
+import type { ReadlistSlug } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
 import { READLIST_KIND_ICON } from "../../../shared/readlist-kind-icon";
 import { renderReadlistFilter } from "../../../shared/readlist-filter/readlist-filter.component";
-import { isBuiltInReadlist } from "../built-in-readlists";
+import { isBuiltInReadlist, shownReadlistName } from "../built-in-readlists";
 import { renderReadlistCreate, renderReadlistCreateForm } from "../readlist-create.component";
 
 const { t } = readerTranslator(hutchReadlist);
@@ -58,7 +58,7 @@ function moveCopy(): Record<ArticleMoveViewModel["mode"], MoveCopy> {
 		add: {
 			itemLabel: t("readlistMove.add.itemLabel"),
 			title: t("readlistMove.add.title"),
-			body: t("readlistMove.add.body", { all: DEFAULT_READLIST.label }),
+			body: t("readlistMove.add.body", { all: t("defaultReadlist.name") }),
 			commitLabel: t("readlistMove.add.commitLabel"),
 			fallbackLabel: t("readlistMove.add.fallbackLabel"),
 		},
@@ -151,7 +151,7 @@ function renderMoveDialog(move: ArticleMoveViewModel, title: string): string {
 			filterHtml: renderReadlistFilter({ readlistCount: move.destinations.length, tag: "div" }),
 			destinations: move.destinations.map((destination, index) => ({
 				slug: destination.slug,
-				label: destination.label,
+				label: shownReadlistName(destination),
 				iconName: READLIST_KIND_ICON[isBuiltInReadlist(destination.slug) ? "default" : "custom"],
 				smart: destination.smart === true,
 				accessibleName: t("readlistSmart.accessibleName", { name: destination.label }),

@@ -85,6 +85,15 @@ final class ReadplaceAPITests: XCTestCase {
 		StubURLProtocol.reset()
 	}
 
+	func testLoadReadlistAsksInTheLanguageTheAppIsShowing() async throws {
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.collection(entitiesJSON: [Fixtures.article(id: "a1")])) }
+
+		_ = try await makeAPI(store: TestSupport.loggedInStore()).loadReadlist(path: "/queue")
+
+		let record = try XCTUnwrap(StubURLProtocol.records(path: "/queue").first)
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testLoadArticleSendsSirenAcceptAndBearerAndIgnoresTheLocalCache() async throws {
 		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.polledArticle(id: "a1", title: "Polled")) }
 

@@ -193,8 +193,9 @@ describe("GET /embed", () => {
 		expect(response.text).toBe(embedClientJs());
 		expect(response.text).toContain("toLocaleString('en-US')");
 		expect(response.text).toContain('var BYTES_LABEL = "{size} bytes";');
-		expect(response.text).toContain("flash('Copied');");
-		expect(response.text).toContain("flash('Press Ctrl+C');");
+		expect(response.text).toContain('flash("Copied");');
+		expect(response.text).toContain('flash("Press Ctrl+C");');
+		expect(() => new Function(response.text)).not.toThrow();
 	});
 
 	it("should build the client script in the reader's locale inside a reader-locale scope", () => {

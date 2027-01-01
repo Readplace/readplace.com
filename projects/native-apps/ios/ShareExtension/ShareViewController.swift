@@ -261,7 +261,7 @@ private final class ShareRelatedPage: UIViewController, WKNavigationDelegate {
 				web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 				web.navigationDelegate = self
 				view.insertSubview(web, belowSubview: loading)
-				web.load(URLRequest(url: related.url))
+				web.load(AppLanguage.page(related.url))
 			} catch {
 				showFailure()
 			}

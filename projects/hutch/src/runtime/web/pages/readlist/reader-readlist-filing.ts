@@ -1,5 +1,6 @@
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import { shownReadlistName } from "./built-in-readlists";
 import { withInternalTracking } from "@packages/web-shell";
 import {
 	READLIST_LABEL_MAX_LENGTH,
@@ -98,7 +99,7 @@ export function buildReaderReadlistFiling(input: {
 							{ source: FILING_SOURCE, content: "unassign" },
 						),
 						returnTo: input.returnTo,
-						tags: assigned.map(({ slug, label }) => ({ slug, label })),
+						tags: assigned.map((readlist) => ({ slug: readlist.slug, label: shownReadlistName(readlist) })),
 					},
 		picker: buildPicker(),
 		toast:

@@ -134,7 +134,7 @@ class ReadingListViewModelTest {
 			}
 			.build()
 		val oauth = OAuth(endpoints = ServerEndpoints(server.baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = "Readplace/1 Android/16")
-		return ReadplaceApi(server.baseUrl, client, oauth, "Readplace/1 Android/16", ioDispatcher)
+		return ReadplaceApi(server.baseUrl, client, oauth, "Readplace/1 Android/16", { "en-US" }, ioDispatcher)
 	}
 
 	/** A heal or a drain no test asked for is a wrong turn, not a silent no-op:

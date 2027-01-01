@@ -4,6 +4,7 @@ import {
 	combineSurfaces,
 	defineSurface,
 	fill,
+	localeMessages,
 	lookupMessage,
 	placeholdersOf,
 	translator,
@@ -112,6 +113,44 @@ describe("defineSurface", () => {
 			const dropped: Other = { page: { greeting: "G'day, mate" } };
 			const kept: Other = { page: { title: "" } };
 			assert.ok([excess, dropped, kept, {} satisfies Other]);
+		});
+	});
+
+	describe("a full translation", () => {
+		const defaultMessages = { page: { greeting: "Hello, {name}", title: "Title" } } as const;
+		const complete = { page: { greeting: "X {name}", title: "Y" } } as const;
+		const full = (tree: object) => localeMessages({ locale: "sw", kind: "full", defaultTree: defaultMessages, tree });
+
+		it("is kept as written when it holds every key", () => {
+			assert.deepEqual(full(complete), complete);
+		});
+
+		it("is refused when it misses a key or adds one", () => {
+			const keys = /sw "page" must have exactly the keys greeting, title/;
+			assert.throws(() => full({ page: { greeting: "X {name}" } }), keys);
+			assert.throws(() => full({ page: { ...complete.page, extra: "Z" } }), keys);
+			assert.throws(() => full({}), /sw "\(root\)" must have exactly the keys page/);
+		});
+
+		it("is refused when it renames a placeholder", () => {
+			assert.throws(
+				() => full({ page: { greeting: "X {nme}", title: "Y" } }),
+				/sw "page.greeting" must use the placeholders \{name\}/,
+			);
+		});
+
+		it("is not asked of a spelling variant, which inherits English", () => {
+			assert.deepEqual(
+				localeMessages({ locale: "en-AU", kind: "spelling", defaultTree: defaultMessages, tree: {} }),
+				defaultMessages,
+			);
+		});
+
+		it("answers the reader of its locale", () => {
+			const otherLocales = { "en-AU": {}, "sw": complete } as const;
+			const surface = defineSurface({ purpose: "Full translations", defaultMessages, otherLocales });
+			const { t } = bindTranslator({ surface, localeOf: () => "sw" });
+			assert.equal(t("page.greeting", { name: "Ada" }), "X Ada");
 		});
 	});
 

@@ -1,3 +1,12 @@
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { filledCopy } from "../filled-copy";
+
+export interface UploadCopy {
+	uploading: string;
+	kilobytes: string;
+	megabytes: string;
+}
+
 export type FileKind = "upload" | "links" | "unsupported";
 
 export function acceptsFile(file: { name: string; type: string }, accept: string): boolean {
@@ -18,15 +27,19 @@ export function classifyFile(file: { name: string; type: string }, accepts: read
 	return "unsupported";
 }
 
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, text: { copy: UploadCopy; locale: string }): string {
 	const clamped = bytes > 0 ? bytes : 0;
 	const mb = clamped / (1024 * 1024);
 	if (mb < 0.1) {
-		const kb = Math.round(clamped / 1024);
-		return `${kb} KB`;
+		const kb = new Intl.NumberFormat(text.locale, { useGrouping: false });
+		return filledCopy(text.copy.kilobytes, { size: kb.format(Math.round(clamped / 1024)) });
 	}
-	const rounded = Math.round(mb * 10) / 10;
-	return `${rounded.toFixed(1)} MB`;
+	const oneDecimal = new Intl.NumberFormat(text.locale, {
+		useGrouping: false,
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	});
+	return filledCopy(text.copy.megabytes, { size: oneDecimal.format(Math.round(mb * 10) / 10) });
 }
 
 export interface UploadProgress {
@@ -147,7 +160,13 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		if (!progress.lengthComputable || progress.total <= 0) return;
 		const pct = Math.min(100, Math.max(0, Math.round((progress.loaded / progress.total) * 100)));
 		widget.fill.style.width = `${pct}%`;
-		widget.label.textContent = `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)} (${pct}%)`;
+		const copy: UploadCopy = JSON.parse(requiredAttribute(widget.form, "data-copy"));
+		const locale = supportedLocaleOrDefault(doc.documentElement.lang);
+		widget.label.textContent = filledCopy(copy.uploading, {
+			loaded: formatBytes(progress.loaded, { copy, locale }),
+			total: formatBytes(progress.total, { copy, locale }),
+			percent: new Intl.NumberFormat(locale, { style: "percent" }).format(pct / 100),
+		});
 	}
 
 	function chosenFile(widget: Widget): File | undefined {

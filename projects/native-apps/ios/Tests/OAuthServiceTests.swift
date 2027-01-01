@@ -244,6 +244,26 @@ final class OAuthServiceTests: XCTestCase {
 		XCTAssertTrue(StubURLProtocol.records(path: "/oauth/revoke").isEmpty, "nothing to revoke without a token")
 	}
 
+	func testExchangeCodeAsksInTheLanguageTheAppIsShowing() async throws {
+		let store = TestSupport.loggedInStore()
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.tokenResponse(access: "a", refresh: "r")) }
+
+		try await makeService(store: store).exchangeCode("c", verifier: "v", redirectURI: AppConfig.nativeCallbackURL)
+
+		let record = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/token").first)
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
+	func testRevokeAsksInTheLanguageTheAppIsShowing() async throws {
+		let store = TestSupport.loggedInStore(access: "a1", refresh: "r1")
+		StubURLProtocol.setHandler { _, _ in .json(200, "{}") }
+
+		await makeService(store: store).revoke()
+
+		let record = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/revoke").first)
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testExchangeCodeNamesTheBuildInItsUserAgent() async throws {
 		let store = TestSupport.loggedInStore()
 		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.tokenResponse(access: "a", refresh: "r")) }

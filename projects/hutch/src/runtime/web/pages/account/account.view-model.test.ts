@@ -1197,15 +1197,15 @@ describe("buildAppearanceSection", () => {
 });
 
 describe("buildLanguageSection", () => {
-	it("offers System Settings first, labels each supported locale with its flag, country and tag, selects the stored one and posts to the locale route", () => {
+	it("offers System Settings first, labels each supported locale with its own name, selects the stored one and posts to the locale route", () => {
 		const section = buildLanguageSection({ stored: "en-AU", appShell: false, platform: undefined });
 		assert.equal(section.formAction, "/account/locale?utm_source=account&utm_medium=internal&utm_content=language");
 		assert.deepEqual(
 			section.options.map((o) => [o.value, o.label, o.selected]),
 			[
 				["system", "System Settings", false],
-				["en-US", "🇺🇸 United States (en-US)", false],
-				["en-AU", "🇦🇺 Australia (en-AU)", true],
+				["en-US", "English (United States)", false],
+				["en-AU", "English (Australia)", true],
 			],
 		);
 	});

@@ -1,4 +1,4 @@
-<div id="share-panel-{{instance}}" class="share-dialog__panel{{#if choice}} share-dialog__panel--choice{{/if}}" data-share-panel{{#if oob}} hx-swap-oob="outerHTML"{{/if}} data-test-share-panel="{{instance}}">
+<div id="share-panel-{{instance}}" class="share-dialog__panel{{#if choice}} share-dialog__panel--choice{{/if}}" data-share-panel data-copy="{{copy}}"{{#if oob}} hx-swap-oob="outerHTML"{{/if}} data-test-share-panel="{{instance}}">
   {{#each links}}
   <div class="share-dialog__link" data-share-row data-test-share-link="{{key}}">
     <label class="share-dialog__link-label" for="share-{{../instance}}-{{key}}-url">{{label}}</label>
