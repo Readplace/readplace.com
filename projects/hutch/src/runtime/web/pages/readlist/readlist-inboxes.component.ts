@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	CUSTOM_EMAILS_PATH,
+	customEmailDeliveryMode,
+	type EmailDeliveryMode,
 	type InboxAddressEntry,
 	isCappedAddress,
 	isLiveAddress,
@@ -14,7 +16,7 @@ import {
 } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { type AppSurface, render, withInternalTracking, withSurface } from "@packages/web-shell";
+import { type AppSurface, emailDeliveryRowLabel, render, withInternalTracking, withSurface } from "@packages/web-shell";
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { readlistPreferencesInboxesCreatePath, readlistPreferencesInboxesPath } from "./readlist.url";
 
@@ -54,6 +56,7 @@ export interface ReadlistInboxRow {
 	name: string;
 	address: string;
 	destinationText: string;
+	delivery: { mode: EmailDeliveryMode; label: string } | undefined;
 	routing: InboxRouting;
 	routedHere: boolean;
 	action: string;
@@ -65,7 +68,6 @@ export interface ReadlistInboxesDisplayModel {
 	sectionClass: string;
 	state: InboxesState;
 	descriptionLines: readonly string[];
-	deliveryLabel: string;
 	rows: readonly ReadlistInboxRow[];
 	createAction: string;
 	createValue: string;
@@ -118,6 +120,7 @@ export function buildReadlistInboxes(input: {
 		.map((inbox, index): ReadlistInboxRow => {
 			const routing: InboxRouting = inbox.readlist === input.readlist.slug ? "here" : "elsewhere";
 			const trackingContent = ROUTING_TRACKING[routing];
+			const mode = customEmailDeliveryMode(inbox);
 			const routedTo = input.readlists.find((readlist) => readlist.slug === inbox.readlist);
 			return {
 				nameId: `readlist-inbox-${index}-name`,
@@ -127,6 +130,7 @@ export function buildReadlistInboxes(input: {
 					routedTo === undefined
 						? t("readlistInboxes.savesTo", { all: DEFAULT_READLIST_LABEL })
 						: t("readlistInboxes.savesToBoth", { all: DEFAULT_READLIST_LABEL, readlist: routedTo.label }),
+				delivery: mode === undefined ? undefined : { mode, label: emailDeliveryRowLabel(mode) },
 				routing,
 				routedHere: routing === "here",
 				action: withSurface(withInternalTracking(action, {
@@ -143,8 +147,8 @@ export function buildReadlistInboxes(input: {
 		state,
 		descriptionLines: [
 			t("readlistInboxes.description", { all: DEFAULT_READLIST_LABEL, readlist: input.readlist.label }),
+			t("readlistInboxes.delivery"),
 		],
-		deliveryLabel: t("readlistInboxes.deliveryLabel"),
 		rows,
 		createAction: withSurface(withInternalTracking(readlistPreferencesInboxesCreatePath(input.readlist.slug), {
 			source: INBOXES_SOURCE,

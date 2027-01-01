@@ -115,7 +115,7 @@ export const InboxAddressPurposeSchema = z.enum(["user-alias", "gmail-forwarding
 
 export type InboxAddressPurpose = z.infer<typeof InboxAddressPurposeSchema>;
 
-export const DEFAULT_INBOX_ADDRESS_PURPOSE: InboxAddressPurpose = "user-alias";
+export const DEFAULT_INBOX_ADDRESS_PURPOSE = "user-alias" satisfies InboxAddressPurpose;
 
 export const GMAIL_FORWARDING_ALIAS: AliasName = AliasNameSchema.parse("gmail");
 

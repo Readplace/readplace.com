@@ -5,7 +5,7 @@ excerpt: "Of 14 links in one newsletter issue, 3 were articles and the rest was 
 tldr: "A newsletter issue arrives as one email, but only a few of its links are the articles you subscribed for. The rest is packaging: an unsubscribe line, a \"view in browser\" link, sponsor slots, a jobs board, section menus. Sorting that has always been yours to do by hand, until now. Readplace now gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, that you name after the source and point the newsletter at. When an issue lands, it pulls out the links, sets aside the ones that would unsubscribe or confirm on your behalf, and runs a pass that keeps only the articles. Those save to your readlist like any other link, crawled and summarized, while the packaging is dropped. Each address is disposable, so a list that gets sold or noisy is one switch to cut off, and your real inbox is never in the loop. You can hold up to 25, one per newsletter."
 slug: "save-newsletter-links-to-your-readlist"
 date: "2026-07-20"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "save newsletter links to read later, read newsletters later, newsletter reading list, email newsletter to read it later, newsletter inbox reader, forward newsletters to read later, dedicated email for newsletters, newsletter read it later app, save links from newsletters, cut a newsletter without unsubscribing"
 tags: ["changelog"]
@@ -28,9 +28,9 @@ Run that across 10 subscriptions and the sorting is most of the work.
 
 ## An address you hand one newsletter
 
-In Readplace you make an address for each newsletter you follow. You name it after the source, so TLDR turns into something like tldr-a7b2c9@read.place, and the 6 random characters on the end keep it yours. Then you point the newsletter at it, either by subscribing with the address or forwarding the issues you already get.
+In Readplace you make an address for each newsletter you follow. You name it after the source, so TLDR turns into something like tldr-a7b2c9@read.place, and the 6 random characters on the end keep it yours. Under What to save, pick "The articles it links to", because a new address starts on the issue itself. Then you point the newsletter at it, either by subscribing with the address or forwarding the issues you already get.
 
-That address is the whole setup. Nothing to install, no account to connect, no inbox to grant anyone access to.
+That's the whole setup. Nothing to install, no account to connect, no inbox to grant anyone access to.
 
 Each one stands alone. You can hold up to 25, one per newsletter, and a source only ever sees the address you handed it.
 

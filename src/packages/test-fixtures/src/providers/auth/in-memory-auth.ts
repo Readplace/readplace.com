@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { randomBytes } from "node:crypto";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
-import type { AppearancePreference, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
+import type { AppearancePreference, DisplayName, KindleAddress, TextSize, UserId } from "@packages/domain/user";
 import {
 	AccountEmailSchema,
 	UserIdSchema,
@@ -54,6 +54,7 @@ import type {
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	FindHomeReadlist,
 	SetHomeReadlist,
@@ -82,6 +83,7 @@ interface StoredUser {
 	deletedAt?: string;
 	attribution?: UserAcquisitionAttribution;
 	appearance?: AppearancePreference;
+	textSize?: TextSize;
 	locale?: ReaderLocale;
 	systemLocale?: ReaderLocale;
 	homeReadlist?: HomeReadlistPreference;
@@ -160,6 +162,7 @@ export function initInMemoryAuth(opts: {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;
@@ -556,6 +559,7 @@ export function initInMemoryAuth(opts: {
 					emailVerified: user.emailVerified,
 					registeredAt: user.registeredAt,
 					appearance: user.appearance,
+					textSize: user.textSize,
 					locale: user.locale,
 					displayName: user.displayName,
 					signupOAuthClientId: user.signupOAuthClientId,
@@ -634,6 +638,15 @@ export function initInMemoryAuth(opts: {
 		for (const user of users.values()) {
 			if (user.id === userId) {
 				user.appearance = appearance;
+				return;
+			}
+		}
+	};
+
+	const setUserTextSize: SetUserTextSize = async ({ userId, textSize }) => {
+		for (const user of users.values()) {
+			if (user.id === userId) {
+				user.textSize = textSize;
 				return;
 			}
 		}
@@ -828,6 +841,7 @@ export function initInMemoryAuth(opts: {
 		findUserById,
 		findUserPasswordStatus,
 		setUserAppearance,
+		setUserTextSize,
 		setUserLocale,
 		recordSystemLocale,
 		recordMainlandChinaSeen,

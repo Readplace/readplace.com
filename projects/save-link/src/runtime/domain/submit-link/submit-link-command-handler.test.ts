@@ -536,6 +536,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		expect(published).toContainEqual({ detailType: TierContentExtractedEvent.detailType, detail: expect.objectContaining({
 			url: exampleUrl,
 			userId,
+			liveAttempt: { outcome: "body" },
 			extractedAt: fixedNow().toISOString(),
 		}) });
 	});

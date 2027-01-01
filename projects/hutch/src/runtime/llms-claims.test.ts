@@ -68,6 +68,11 @@ describe("llms files", () => {
 		expect(FILES["llms-full.txt"]).toContain("- A file uploaded before signing up, and what was read from it, deleted within 4 days unless it is saved");
 	});
 
+	it("llms-full.txt names the reading place in its export and its data list", () => {
+		expect(FILES["llms-full.txt"].split("each article's highlights, notes and reading place").length - 1).toBe(2);
+		expect(FILES["llms-full.txt"].split("\n")).toContain("- The place in an article where the reader stopped");
+	});
+
 	it("llms-full.txt quotes the readlist cap from its constant", () => {
 		expect(FILES["llms-full.txt"]).toContain(`Up to ${READLIST_MAX_PER_USER} named readlists`);
 	});

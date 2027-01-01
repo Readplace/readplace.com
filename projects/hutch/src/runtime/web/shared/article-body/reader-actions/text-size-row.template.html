@@ -1,0 +1,15 @@
+<form class="form-field article-body__text-size" method="POST" action="{{action}}" hx-post="{{action}}" hx-trigger="change" hx-swap="none ignoreTitle:true" data-background-request data-text-size data-saved="{{selected}}" data-test-reader-text-size>
+          <div class="article-body__text-size-line">
+            <label class="form-field__label" for="reader-text-size">{{t "articleBody.textSize.label"}}</label>
+            <div class="form-input form-input--within form-input--select article-body__text-size-field">
+              <select class="form-input__control" id="reader-text-size" name="textSize" data-test-text-size-select>
+                {{#each options}}
+                <option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>
+                {{/each}}
+              </select>
+              <span class="form-input__chevron">{{icon "chevron-down"}}</span>
+            </div>
+          </div>
+          <noscript><button type="submit" class="btn btn--neutral btn--m" data-test-text-size-apply>{{t "articleBody.textSize.apply"}}</button></noscript>
+          <p class="form-field__error article-body__text-size-error" role="alert" data-copy-save-failed="{{t "articleBody.textSize.saveFailed"}}" data-test-text-size-error></p>
+        </form>

@@ -20,6 +20,24 @@ export const enUS = {
 		text: "The page you are looking for does not exist or has been moved.",
 		action: "Go to homepage",
 	},
+	emailDeliveryChoice: {
+		whatToSave: "What to save",
+		option: {
+			issue: "The issue itself",
+			links: "The articles it links to",
+			both: "Both",
+		},
+		description: {
+			issue: "Each issue is saved as one article to All and the destinations you choose, and checked against your saved readlist preferences. Its links are not checked.",
+			links: "Each linked article is saved to All and checked against your saved readlist preferences. The issue stays in Inbox.",
+			both: "The issue is saved to All and the destinations you choose. Each linked article is also saved to All. Both are checked against your saved readlist preferences.",
+		},
+		row: {
+			issue: "Saves each issue",
+			links: "Saves the linked articles",
+			both: "Saves each issue and its linked articles",
+		},
+	},
 	popover: {
 		close: "Close",
 		cancel: "Cancel",

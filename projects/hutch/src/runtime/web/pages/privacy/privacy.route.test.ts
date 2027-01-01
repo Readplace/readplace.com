@@ -126,6 +126,15 @@ describe("GET /privacy", () => {
 		expect(items.some((text) => text?.includes("For newsletters, each issue's subject, sender, link addresses and link text are sent to an AI provider to tell articles from ads and menus, and, for a readlist you described, what you wrote and the articles you kept in it or took out of it are sent with them to choose which fit."))).toBe(true);
 	});
 
+	it("says a saved issue's text goes to an AI provider, for a custom email and a Gmail sender alike", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll(".legal-page__item-text"), (item) => item.textContent);
+		expect(items.some((text) => text?.includes("When a custom email or a Gmail sender is set to save the issue itself, each issue's text is sent to an AI provider to write its summary."))).toBe(true);
+	});
+
 	it("says what a Smart Readlist sends to an AI provider", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -305,6 +314,23 @@ describe("GET /privacy", () => {
 		expect(items).toContain("Highlights and notes: the passages you highlight in the reader and any note you add to one, stored with your account. They appear in your reader's markdown and EPUB downloads and in your account data export.");
 	});
 
+	it("lists the reader's place in an article right after highlights and notes", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll("li"), (item) => String(item.textContent));
+		const highlights = items.findIndex((item) => item.startsWith("Highlights and notes:"));
+		expect(items[highlights + 1]).toBe("Your place in an article: the first words of the paragraph where you stopped reading and its position in the article, so that the article opens there next time.");
+	});
+
+	it("says when the reader's place is deleted, straight before the server logs", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain("that may lead to it. Your place in an article is deleted when you reach the end, when you remove the article from the last readlist that holds it, even if you later restore it, and with your account. It is kept when you choose Doesn't fit for a link on a newsletter's page in your Readplace inbox, even if that takes the article out of its last readlist. Server logs are kept for 30 days,");
+	});
+
 	it("says highlights, notes and the source email's details are deleted with the article and with the account", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -314,11 +340,11 @@ describe("GET /privacy", () => {
 		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email. When you remove articles with Bulk Action, Readplace keeps these for 30 days so you can restore the articles. It then deletes them, unless at that time one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.");
 	});
 
-	it("says the export carries highlights and notes", async () => {
+	it("says the export carries highlights, notes and the reading place", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("You can export a list of your saved articles, with their highlights and notes, at any time");
+		expect(response.text).toContain("You can export a list of your saved articles, with their highlights and notes and your place in them, at any time");
 	});
 
 	it("tells a disconnecting reader the forwarding address is theirs to remove", async () => {

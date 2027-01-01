@@ -244,6 +244,7 @@ describe("GET /newsletters", () => {
 				domain: inboxAddressDomain,
 				name: AliasNameSchema.parse(name),
 				purpose: "user-alias",
+				deliveryMode: "links",
 			});
 		}
 

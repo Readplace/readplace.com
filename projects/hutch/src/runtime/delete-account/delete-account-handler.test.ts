@@ -16,6 +16,7 @@ import { KindleAddressSchema, UserIdSchema, type UserId } from "@packages/domain
 import { Logger, noopLogger } from "@packages/logger";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
 import { HighlightIdSchema } from "@packages/domain/article";
 import { initInMemoryAuth } from "@packages/test-fixtures/providers/auth";
 import {
@@ -98,6 +99,7 @@ function buildSubject(
 	const oauthDeps = initInMemoryOAuthModel();
 	const articleStore = initInMemoryArticleStore();
 	const highlights = initInMemoryHighlights();
+	const readingPlaces = initInMemoryReadingPlaces();
 	const readerReady = initInMemoryReaderReadyState();
 	const onboarding = initInMemoryOnboardingSignals({ now: () => SEED_NOW });
 	const engagement = initInMemoryEngagementStarter({ library: articleStore });
@@ -301,6 +303,7 @@ function buildSubject(
 		},
 		deleteAllTranscriptQuota: initInMemoryTranscriptLedger({ rows: transcriptQuotaRows }).deleteAllTranscriptQuota,
 		deleteAllUserHighlights: highlights.deleteAllUserHighlights,
+		deleteAllReadingPlaces: readingPlaces.deleteAllReadingPlaces,
 		listUserArticleUrls: articleStore.listUserArticleUrls,
 		countOtherSaversByUrl: async ({ url }: { url: string; excludeUserId: string }) =>
 			otherSaversByUrl.get(url) ?? 0,
@@ -354,6 +357,7 @@ function buildSubject(
 		oauthDeps,
 		articleStore,
 		highlights,
+		readingPlaces,
 		readerReady,
 		onboarding,
 		engagement,
@@ -551,6 +555,7 @@ async function seedAccount(
 		domain: "read.place",
 		name: AliasNameSchema.parse("news"),
 		purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+		deliveryMode: "issue",
 	});
 
 	s.oauthDeps.userIdIndex.set(userId, new Set([`at-${label}`]));
@@ -952,6 +957,22 @@ describe("delete-account handler", () => {
 		assert.deepEqual(result.batchItemFailures, []);
 		assert.deepEqual(await s.highlights.listArticleHighlights({ userId: account.userId, url }), []);
 		assert.equal((await s.highlights.listArticleHighlights({ userId: otherUserId, url })).length, 1);
+	});
+
+	it("deletes every reading place of the deleted account and leaves another account's", async () => {
+		const s = buildSubject();
+		const account = await seedAccount(s, { label: "reader", email: "place-reader@example.com", subscription: "none" });
+		const otherUserId = UserIdSchema.parse("other-place-reader");
+		const url = "https://example.com/half-read";
+		const place = { words: "The paragraph the reader stopped at", block: 4, within: 30 };
+		await s.readingPlaces.saveReadingPlace({ userId: account.userId, url, place });
+		await s.readingPlaces.saveReadingPlace({ userId: otherUserId, url, place });
+
+		const result = await run(s, [{ messageId: "msg", body: bodyFor(account.userId) }]);
+
+		assert.deepEqual(result.batchItemFailures, []);
+		assert.equal((await s.readingPlaces.loadReadingPlaces(account.userId))(url), undefined);
+		assert.deepEqual((await s.readingPlaces.loadReadingPlaces(otherUserId))(url), place);
 	});
 
 	it("leaves content another user still saves in place — delists the account but never purges a co-saved URL", async () => {

@@ -253,7 +253,7 @@ export async function runRenderLadder(
 			settledThrough: "direct-egress",
 			residentialSkipped: false,
 		};
-	if (legs.unsupportedReason === "http2-stream-reset")
+	if (legs.unsupportedReason === "http2-stream-reset" || legs.unsupportedReason === "judged-unreadable")
 		return {
 			kind: "unrendered",
 			direct: direct.report,

@@ -19,6 +19,7 @@ export interface InboxEmailEntry {
 	recipientAddress: InboxAddress;
 	gmailDestinationAddresses?: [InboxAddress, ...InboxAddress[]];
 	gmailDeliveryMode?: EmailDeliveryMode;
+	customEmailDeliveryMode?: EmailDeliveryMode;
 	senderEmail: string;
 	subject: string;
 	status: InboxEmailStatus;

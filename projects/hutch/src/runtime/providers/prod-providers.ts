@@ -32,6 +32,7 @@ import {
 	initDynamoDbSavedArticleStore,
 	initDynamoDbUnreadCheck,
 	initDynamoDbHighlights,
+	initDynamoDbReadingPlaces,
 } from "@packages/article-store";
 import { CRAWL_PERSONAS, DEFAULT_CRAWL_HEADERS, fallbackLinkTarget, initCrawlFetch, initFetchRedirectHop, initFetchTrackerHop, initResolveAppleNewsStoryUrl } from "@packages/crawl-article";
 import { initExtractLinksFromPageUrl } from "@packages/extract-links-from-page";
@@ -76,7 +77,7 @@ import { initDynamoDbFindItemOwner, initReadArticleContent } from "@packages/art
 import { initCanonicalAliasStore, initClaimSavedBookmarkRecovery } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
 import { initRequestResolutionOnView } from "../domain/resolve-on-view/request-resolution-on-view";
-import { initHasPreviewAccess, initRequestIssueLinksOnView, neverRecrawlIssueLinks, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
+import { initHasPreviewAccess, initRequestIssueLinksOnView, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
 import { initRequestStaleCheck } from "../domain/stale-check/request-stale-check";
 import { initPutPendingHtml } from "./pending-html/put-pending-html";
 import { initPutPendingPdf } from "./pending-pdf/put-pending-pdf";
@@ -139,7 +140,7 @@ import { initRecoverPendingBookmarks } from "./recover-pending-bookmarks";
 import { isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { requireEnv } from "@packages/require-env";
 import { initDynamoDbInboxAddress, initDynamoDbInboxEmail, initDynamoDbInboxEmailLink, initDynamoDbInboxSavedLink } from "@packages/inbox-store";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type { ReadlistSlug } from "@packages/domain/readlist";
@@ -213,6 +214,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 	const onboardingSignals = initOnboardingSignals({ client, onboardingTableName: onboardingTable, now: () => new Date() });
 	const articleStore = initDynamoDbSavedArticleStore({ client, rateLimitsTableName: rateLimitsTable, tableName: articlesTable, userArticlesTableName: userArticlesTable, logger, now: () => new Date() });
 	const highlights = initDynamoDbHighlights({ client, userArticlesTableName: userArticlesTable });
+	const readingPlaces = initDynamoDbReadingPlaces({ client, userArticlesTableName: userArticlesTable });
 	const queueDefinitions = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: userArticlesTable });
 	const readlistFitOverrides = initDynamoDbReadlistFitOverrides({ client, userArticlesTableName: userArticlesTable, now: () => new Date() });
 	const canonicalAlias = initCanonicalAliasStore({ client, tableName: articlesTable });
@@ -452,7 +454,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 	const inboxEmailLinkStore = initDynamoDbInboxEmailLink({ client, tableName: inboxEmailLinksTable });
 	const issueLinkRecrawlOnViewEnabled = requireEnv<"true" | "false">("ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED") === "true";
 	const hasIssueLinkPreviewAccess = initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: subscriptionProviders.findByUserId, now: () => new Date() }));
-	const canRecrawlIssueLinks = issueLinkRecrawlOnViewEnabled ? hasIssueLinkPreviewAccess : neverRecrawlIssueLinks;
 	const requestIssueLinksOnView = issueLinkRecrawlOnViewEnabled
 		? initRequestIssueLinksOnView({
 				claimLinkSweep: inboxEmailStore.claimLinkSweep,
@@ -609,6 +610,9 @@ export function initProdProviders(input: { appOrigin: string }) {
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		saveReadingPlace: readingPlaces.saveReadingPlace,
+		findReadingPlace: readingPlaces.findReadingPlace,
+		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...queueDefinitions,
 		...readlistFitOverrides,
 		createReadlistDefinition: initReportReadlistCap({
@@ -644,12 +648,13 @@ export function initProdProviders(input: { appOrigin: string }) {
 				domain: inboxAddressDomain,
 				name: DEFAULT_INBOX_ALIAS,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			});
 		},
 		listInboxAddresses: inboxAddressStore.listAddressesByUserId,
 		setInboxAddressReadlist: inboxAddressStore.setAddressReadlist,
 		createRoutedInboxAddress: (input: Parameters<CreateRoutedInboxAddress>[0]) =>
-			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE }),
+			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE, deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE }),
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: {
@@ -717,7 +722,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 		requestResolutionOnView,
 		requestIssueLinksOnView,
 		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
-		canRecrawlIssueLinks,
 		readRelatedPassRequestState: relatedPassRequests.readRelatedPassRequestState,
 		markRelatedPassesRequested: relatedPassRequests.markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

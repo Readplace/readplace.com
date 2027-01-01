@@ -43,7 +43,13 @@ const deepseekClient = initDeepseekClient({
 	now: () => new Date(),
 });
 
+const { publishEvent } = initEventBridgePublisher({
+	client: new EventBridgeClient({}),
+	eventBusName,
+});
+
 const selectContent = initSelectContentDepBundle({
+	publishEvent,
 	coverageRuleModes,
 	s3Client,
 	dynamoClient,
@@ -61,11 +67,6 @@ const { store } = initDynamoDbArticleStore({
 });
 
 const dispatchGenerateSummary = initGenerateSummaryDispatch({ sqsClient, generateSummaryQueueUrl });
-
-const { publishEvent } = initEventBridgePublisher({
-	client: new EventBridgeClient({}),
-	eventBusName,
-});
 
 const { dispatchEffect } = initLambdaEffectDispatcher({
 	dispatchGenerateSummary,

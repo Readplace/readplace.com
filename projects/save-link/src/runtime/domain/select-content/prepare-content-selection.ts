@@ -53,7 +53,7 @@ function candidateIsReadable(source: VerifiedTierSource): boolean {
 	return bodyIsReadable({ html: source.html, wordCount: source.metadata.wordCount });
 }
 
-function isSuccessStatus(httpStatus: number | undefined): boolean {
+export function isSuccessStatus(httpStatus: number | undefined): boolean {
 	return httpStatus === undefined || (httpStatus >= 200 && httpStatus < 300);
 }
 

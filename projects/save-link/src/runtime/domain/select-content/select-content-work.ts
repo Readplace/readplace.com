@@ -1,9 +1,9 @@
 import assert from "node:assert";
 import { setTimeout } from "node:timers/promises";
 import type { Handler, SQSBatchItemFailure, SQSBatchResponse, SQSEvent, SQSRecord } from "aws-lambda";
-import type { SelectionSourceKind } from "@packages/infra-components";
+import type { RenderCrawlDetail, SelectionSourceKind } from "@packages/infra-components";
 import { type CoverageRuleModes, type SaveAttemptId, hasWrapperShape } from "@packages/domain/article";
-import { blockedCauseForStatus, type CrawlFailureReason } from "@packages/article-state-types";
+import { blockedCauseForStatus, type CrawlFailureReason, type UserId } from "@packages/article-state-types";
 import { type FetchRedditPostCard, type FetchYouTubeVideoCard, isBlockClassStatus } from "@packages/crawl-article";
 import { estimatedReadTimeFromWordCount } from "@packages/finalize-article";
 import { formatErrorLogLine, type Logger } from "@packages/logger";
@@ -29,7 +29,7 @@ import type { RecordCrawlVersion } from "./crawl-versions";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
 import { resolveCanonicalImageUrl } from "./resolve-canonical-image-url";
 import { resolveCanonicalPublishedOn } from "./resolve-canonical-published-on";
-import { type LiveAttempt, type PreparedContentSelection, type SelectionMode, initLogContentSelection, initPrepareContentSelection } from "./prepare-content-selection";
+import { type LiveAttempt, type PreparedContentSelection, type SelectionMode, initLogContentSelection, initPrepareContentSelection, isSuccessStatus } from "./prepare-content-selection";
 import { markNoReadableArticle } from "./mark-no-readable-article";
 import { keepUncomparableCanonical } from "./keep-uncomparable-canonical";
 import { SELECT_CONTENT_MAX_RECEIVE_COUNT } from "./max-receive-count";
@@ -54,6 +54,7 @@ export interface SelectContentDependencies {
 	fetchYouTubeVideoCard: FetchYouTubeVideoCard;
 	fetchRedditPostCard: FetchRedditPostCard;
 	putTierSource: PutTierSource;
+	publishRenderCrawlCommand: (command: RenderCrawlDetail) => Promise<void>;
 	now: () => Date;
 	logger: Logger;
 	coverageRuleModes: CoverageRuleModes;
@@ -62,6 +63,7 @@ export interface SelectContentDependencies {
 export type SelectContentRequest = {
 	url: string;
 	saveAttemptId: SaveAttemptId;
+	userId?: UserId;
 	liveAttempt?: LiveAttempt;
 	extractedAt?: string;
 } & (
@@ -99,15 +101,37 @@ function noReadableReason(params: { selection: PreparedContentSelection; saveAtt
 	const { selection, saveAttemptId } = params;
 	const detail = `no readable article candidate: ${selection.reason}`;
 	if (selection.sources.some((source) => source.tier === "tier-0" && source.metadata.captureTrigger !== "automatic" && source.metadata.attemptId === saveAttemptId)) return { kind: "capture-unreadable", detail };
-	const live = selection.sources.find((source) => source.metadata.kind === "live" && source.metadata.attemptId === saveAttemptId)?.metadata;
-	const httpStatus = live?.httpStatus;
+	const live = selection.sources.filter((source) => source.metadata.kind === "live" && source.metadata.attemptId === saveAttemptId);
+	const httpStatus = live[0]?.metadata.httpStatus;
 	if (httpStatus === 404 || httpStatus === 410) return { kind: "not-found", httpStatus };
 	if (params.videoNotFound) return { kind: "not-found", httpStatus: 404 };
 	if (httpStatus !== undefined && (httpStatus === 429 || isBlockClassStatus(httpStatus))) return { kind: "blocked", cause: blockedCauseForStatus(httpStatus) };
 	if (httpStatus === undefined && params.liveAttempt?.failureReason !== undefined) return params.liveAttempt.failureReason;
-	const renderedThrough = live?.renderedThrough;
+	const renderedThrough = live.find((source) => source.metadata.renderedThrough !== undefined)?.metadata.renderedThrough;
 	if (renderedThrough !== undefined) return { kind: "parse-error", detail: `no readable article candidate after render (${renderedThrough}): ${selection.reason}` };
 	return { kind: "parse-error", detail };
+}
+
+function renderCommandForRejectedPage(params: { request: SelectContentRequest; selection: PreparedContentSelection; videoNotFound: boolean }): RenderCrawlDetail | undefined {
+	const { request, selection } = params;
+	const [page, ...others] = selection.sources;
+	if (request.mode === "refresh" || page === undefined) return undefined;
+	const { metadata } = page;
+	const rendersOnce = request.candidates !== undefined &&
+		request.liveAttempt?.outcome === "body" &&
+		selection.selectionRule === "judge" &&
+		selection.article.crawl.kind !== "ready" &&
+		!params.videoNotFound &&
+		others.length === 0 &&
+		page.tier === "tier-1" &&
+		metadata.attemptId === request.saveAttemptId &&
+		metadata.renderedThrough === undefined &&
+		metadata.directResourceKind === undefined &&
+		!hasWrapperShape(metadata.sourceUrl) &&
+		isSuccessStatus(metadata.httpStatus);
+	return rendersOnce
+		? { url: request.url, saveAttemptId: request.saveAttemptId, trigger: request.mode, unsupportedReason: "judged-unreadable", finalUrl: metadata.sourceUrl, userId: request.userId, candidates: [{ id: metadata.id, tier: page.tier }] }
+		: undefined;
 }
 
 function liveErrorReason(httpStatus: number | undefined): CrawlFailureReason {
@@ -183,6 +207,12 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 			} else if (!keepRow && selection.selectionRule === "judge-deferred") {
 				await deps.transitionAndPersist(markCrawlAwaitingReader, { url: params.url, input: { deferredLeg: "content-judge", saveAttemptId: params.saveAttemptId, withdrawal: "verified-unpublished" }, selectionExpected: { snapshot: expected } });
 			} else if (nothingReadable) {
+				const renderCommand = renderCommandForRejectedPage({ request: params, selection, videoNotFound: cardLookup === "not-found" });
+				if (renderCommand !== undefined) {
+					await deps.publishRenderCrawlCommand(renderCommand);
+					deps.logger.info("[SelectContent] handed a rejected page to the render tier", { url: params.url, saveAttemptId: params.saveAttemptId, trigger: renderCommand.trigger, reason: selection.reason });
+					return { kind: "settled", selection };
+				}
 				await deps.transitionAndPersist(markNoReadableArticle, { url: params.url, input: { reason: noReadableReason({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt, videoNotFound: cardLookup === "not-found" }), saveAttemptId: params.saveAttemptId }, selectionExpected: { snapshot: expected } });
 			}
 			return { kind: "settled", selection };

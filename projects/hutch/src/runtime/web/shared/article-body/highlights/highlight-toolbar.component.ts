@@ -56,11 +56,11 @@ function refusalMessage(refusal: HighlightRefusal): string {
 	}
 }
 
-function readerCheckUrl(input: { scope: HighlightFormScope; section: number | undefined }): string {
+function readerCheckUrl(scope: HighlightFormScope): string {
 	return highlightActionUrl({
-		path: `${READLIST_PATH}/${input.scope.articleId}/view`,
-		readlist: input.scope.readlist,
-		surface: input.section === undefined ? input.scope.surface : [...input.scope.surface, ["section", String(input.section)]],
+		path: `${READLIST_PATH}/${scope.articleId}/view`,
+		readlist: scope.readlist,
+		surface: scope.surface,
 	});
 }
 
@@ -72,7 +72,7 @@ export function renderHighlightToolbar(input: {
 }): string {
 	return render(HIGHLIGHT_TOOLBAR_TEMPLATE, {
 		readerKey: `${input.scope.articleId}:${input.section ?? ""}`,
-		checkUrl: readerCheckUrl({ scope: input.scope, section: input.section }),
+		checkUrl: readerCheckUrl(input.scope),
 		retryLoaderHtml: RETRY_LOADER,
 		refusal: input.refusal === undefined ? undefined : { code: input.refusal, message: refusalMessage(input.refusal) },
 		createUrl: highlightFormUrl({

@@ -98,6 +98,7 @@ describe("createTestApp + createDefaultTestAppFixture", () => {
 			conversions: fixture.conversions,
 			mediaUpload: fixture.mediaUpload,
 			highlights: fixture.highlights,
+			readingPlaces: fixture.readingPlaces,
 		});
 
 		expect(typeof result.app).toBe("function");

@@ -145,6 +145,37 @@ describe("The apps open a huge book one section at a time", () => {
 		expect(counts.whole).toBe(0);
 	}, 60000);
 
+	const STOPPED = { words: "The lighthouse keeper counted every wave twice.", block: 2, within: 10 };
+
+	it("redirects an iPhone live open to the stored page", async () => {
+		const { agent, articleId } = await openBook(HUGE_BOOK);
+		await agent.post(`/queue/${articleId}/place`).type("form").send({ ...STOPPED, part: 2, parts: 3 }).expect(204);
+
+		const live = await agent.get(appPath({ articleId, platform: "ios" })).expect(302);
+		const page = doc((await agent.get(String(live.headers.location)).expect(200)).text);
+
+		expect(addressOf(String(live.headers.location))).toEqual({
+			origin: APP_ORIGIN,
+			path: readerPath(articleId),
+			query: [["platform", "ios"], ["section", "2"]],
+		});
+		expect(chapterHeadings(page)).toEqual(["Chapter 2"]);
+		expect(page.querySelector("[data-test-reading-place] input[name='words']")?.getAttribute("value")).toBe(STOPPED.words);
+		expect(counts.whole).toBe(0);
+	}, 60000);
+
+	it.each([
+		{ title: "an address with a time", query: "&t=90", place: { ...STOPPED, part: 2, parts: 3 } },
+		{ title: "a place without the page fields", query: "", place: STOPPED },
+	])("redirects an iPhone live open to the first section for $title", async ({ query, place }) => {
+		const { agent, articleId } = await openBook(HUGE_BOOK);
+		await agent.post(`/queue/${articleId}/place`).type("form").send(place).expect(204);
+
+		const live = await agent.get(`${appPath({ articleId, platform: "ios" })}${query}`).expect(302);
+
+		expect(new URL(String(live.headers.location), TEST_APP_ORIGIN).searchParams.get("section")).toBe("1");
+	}, 60000);
+
 	it("serves only the first section where the redirect lands, and answers every section address itself", async () => {
 		const { agent, articleId } = await openBook(HUGE_BOOK);
 		const live = await agent.get(appPath({ articleId, platform: "ios" })).expect(302);

@@ -8,6 +8,7 @@ import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/arti
 import { initInMemoryAuth } from "@packages/test-fixtures/providers/auth";
 import { initInMemoryEngagementStarter } from "@packages/test-fixtures/providers/onboarding-signals";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
 import type { UserId } from "@packages/domain/user";
 import { UserDataExportSkippedEvent } from "@packages/infra-components";
 import { z } from "zod";
@@ -109,6 +110,7 @@ async function createWorker(params: {
 		listReadlistDefinitions: store.listReadlistDefinitions,
 		findArticlesAcrossReadlists: store.findArticlesAcrossReadlists,
 		listAllUserHighlights: initInMemoryHighlights().listAllUserHighlights,
+		loadReadingPlaces: initInMemoryReadingPlaces().loadReadingPlaces,
 		readCanonicalSnapshot: store.readCanonicalSnapshot,
 		forEachHeldLinkPage: removedLinks.forEachHeldLinkPage,
 		findHeldLinkIdentities,

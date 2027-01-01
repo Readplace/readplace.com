@@ -178,6 +178,14 @@ describe("initCommitDeferredCrawl", () => {
 			expect(deps.putTierSource).toHaveBeenCalledWith(expect.objectContaining({ evaluationHtml: renderedBody.html }));
 		});
 
+		it("evaluates the parsed article beside other candidates when the judge reads the parsed article", async () => {
+			const { deps, commitFetchedBody } = createCommit();
+
+			await commitFetchedBody(renderedBody, { url, originalUrl: url, saveAttemptId, trigger: "save", candidates: [], judgeReads: "parsed-article" });
+
+			expect(deps.putTierSource).toHaveBeenCalledWith(expect.objectContaining({ evaluationHtml: renderedArticle.html }));
+		});
+
 		it("treats a non-2xx body as a failed live attempt", async () => {
 			const { deps, commitFetchedBody } = createCommit();
 

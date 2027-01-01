@@ -131,6 +131,7 @@ export function initSaveLinkCommandHandler(deps: {
 				url: detail.url,
 				saveAttemptId,
 				candidates: [result.candidate],
+				liveAttempt: { outcome: "body" },
 				userId: detail.userId,
 				extractedAt: deps.now().toISOString(),
 			});

@@ -115,7 +115,7 @@
 }
 
 .article-body__content {
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) * var(--article-text-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   color: var(--foreground);
@@ -123,8 +123,12 @@
   display: flow-root;
 }
 
+.article-body__content [tabindex="-1"]:focus {
+  outline: none;
+}
+
 .article-body__content p {
-  margin: 0 0 1rem;
+  margin: 0 0 calc(1rem * var(--article-text-scale, 1));
   text-wrap: pretty;
 }
 
@@ -132,30 +136,30 @@
 .article-body__content h2,
 .article-body__content h3,
 .article-body__content h4 {
-  margin: 2rem 0 1rem;
+  margin: calc(2rem * var(--article-text-scale, 1)) 0 calc(1rem * var(--article-text-scale, 1));
   line-height: 1.3;
   text-wrap: balance;
 }
 
 .article-body__content h1,
 .article-body__content h2 {
-  font-size: 1.25rem;
+  font-size: min(calc(1.25rem * var(--article-text-scale, 1)), 2.125rem);
   font-weight: 700;
 }
 
 .article-body__content h3 {
-  font-size: var(--text-lg);
+  font-size: min(calc(var(--text-lg) * var(--article-text-scale, 1)), 2rem);
   font-weight: 600;
 }
 
 .article-body__content h4 {
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) * var(--article-text-scale, 1));
   font-weight: 600;
 }
 
 .article-body__content h3,
 .article-body__content h4 {
-  margin-bottom: 0.5rem;
+  margin-bottom: calc(0.5rem * var(--article-text-scale, 1));
 }
 
 /**
@@ -173,7 +177,7 @@
   width: auto;
   height: auto;
   border-radius: var(--radius);
-  margin: 1rem auto;
+  margin: calc(1rem * var(--article-text-scale, 1)) auto;
 }
 
 :root[data-reader-image-boxes] .article-body__content img[data-reader-image-size]:not(table:not([data-reader-flow]) img, .reader-embed-facade img) {
@@ -201,7 +205,7 @@
   border-radius: var(--radius-pill);
   background-color: var(--primary-fill);
   color: var(--primary-foreground);
-  font-size: var(--text-sm);
+  font-size: calc(var(--text-sm) * var(--article-text-scale, 1));
   font-weight: 600;
   line-height: 1.25;
   text-decoration: none;
@@ -217,7 +221,7 @@
 }
 
 .article-body__content blockquote {
-  margin: 1.5rem 0;
+  margin: calc(1.5rem * var(--article-text-scale, 1)) 0;
   padding-block: 0.5rem;
   padding-inline: 1.25rem 0;
   border-inline-start: 3px solid var(--border);
@@ -231,7 +235,7 @@
  * border, echoing the blockquote callout.
  */
 .article-body__content .reader-video-placeholder {
-  margin: 1.5rem 0;
+  margin: calc(1.5rem * var(--article-text-scale, 1)) 0;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--color-brand);
@@ -246,7 +250,7 @@
  * page. The 16:9 box keeps a stable height while the poster loads.
  */
 .article-body__content .reader-embed-facade {
-  margin: 1.5rem 0;
+  margin: calc(1.5rem * var(--article-text-scale, 1)) 0;
 }
 
 .article-body__content .reader-embed-facade a {
@@ -307,13 +311,13 @@
   padding: 1rem;
   background: var(--muted);
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--article-text-scale, 1));
   line-height: 1.5;
-  margin: 1.25rem 0;
+  margin: calc(1.25rem * var(--article-text-scale, 1)) 0;
 }
 
 .article-body__content code {
-  font-size: 0.875em;
+  font-size: max(0.75rem, 0.875em);
   padding: 0.15em 0.3em;
   background: var(--muted);
   border-radius: var(--radius-sm);
@@ -340,23 +344,23 @@
 
 .article-body__content ul,
 .article-body__content ol {
-  margin: 1rem 0;
-  padding-inline-start: 1.5rem;
+  margin: calc(1rem * var(--article-text-scale, 1)) 0;
+  padding-inline-start: calc(1.5rem * var(--article-text-scale, 1));
 }
 
 .article-body__content li {
-  margin-bottom: 0.5rem;
+  margin-bottom: calc(0.5rem * var(--article-text-scale, 1));
   text-wrap: pretty;
 }
 
 .article-body__content figure {
-  margin: 1.5rem 0;
+  margin: calc(1.5rem * var(--article-text-scale, 1)) 0;
 }
 
 .article-body__content figcaption {
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--article-text-scale, 1));
   color: var(--muted-foreground);
-  margin-top: 0.5rem;
+  margin-top: calc(0.5rem * var(--article-text-scale, 1));
   text-align: center;
 }
 
@@ -366,12 +370,12 @@
   width: fit-content;
   max-width: 100%;
   min-height: 44px;
-  margin: 0.75rem 0;
+  margin: calc(0.75rem * var(--article-text-scale, 1)) 0;
   padding: 0 0.75rem;
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: calc(var(--text-sm) * var(--article-text-scale, 1));
   color: var(--primary-text);
   text-decoration: underline;
 }
@@ -386,8 +390,8 @@
 
 .article-body__content [data-reader-image-description] {
   display: block;
-  margin: 0.75rem 0;
-  font-size: 0.875rem;
+  margin: calc(0.75rem * var(--article-text-scale, 1)) 0;
+  font-size: calc(0.875rem * var(--article-text-scale, 1));
   font-style: italic;
   color: var(--muted-foreground);
 }
@@ -406,12 +410,12 @@
  */
 .article-body__content :where(table) {
   display: block;
-  margin: 1rem 0;
+  margin: calc(1rem * var(--article-text-scale, 1)) 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) * var(--article-text-scale, 1));
 }
 
 .article-body__content :where(table > :is(caption, thead, tbody, tfoot)) {
@@ -461,7 +465,7 @@
 .article-body__content :where(table > * > tr > :is(th, td)[data-label])::before {
   content: attr(data-label);
   display: block;
-  font-size: var(--text-sm);
+  font-size: calc(var(--text-sm) * var(--article-text-scale, 1));
   font-weight: 600;
   color: var(--muted-foreground);
 }
@@ -474,120 +478,120 @@
   (max-width: 1023.98px) and (min-width: calc(37.5rem + 114px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (max-width: 1199.98px) and (min-width: calc(37.5rem + 478px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (min-width: calc(37.5rem + 550px)) and (max-width: calc((746px - 37.5rem) * 100000)) {
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table)) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table)) {
     display: table;
     width: 100%; /* 1 */
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(caption, thead, tbody, tfoot)),
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr),
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(caption, thead, tbody, tfoot)),
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr),
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
     display: revert;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > caption) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > caption) {
     padding: revert;
     border: revert;
     font-weight: revert;
     text-align: revert;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr) {
     padding: 0;
     border: 0;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
     padding: 15px 16px;
     border-bottom: 1px solid var(--border);
     overflow-wrap: break-word;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > th) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > th) {
     background: var(--muted); /* 3 */
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)[data-label])::before {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)[data-label])::before {
     content: none;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td)) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td)) {
     border-bottom: 0;
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
     border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
     border-start-end-radius: calc(var(--radius-lg) - 1px);
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
     border-end-start-radius: calc(var(--radius-lg) - 1px);
   }
 
-  .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
+  .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
     border-end-end-radius: calc(var(--radius-lg) - 1px);
   }
 }
 
 @media (max-width: 1199.98px) and (min-width: calc(37.5rem + 386px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (min-width: calc(37.5rem + 482px)) and (max-width: calc((746px - 37.5rem) * 100000)) {
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table)) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table)) {
     display: table;
     width: 100%;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(caption, thead, tbody, tfoot)),
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr),
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(caption, thead, tbody, tfoot)),
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr),
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
     display: revert;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > caption) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > caption) {
     padding: revert;
     border: revert;
     font-weight: revert;
     text-align: revert;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr) {
     padding: 0;
     border: 0;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)) {
     padding: 15px 16px;
     border-bottom: 1px solid var(--border);
     overflow-wrap: break-word;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > th) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > th) {
     background: var(--muted);
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)[data-label])::before {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > * > tr > :is(th, td)[data-label])::before {
     content: none;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td)) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td)) {
     border-bottom: 0;
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
     border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
     border-start-end-radius: calc(var(--radius-lg) - 1px);
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
     border-end-start-radius: calc(var(--radius-lg) - 1px);
   }
 
-  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
+  :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content:where(:not(:is(.reader--text-large, .reader--text-extra-large, .reader--text-largest) *)) :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
     border-end-end-radius: calc(var(--radius-lg) - 1px);
   }
 }
@@ -612,7 +616,7 @@
 .article-body__content hr {
   border: 0;
   border-top: 1px solid var(--border);
-  margin: 1.5rem 0;
+  margin: calc(1.5rem * var(--article-text-scale, 1)) 0;
 }
 
 /**
@@ -624,7 +628,7 @@
 .article-body__content hr.ocr-page-break {
   border: 0;
   border-top: 1px dotted var(--border);
-  margin: 2.5rem auto;
+  margin: calc(2.5rem * var(--article-text-scale, 1)) auto;
   width: 60%;
   max-width: 400px;
 }

@@ -102,6 +102,7 @@ describe("initSaveAnonymousLinkCommandHandler", () => {
 		);
 		expect(published).toContainEqual({ detailType: TierContentExtractedEvent.detailType, detail: expect.objectContaining({
 			url: "https://example.com/article",
+			liveAttempt: { outcome: "body" },
 			extractedAt: "2026-04-30T12:00:00.000Z",
 		}) });
 	});

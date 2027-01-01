@@ -42,7 +42,7 @@ export function initInMemoryEmailImportCompletion(deps: {
 			if (current.supplementalImport !== undefined) {
 				return current.supplementalImport.rawEmailS3Key === work.rawEmailS3Key ? current.supplementalImport : undefined;
 			}
-			const deliveryMode = missingEmailDeliveryMode({ requested, accepted: email.gmailDeliveryMode, selection: current.selection });
+			const deliveryMode = missingEmailDeliveryMode({ requested, accepted: email.gmailDeliveryMode ?? email.customEmailDeliveryMode, selection: current.selection });
 			if (deliveryMode === undefined) return undefined;
 			current.supplementalImport = { ...work, deliveryMode };
 			return current.supplementalImport;

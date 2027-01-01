@@ -36,6 +36,8 @@ function defineCommand<T extends z.ZodTypeAny>(definition: {
 	return Object.freeze(definition);
 }
 
+const EmailDeliveryModeSchema = z.enum(["links", "issue", "both"]);
+const CustomEmailDeliveryModeSchema = EmailDeliveryModeSchema.default("links");
 const CandidateReferences = z.array(z.object({ id: CandidateIdSchema, tier: z.enum(["tier-0", "tier-1", "tier-2"]) }));
 const LiveAttempt = z.object({ outcome: z.enum(["body", "no-body", "deferred"]), failureReason: CrawlFailureReasonSchema.optional() });
 const ObservedFetchTarget = z.url({ protocol: /^https?$/ });
@@ -293,7 +295,7 @@ export const RenderCrawlCommand = defineEvent({
 	source: "hutch.save-link",
 	detailType: "RenderCrawlCommand",
 	detailSchema: DeferredCrawlFields.extend({
-		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset"]),
+		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset", "judged-unreadable"]),
 		finalUrl: ObservedFetchTarget.optional(),
 	}),
 });
@@ -1079,6 +1081,7 @@ export const SendFirstInboxEmailNoticeCommand = defineEvent({
 		userId: UserIdSchema,
 		receivedAtMessageId: z.string(),
 		inboxAddress: z.string(),
+		deliveryMode: CustomEmailDeliveryModeSchema,
 	}),
 });
 
@@ -1168,11 +1171,11 @@ export const EmailReceivedEvent = defineEvent({
 		recipientAddress: z.string(),
 		startIndex: z.number().int().positive().optional(),
 		routing: z.discriminatedUnion("kind", [
-			z.object({ kind: z.literal("inbox") }),
+			z.object({ kind: z.literal("inbox"), deliveryMode: CustomEmailDeliveryModeSchema }),
 			z.object({
 				kind: z.literal("gmail"),
 				destinationAddresses: z.tuple([z.string()], z.string()),
-				deliveryMode: z.enum(["links", "issue", "both"]),
+				deliveryMode: EmailDeliveryModeSchema,
 			}),
 		]),
 		/** "receive" saves kept links to the reader's queue; a "backfill" replay

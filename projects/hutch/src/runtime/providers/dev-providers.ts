@@ -43,6 +43,7 @@ import {
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { initInMemoryReaderBook } from "./reader-book/in-memory-reader-book";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
 import type { ExtractPdf } from "@packages/crawl-article";
 import {
 	CRAWL_PERSONAS,
@@ -167,7 +168,7 @@ import {
 import { ALL_COVERAGE_RULES_OFF, isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { getEnv, requireEnv } from "@packages/require-env";
 import { parseAdminTotpSecrets } from "../web/pages/admin/admin-totp-secrets";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 
@@ -199,6 +200,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
 	const articleStore = initInMemoryArticleStore({ commitDailySave });
 	const highlights = initInMemoryHighlights();
+	const readingPlaces = initInMemoryReadingPlaces();
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
 	const onboardingSignals = initInMemoryOnboardingSignals({ now: () => new Date() });
 	const oauthClients = initInMemoryOAuthClients({ now: () => new Date() });
@@ -599,6 +601,9 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		saveReadingPlace: readingPlaces.saveReadingPlace,
+		findReadingPlace: readingPlaces.findReadingPlace,
+		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...initInMemoryReaderBook({ readContent: articleStore.readContent, readCanonicalSnapshot: articleStore.readCanonicalSnapshot, appOrigin: input.appOrigin }),
 		readArticleContent: initReadArticleContent({
 			storageProviderQueryOrder: [articleStore.readContent],
@@ -628,12 +633,13 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 				domain: inboxAddressDomain,
 				name: DEFAULT_INBOX_ALIAS,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			});
 		},
 		listInboxAddresses: inboxAddressStore.listAddressesByUserId,
 		setInboxAddressReadlist: inboxAddressStore.setAddressReadlist,
 		createRoutedInboxAddress: (input: Parameters<CreateRoutedInboxAddress>[0]) =>
-			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE }),
+			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE, deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE }),
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: initLocalBulkOperations({ articles: articleStore, findArticleById: articleStore.findArticleById, findUserById: auth.findUserById,
@@ -694,7 +700,6 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			now: () => new Date(),
 		}),
 		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
-		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: devSubscriptionProviders.findByUserId, now: () => new Date() })),
 		readRelatedPassRequestState,
 		markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

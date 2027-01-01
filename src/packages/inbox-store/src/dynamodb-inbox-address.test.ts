@@ -80,7 +80,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 			const puts = commands.filter((c) => c.input.Item);
 			expect(puts).toHaveLength(1);
@@ -91,6 +91,8 @@ describe("initDynamoDbInboxAddress", () => {
 			expect(puts[0].input.Item?.token).toBe(entry.token);
 			expect(puts[0].input.Item?.createdAt).toBe(NOW.toISOString());
 			expect(puts[0].input.Item?.purpose).toBe("user-alias");
+			expect(puts[0].input.Item?.deliveryMode).toBe("issue");
+			expect(entry.deliveryMode).toBe("issue");
 			expect(entry.address).toMatch(/^my-newsletter-[0-9a-z]{6}@read\.place$/);
 			expect(entry.name).toBe(NAME);
 			expect(entry.createdAt).toBe(NOW.toISOString());
@@ -113,7 +115,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 			expect(puts).toBe(2);
 			expect(entry.address).toMatch(/^my-newsletter-[0-9a-z]{6}@read\.place$/);
@@ -129,7 +131,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" })).rejects.toThrow(
+			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).rejects.toThrow(
 				"Failed to mint a unique inbox address",
 			);
 		});
@@ -144,7 +146,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" })).rejects.toThrow(
+			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).rejects.toThrow(
 				"throttled",
 			);
 		});
@@ -164,7 +166,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" })).rejects.toThrow(
+			await expect(store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).rejects.toThrow(
 				InboxAddressLimitReachedError,
 			);
 			expect(commands.some((c) => c.input.Item)).toBe(false);
@@ -217,7 +219,7 @@ describe("initDynamoDbInboxAddress", () => {
 			});
 
 			await expect(
-				store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" }),
+				store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" }),
 			).rejects.toThrow(InboxAddressLimitReachedError);
 
 			expect(commands.some((c) => c.input.Item)).toBe(false);
@@ -241,7 +243,7 @@ describe("initDynamoDbInboxAddress", () => {
 				now: () => NOW,
 			});
 
-			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const entry = await store.createAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 			expect(entry.address).toMatch(/^my-newsletter-[0-9a-z]{6}@read\.place$/);
 			expect(commands.some((c) => c.input.Item)).toBe(true);
@@ -270,6 +272,7 @@ describe("initDynamoDbInboxAddress", () => {
 				domain: DOMAIN,
 				name: NAME,
 				purpose: "user-alias",
+				deliveryMode: "issue",
 				readlist: WORK,
 			});
 
@@ -291,7 +294,7 @@ describe("initDynamoDbInboxAddress", () => {
 			const store = storeWithRows(rows, commands);
 
 			await expect(
-				store.createRoutedAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", readlist: WORK }),
+				store.createRoutedAddress({ userId: USER, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue", readlist: WORK }),
 			).rejects.toThrow(InboxAddressLimitReachedError);
 			expect(commands.some((c) => c.input.Item)).toBe(false);
 		});
@@ -337,6 +340,7 @@ describe("initDynamoDbInboxAddress", () => {
 								createdAt: "2026-09-20T00:00:00.000Z",
 								disabledAt: null,
 								readlist: "a1b2c3d4",
+								deliveryMode: "both",
 							},
 						],
 						Count: 4,
@@ -363,6 +367,7 @@ describe("initDynamoDbInboxAddress", () => {
 			expect(result[2].purpose).toBe("gmail-forwarding");
 			expect(result[0].readlist).toBeUndefined();
 			expect(result[3].readlist).toBe("a1b2c3d4");
+			expect(result.map((entry) => entry.deliveryMode)).toEqual([undefined, undefined, undefined, "both"]);
 		});
 	});
 
@@ -447,6 +452,28 @@ describe("initDynamoDbInboxAddress", () => {
 					readlist: WORK,
 				}),
 			).rejects.toBeInstanceOf(ConditionalCheckFailedException);
+		});
+	});
+
+	describe("setAddressDeliveryMode", () => {
+		it("stores what an owned address saves with an ownership-guarded SET", async () => {
+			let captured: CapturedCommand | undefined;
+			const store = initDynamoDbInboxAddress({
+				client: createFakeClient((cmd) => {
+					captured = cmd as CapturedCommand;
+					return {};
+				}) as DynamoDBDocumentClient,
+				tableName: TABLE,
+				now: () => NOW,
+			});
+			const address = InboxAddressSchema.parse("in-3f9a2c@read.place");
+
+			await store.setAddressDeliveryMode({ userId: USER, address, deliveryMode: "both" });
+
+			expect(captured?.input.Key).toEqual({ address });
+			expect(captured?.input.ConditionExpression).toBe("userId = :uid");
+			expect(captured?.input.UpdateExpression).toBe("SET deliveryMode = :mode");
+			expect(captured?.input.ExpressionAttributeValues).toEqual({ ":uid": USER, ":mode": "both" });
 		});
 	});
 
@@ -691,7 +718,7 @@ describe("initDynamoDbInboxAddress", () => {
 			expect(updates).toHaveLength(2);
 			for (const update of updates) {
 				expect(update.input.UpdateExpression).toBe(
-					"SET userId = :tomb, disabledAt = if_not_exists(disabledAt, :now) REMOVE #name, readlist",
+					"SET userId = :tomb, disabledAt = if_not_exists(disabledAt, :now) REMOVE #name, readlist, deliveryMode",
 				);
 				expect(update.input.ConditionExpression).toBe("userId = :uid");
 				expect(update.input.ExpressionAttributeNames).toEqual({ "#name": "name" });

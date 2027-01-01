@@ -1,12 +1,24 @@
 import { buildCustomEmailsUrl, CUSTOM_EMAILS_PATH, INBOX_PATH, NEWSLETTERS_PATH } from "@packages/domain/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AppSurface, render, renderAlert, renderIllustration, renderToast, withInternalTracking, withSurface } from "@packages/web-shell";
+import {
+	type AppSurface,
+	CONFIRM_POPOVER_STYLES,
+	EMAIL_DELIVERY_CHOICE_STYLES,
+	render,
+	renderAlert,
+	renderEmailDeliveryChoice,
+	renderIllustration,
+	renderToast,
+	withInternalTracking,
+	withSurface,
+} from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
-import type { CustomEmailsOrigin, InboxAddressEntry } from "@packages/domain/inbox";
+import type { CustomEmailsOrigin, EmailDeliveryMode, InboxAddressEntry } from "@packages/domain/inbox";
 import { INBOX_STYLES } from "./inbox.styles";
 import { INBOX_COPYABLE_ADDRESS_STYLES } from "./inbox-copyable-address.styles";
 import { renderCopyableAddress } from "./inbox-copyable-address.component";
+import { renderInboxEditDelivery } from "./inbox-edit-delivery.component";
 import { toInboxAddressesViewModel, toInboxAlerts, toInboxNameErrors } from "./inbox.viewmodel";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
@@ -41,7 +53,9 @@ export function InboxPage(params: {
 	nameTaken?: boolean;
 	limitReached: boolean;
 	createdName?: string;
+	updatedName?: string;
 	submittedName: string;
+	submittedDelivery: EmailDeliveryMode;
 	origin: CustomEmailsOrigin;
 	paidFeaturesLocked: boolean;
 	surface: AppSurface;
@@ -58,14 +72,13 @@ export function InboxPage(params: {
 		nameInvalid: params.nameInvalid === true,
 		nameTaken: params.nameTaken === true,
 	});
-	const statusToastHtml =
-		params.createdName === undefined
-			? ""
-			: renderToast({
-					message: t("customEmails.page.createdToast", { name: params.createdName }),
-					dismissMs: STATUS_TOAST_DISMISS_MS,
-					actions: [],
-				});
+	const statusToastHtml = [
+		...(params.createdName === undefined ? [] : [t("customEmails.page.createdToast", { name: params.createdName })]),
+		...(params.updatedName === undefined ? [] : [t("customEmails.page.edit.savedToast", { name: params.updatedName })]),
+	]
+		.map((message) => renderToast({ message, dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] }))
+		.join("");
+	const deliveryAction = onSurface(actionUrl("/delivery"), "edit-delivery");
 	const paidPlanAlertHtml = params.paidFeaturesLocked
 		? params.surface.appShell
 			? renderAlert({
@@ -98,10 +111,15 @@ export function InboxPage(params: {
 		...addresses,
 		paidFeaturesLocked: params.paidFeaturesLocked,
 		paidPlanAlertHtml,
-		activeAddresses: addresses.activeAddresses.map((row) => ({
+		activeAddresses: addresses.activeAddresses.map((row, position) => ({
 			...row,
 			copyableHtml: renderCopyableAddress(row),
+			edit:
+				row.delivery === undefined || params.paidFeaturesLocked
+					? undefined
+					: renderInboxEditDelivery({ ...row, delivery: row.delivery, action: deliveryAction, position }),
 		})),
+		createDeliveryChoiceHtml: renderEmailDeliveryChoice({ idPrefix: "inbox-create-delivery", chosen: params.submittedDelivery }),
 		alertsHtml: alerts
 			.map(({ key, title, body }) =>
 				renderAlert({
@@ -133,7 +151,7 @@ export function InboxPage(params: {
 			canonicalUrl: CUSTOM_EMAILS_PATH,
 			robots: "noindex, nofollow",
 		},
-		styles: `${INBOX_STYLES}\n${INBOX_COPYABLE_ADDRESS_STYLES}`,
+		styles: [CONFIRM_POPOVER_STYLES, EMAIL_DELIVERY_CHOICE_STYLES, INBOX_STYLES, INBOX_COPYABLE_ADDRESS_STYLES].join("\n"),
 		bodyClass: "page-inbox",
 		content: { html: content },
 		scripts: INBOX_SCRIPT,

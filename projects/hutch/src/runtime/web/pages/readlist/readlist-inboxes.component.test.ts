@@ -2,6 +2,7 @@ import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import {
 	AliasNameSchema,
+	type EmailDeliveryMode,
 	type InboxAddressEntry,
 	type InboxAddressPurpose,
 	InboxAddressSchema,
@@ -24,6 +25,7 @@ function inbox(input: {
 	readlist?: ReadlistSlug;
 	purpose?: InboxAddressPurpose;
 	disabled?: boolean;
+	deliveryMode?: EmailDeliveryMode;
 }): InboxAddressEntry {
 	return {
 		address: InboxAddressSchema.parse(`${input.name}-${input.token}@read.place`),
@@ -34,6 +36,7 @@ function inbox(input: {
 		disabledAt: input.disabled ? "2026-09-24T01:00:00.000Z" : undefined,
 		purpose: input.purpose ?? "user-alias",
 		readlist: input.readlist,
+		deliveryMode: input.deliveryMode,
 	};
 }
 
@@ -258,13 +261,35 @@ describe("buildReadlistInboxes", () => {
 		expect(described).toEqual(["news", "tech"]);
 	});
 
-	it("says a custom email sent here saves every article it links to into All and here", () => {
+	it("says what a custom email saves goes to All and here, and where that choice is made", () => {
 		const doc = renderInboxes({ inboxes: [] });
 
 		expect(descriptionLines(doc)).toEqual([
-			"Send a custom email here and every article each email links to is saved to 'All' and 'Work Reading'.",
+			"Send a custom email here and what it saves goes to 'All' and 'Work Reading'.",
+			"A custom email you create here saves each issue itself. To change what one saves, use “Manage readlist inbox emails”.",
 		]);
-		expect(doc.querySelector("[data-test-email-delivery-label]")?.textContent).toBe("The articles it links to");
+	});
+
+	it("shows what each custom email saves, the links for one that stored no choice", () => {
+		const doc = renderInboxes({
+			inboxes: [
+				inbox({ name: "a-issue", token: "a7b2c9", deliveryMode: "issue" }),
+				inbox({ name: "b-both", token: "b8c3d0", deliveryMode: "both" }),
+				inbox({ name: "c-links", token: "c9d4e1", deliveryMode: "links" }),
+				inbox({ name: "d-unset", token: "d0e5f2" }),
+			],
+		});
+
+		const shown = Array.from(doc.querySelectorAll("[data-test-inbox-delivery]"), (line) => [
+			line.getAttribute("data-test-inbox-delivery"),
+			line.textContent,
+		]);
+		expect(shown).toEqual([
+			["issue", "Saves each issue"],
+			["both", "Saves each issue and its linked articles"],
+			["links", "Saves the linked articles"],
+			["links", "Saves the linked articles"],
+		]);
 	});
 
 	it("names the section Readlist inbox emails and anchors it for the save redirect", () => {

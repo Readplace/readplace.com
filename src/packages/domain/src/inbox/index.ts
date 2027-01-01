@@ -23,6 +23,7 @@ export type {
 	CreateRoutedInboxAddress,
 	InboxAddressEntry,
 	InboxAddressStore,
+	NewInboxAddressKind,
 	TombstoneUserAddresses,
 } from "./inbox-address.types";
 export {
@@ -32,6 +33,7 @@ export {
 	type InboxRoutingRejection,
 	type RoutedAliasCreationDecision,
 } from "./inbox-address-routing";
+export { customEmailDeliveryMode, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "./custom-email-delivery";
 export { decideAliasName, type AliasNameDecision } from "./inbox-address-name";
 export {
 	addressCapReached,
@@ -132,7 +134,6 @@ export {
 	type PreviewAttemptOutcome,
 	type PreviewAttemptEligibility,
 	type StoredInboxEmailLink,
-	linkSweepClaimable,
 	previewAttemptEligibility,
 	safeIssueLinkHref,
 	verifiedPublisherDestination,

@@ -263,11 +263,10 @@ export const enUS = {
 		empty: "No readlist inbox emails yet",
 		sendHere: "Send to this readlist",
 		manage: "Manage readlist inbox emails",
-		description: "Send a custom email here and every article each email links to is saved to '{all}' and '{readlist}'.",
-		deliveryLabel: "The articles it links to",
+		description: "Send a custom email here and what it saves goes to '{all}' and '{readlist}'.",
+		delivery: "A custom email you create here saves each issue itself. To change what one saves, use “Manage readlist inbox emails”.",
 		savesTo: "Saves to {all}",
 		savesToBoth: "Saves to {all} and {readlist}",
-		delivery: "Each email stays in your Inbox. Readplace saves its article links to All and checks them against all your saved readlist preferences.",
 		locked: {
 			note: "Readlist inbox emails are part of a paid plan.",
 		},

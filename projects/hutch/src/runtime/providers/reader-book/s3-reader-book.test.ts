@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { type GetObjectCommand, NoSuchKey, type PutObjectCommand } from "@aws-sdk/client-s3";
+import type { ReadingPlace } from "@packages/domain/article";
 import { bookTextHash, initS3ReaderBook, type ReaderBook } from "./s3-reader-book";
 
 const location = { bucket: "content", key: "sources/candidate.html" };
+const opening = { ...location, place: undefined };
 const indexKey = "sources/candidate.html.reader-v1/index.json";
 const pagesKey = "sources/candidate.html.reader-v1/pages.html";
 const textKey = "sources/candidate.html.reader-v1/text.txt";
@@ -37,7 +39,7 @@ describe("initS3ReaderBook", () => {
 		await writeBook({ ...location, book, text: undefined });
 		assert.deepEqual([...objects.keys()], [pagesKey, indexKey]);
 		assert.equal(objects.get(pagesKey)?.toString(), "猫📚éend");
-		assert.deepEqual(await readSection({ ...location, requested: 2 }), {
+		assert.deepEqual(await readSection({ ...opening, requested: 2 }), {
 			html: "📚é",
 			current: 2,
 			total: 3,
@@ -52,16 +54,30 @@ describe("initS3ReaderBook", () => {
 		const { writeBook, readSection } = inMemoryBucket();
 		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" }, text: undefined });
 		for (const requested of [undefined, 0, 1.5, 3]) {
-			const section = await readSection({ ...location, requested });
+			const section = await readSection({ ...opening, requested });
 			assert.equal(section?.current, 1);
 			assert.equal(section?.html, "start");
 		}
-		assert.equal((await readSection({ ...location, requested: 2 }))?.html, "end");
+		assert.equal((await readSection({ ...opening, requested: 2 }))?.html, "end");
+	});
+
+	it("opens the section a place names when none is asked for: its page in the same split, else its heading, else the first", async () => {
+		const { writeBook, readSection } = inMemoryBucket();
+		await writeBook({ ...location, book: { pages: ["one", "two", "three"], anchors: [["section-two", 2]], outlineHtml: "" }, text: undefined });
+		const place = { words: "Where the reader stopped", block: 1, within: 0 };
+		const openedAt = async (asked: { requested?: number; place: ReadingPlace }) =>
+			(await readSection({ ...location, requested: undefined, ...asked }))?.current;
+
+		assert.equal(await openedAt({ place: { ...place, part: 3, parts: 3, heading: "section-two" } }), 3);
+		assert.equal(await openedAt({ place: { ...place, part: 3, parts: 4, heading: "section-two" } }), 2);
+		assert.equal(await openedAt({ place: { ...place, part: 3, parts: 4, heading: "section-gone" } }), 1);
+		assert.equal(await openedAt({ place }), 1);
+		assert.equal(await openedAt({ requested: 1, place: { ...place, part: 3, parts: 3 } }), 1);
 	});
 
 	it("reports a miss if either the index or its pages are absent", async () => {
 		const { writeBook, readSection, objects } = inMemoryBucket();
-		const first = { ...location, requested: 1 };
+		const first = { ...opening, requested: 1 };
 		assert.equal(await readSection(first), undefined);
 		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" }, text: undefined });
 		objects.delete(pagesKey);
@@ -88,7 +104,7 @@ describe("initS3ReaderBook", () => {
 		await writeBook({ ...location, book, text });
 		assert.deepEqual([...objects.keys()], [pagesKey, textKey, indexKey]);
 		const index = { ranges: text.ranges, textHash: bookTextHash(text.text), canonical: { contentHash: "hash", candidateId: "candidate" } };
-		assert.deepEqual((await readSection({ ...location, requested: 2 }))?.text, index);
+		assert.deepEqual((await readSection({ ...opening, requested: 2 }))?.text, index);
 		assert.deepEqual(reads.map(({ input }) => input.Key), [indexKey, pagesKey]);
 		assert.deepEqual(await readText(location), { text: text.text, index });
 		assert.deepEqual(reads.map(({ input }) => [input.Key, input.Range]).slice(2), [[indexKey, undefined], [textKey, undefined]]);
@@ -102,14 +118,14 @@ describe("initS3ReaderBook", () => {
 		const { writeBook, readSection, readText, objects } = inMemoryBucket();
 		const book: ReaderBook = { pages: ["<p>One</p>", "<p>Two</p>"], anchors: [], outlineHtml: "" };
 		await writeBook({ ...location, book, text: undefined });
-		assert.equal((await readSection({ ...location, requested: 1 }))?.text, undefined);
+		assert.equal((await readSection({ ...opening, requested: 1 }))?.text, undefined);
 		assert.equal(await readText(location), undefined);
 		await writeBook({ ...location, book, text: { text: "One\nTwo", ranges: [{ start: 0, end: 3 }, { start: 4, end: 7 }], canonical: undefined } });
 		objects.set(textKey, Buffer.from("One\nTwo, edited"));
 		assert.equal(await readText(location), undefined);
 		const index = JSON.parse(String(objects.get(indexKey)));
 		objects.set(indexKey, Buffer.from(JSON.stringify({ ...index, text: { ...index.text, ranges: [[0, 3]] } })));
-		assert.equal((await readSection({ ...location, requested: 1 }))?.text, undefined);
+		assert.equal((await readSection({ ...opening, requested: 1 }))?.text, undefined);
 		assert.equal(await readText(location), undefined);
 		objects.clear();
 		assert.equal(await readText(location), undefined);
@@ -123,7 +139,7 @@ describe("initS3ReaderBook", () => {
 			},
 			put: async () => assert.fail("a read should not write to S3"),
 		});
-		await assert.rejects(readSection({ ...location, requested: 1 }), /SlowDown/);
+		await assert.rejects(readSection({ ...opening, requested: 1 }), /SlowDown/);
 	});
 
 	it("propagates text read failures", async () => {

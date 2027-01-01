@@ -19,6 +19,10 @@ const FIRST_ARTICLE_MENU = `${FIRST_ARTICLE_CARD} [data-test-inbox-article-menu]
 
 const NO_GEOMETRY = async (): Promise<void> => {};
 
+const EDIT_DELIVERY_POPOVER = '[id^="inbox-edit-delivery-"]:popover-open';
+const EDIT_DELIVERY_SAVE = `${EDIT_DELIVERY_POPOVER} [data-test-inbox-save-delivery]`;
+const EDIT_DELIVERY_CHOSEN = `${EDIT_DELIVERY_POPOVER} input[name="delivery"]:checked`;
+
 const WORK_READLIST = "work";
 
 interface SeedLink {
@@ -183,21 +187,56 @@ const emptyInbox: VisualCheckpoint = {
 	pinnedText: [],
 };
 
-const addressesPage: VisualCheckpoint = {
-	name: "inbox-addresses",
-	settled: async (page) => {
-		await expect(page.locator("[data-test-inbox-list]")).toHaveAttribute(
-			"data-test-inbox-addresses-state",
-			"list",
-		);
-		await copyableAddressReady(page);
-		await pinMintedAddress(page);
-	},
-	geometry: copyButtonSeatedInField,
-	target: "main",
-	capture: "element",
-	pinnedText: [],
-};
+async function addressesListed(page: Page): Promise<void> {
+	await expect(page.locator("[data-test-inbox-list]")).toHaveAttribute(
+		"data-test-inbox-addresses-state",
+		"list",
+	);
+	await copyableAddressReady(page);
+	await pinMintedAddress(page);
+}
+
+function addressesPage(name: string): VisualCheckpoint {
+	return {
+		name: `inbox-addresses-${name}`,
+		settled: addressesListed,
+		geometry: async (page) => {
+			await copyButtonSeatedInField(page);
+			await pageFitsTheViewport(page);
+		},
+		target: "main",
+		capture: "element",
+		pinnedText: [],
+	};
+}
+
+function editDeliveryDialog(name: string): VisualCheckpoint {
+	return {
+		name: `inbox-edit-delivery-${name}`,
+		settled: async (page) => {
+			await addressesListed(page);
+			await expect(page.locator(EDIT_DELIVERY_POPOVER)).toBeVisible();
+			await expect(page.locator(EDIT_DELIVERY_SAVE)).toBeFocused();
+		},
+		geometry: async (page) => {
+			await pageFitsTheViewport(page);
+			const dialog = await measuredBox(page, EDIT_DELIVERY_POPOVER);
+			const viewport = page.viewportSize();
+			assert.ok(viewport, "the visual checkpoint must have a fixed viewport");
+			assert.ok(
+				dialog.x >= 0 && dialog.x + dialog.width <= viewport.width,
+				`the dialog must fit inside the viewport's width, measured ${JSON.stringify(dialog)}`,
+			);
+			assert.ok(
+				dialog.y >= 0 && dialog.y + dialog.height <= viewport.height,
+				`the dialog must fit inside the viewport's height, measured ${JSON.stringify(dialog)}`,
+			);
+		},
+		target: "main",
+		capture: "page-from-top",
+		pinnedText: [],
+	};
+}
 
 const createdToast: VisualCheckpoint = {
 	name: "inbox-created-toast",
@@ -615,6 +654,15 @@ const countState = (state: NewsletterLinksCountState) => async (page: Page) => {
 	await expect(page.locator(NEWSLETTER_COUNT)).toHaveAttribute("data-newsletter-links-count", state);
 };
 
+async function seedAddressesSavingLinksAndIssues(page: Page): Promise<void> {
+	await page.request.post("/e2e/session");
+	await page.request.post("/e2e/seed-address", { data: { name: "e2e" } });
+	const created = await page.request.post("/newsletters/custom-emails/create", {
+		form: { name: "issues", delivery: "issue" },
+	});
+	assert.equal(created.status(), 200, await created.text());
+}
+
 test.describe("Inbox visual checkpoints", () => {
 	test.use({ timezoneId: "UTC" });
 
@@ -625,11 +673,17 @@ test.describe("Inbox visual checkpoints", () => {
 		await captureCheckpoint(page, emptyInbox);
 	});
 
-	test("captures the addresses page", async ({ page }) => {
-		await page.request.post("/e2e/session");
-		await page.request.post("/e2e/seed-address", { data: { name: "e2e" } });
-		await page.goto("/newsletters/custom-emails");
-		await captureCheckpoint(page, addressesPage);
+	test("captures the addresses page, then the dialog that changes what one saves", async ({ page }) => {
+		await seedAddressesSavingLinksAndIssues(page);
+		for (const layout of LAYOUTS) {
+			for (const theme of ["light", "dark"] as const) {
+				await useLayout(page, layout, theme);
+				await page.goto("/newsletters/custom-emails");
+				await captureCheckpoint(page, addressesPage(`${layout.name}-${theme}`));
+				await page.locator("[data-test-inbox-edit]").first().click();
+				await captureCheckpoint(page, editDeliveryDialog(`${layout.name}-${theme}`));
+			}
+		}
 	});
 
 	test("captures the created address toast", async ({ page }) => {
@@ -1108,5 +1162,37 @@ test.describe("Newsletter Links Removal confirm popup", () => {
 		await page.locator('[data-test-action="newsletter-links-confirm-cancel"]').click();
 		await expect(page.locator(NEWSLETTER_CONFIRM_POPOVER)).toHaveCount(0);
 		await expect(page.locator(NEWSLETTER_COUNT)).toHaveAttribute("data-newsletter-links-count", "counted");
+	});
+});
+
+test.describe("Edit what a custom email saves", () => {
+	test.use({ timezoneId: "UTC", hasTouch: true });
+
+	test("opens on the stored choice, drops a dismissed one and saves a picked one", async ({ page }) => {
+		await page.request.post("/e2e/session");
+		await page.request.post("/e2e/seed-address", { data: { name: "e2e" } });
+		await useLayout(page, DESKTOP_VIEWPORT, "light");
+		await page.goto("/newsletters/custom-emails");
+		const edit = page.locator("[data-test-inbox-edit]");
+		const both = page.locator(`${EDIT_DELIVERY_POPOVER} [data-test-email-delivery-option="both"]`);
+
+		for (const pointer of [page.mouse.click.bind(page.mouse), page.touchscreen.tap.bind(page.touchscreen)]) {
+			await edit.click();
+			await expect(page.locator(EDIT_DELIVERY_SAVE)).toBeFocused();
+			await expect(page.locator(EDIT_DELIVERY_CHOSEN)).toHaveValue("links");
+			await both.check();
+			await expect(page.locator(EDIT_DELIVERY_CHOSEN)).toHaveValue("both");
+			const point = await page.locator("[data-test-inbox-back]").evaluate(centreOfElement);
+			expect(point.hitsElement).toBe(false);
+			await pointer(point.x, point.y);
+			await expect(page.locator(EDIT_DELIVERY_POPOVER)).toHaveCount(0);
+			await expect(page).toHaveURL(/\/newsletters\/custom-emails/);
+		}
+
+		await edit.click();
+		await expect(page.locator(EDIT_DELIVERY_CHOSEN)).toHaveValue("links");
+		await both.check();
+		await page.locator(EDIT_DELIVERY_SAVE).click();
+		await expect(page.locator("[data-test-inbox-delivery]")).toHaveAttribute("data-test-inbox-delivery", "both");
 	});
 });

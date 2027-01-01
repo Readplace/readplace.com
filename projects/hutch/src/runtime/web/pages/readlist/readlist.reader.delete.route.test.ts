@@ -314,19 +314,21 @@ describe("Deleting an article from the owner reader", () => {
 			}
 		});
 
-		it("lists Share and Download in the menu ahead of Delete", async () => {
+		it("lists Text size, Share and Download in the menu ahead of Delete", async () => {
 			const harness = useApp(withCrawl(createDefaultTestAppFixture(TEST_APP_ORIGIN), { status: "ready" }));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
 
 			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
 
-			expect(Array.from(readerMenu(doc).children, (item) => item.getAttribute("data-test-menu-share-slot") !== null
+			expect(Array.from(readerMenu(doc).children, (item) => item.getAttribute("data-test-reader-text-size") !== null
+				? "text-size"
+				: item.getAttribute("data-test-menu-share-slot") !== null
 				? "share"
 				: item.id === "reader-menu-downloads-slot"
 					? "download"
 					: item.getAttribute("data-test-action") ?? item.querySelector("[data-test-action]")?.getAttribute("data-test-action"),
-			)).toEqual(["share", "download", "delete-fallback", "delete"]);
+			)).toEqual(["text-size", "share", "download", "delete-fallback", "delete"]);
 			expect(doc.querySelectorAll("#reader-share")).toHaveLength(1);
 		});
 	});

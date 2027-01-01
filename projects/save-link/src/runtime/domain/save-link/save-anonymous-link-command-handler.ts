@@ -134,6 +134,7 @@ export function initSaveAnonymousLinkCommandHandler(deps: {
 					url: detail.url,
 					saveAttemptId,
 					candidates: [result.candidate],
+					liveAttempt: { outcome: "body" },
 					extractedAt: deps.now().toISOString(),
 				});
 				logger.info("[SaveAnonymousLinkCommand] emitted TierContentExtractedEvent", {

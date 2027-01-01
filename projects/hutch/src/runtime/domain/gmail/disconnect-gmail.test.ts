@@ -214,6 +214,7 @@ describe("initDisconnectGmail", () => {
 			domain: "read.place",
 			name: AliasNameSchema.parse("reading"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		const readersFilter = { id: "f-reader", query: "from:(boss@work.com)", forwardTo: saveByEmail.address };
 		gmail.store.set("f-gateway", { id: "f-gateway", query: "from:(dan@tldr.tech)", forwardTo: harness.gateway });

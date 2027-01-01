@@ -35,7 +35,7 @@ const ARTICLE_HTML = `
 	<p>A second paragraph so the parser has more than the minimum word count to work with.</p>
 </article></body></html>`;
 
-function buildFixture(opts?: { summaryReady?: boolean }): TestAppFixture {
+function buildFixture(): TestAppFixture {
 	const crawlArticle = async () => ({
 		status: "fetched" as const,
 		html: ARTICLE_HTML,
@@ -58,16 +58,14 @@ function buildFixture(opts?: { summaryReady?: boolean }): TestAppFixture {
 		...base,
 		shared: { ...base.shared, now: () => FIXED_NOW },
 		parser: { parseArticle, crawlArticle },
-		summary: opts?.summaryReady
-			? {
-					...base.summary,
-					findGeneratedSummary: async ({ url, viewer }) => shownSummary({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url, viewer, ownerUserId: undefined, summary: {
-						status: "ready",
-						summary: "A concise summary.",
-						excerpt: "Lead line.",
-					} }),
-				}
-			: base.summary,
+		summary: {
+			...base.summary,
+			findGeneratedSummary: async ({ url, viewer }) => shownSummary({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url, viewer, ownerUserId: undefined, summary: {
+				status: "ready",
+				summary: "A concise summary.",
+				excerpt: "Lead line.",
+			} }),
+		},
 		events: {
 			...base.events,
 			publishLinkSaved: createFakePublishLinkSaved(applyParseResult),
@@ -113,7 +111,7 @@ async function settleRelated(fixture: TestAppFixture, userId: UserId, url: strin
 
 describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	it("links the card to a versioned reader URL", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-link";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -123,8 +121,8 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		assert.match(version, /^[0-9a-f]{16}$/);
 	});
 
-	it("caches a settled reader for 30 minutes when the requested version is current", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+	it("asks the server again for a settled reader whose version is current", async () => {
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-hit";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -134,13 +132,13 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		const response = await agent.get(`/queue/${articleId}/view?v=${version}`);
 
 		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(response.headers["cache-control"]).toBe("private, no-cache");
 		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie", "user-agent"]);
 		assert(response.headers.etag?.startsWith('W/"'), "the reader must carry a weak ETag");
 	});
 
 	it("shares one nonce-neutral ETag across two identical settled renders", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-stable";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -154,7 +152,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 
 	it("answers a revalidation of an unchanged reader with 304 and no body", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-304";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -170,11 +168,11 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		expect(revalidated.status).toBe(304);
 		expect(revalidated.text).toBe("");
 		expect(revalidated.headers.etag).toBe(etag);
-		expect(revalidated.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(revalidated.headers["cache-control"]).toBe("private, no-cache");
 	});
 
 	it("revalidates the permalink with no version", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-noversion";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -187,62 +185,12 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		expect(response.headers["cache-control"]).toBe("private, no-cache");
 	});
 
-	it("revalidates when the requested version is stale", async () => {
-		const fixture = buildFixture({ summaryReady: true });
-		const harness = useApp(fixture);
-		const url = "https://example.com/reader-cache-stale";
-		const { agent, userId } = await saveArticle(harness, url);
-		await settleRelated(fixture, userId, url);
 
-		const { articleId } = readerVersionFrom((await agent.get("/queue")).text);
-		const response = await agent.get(`/queue/${articleId}/view?v=0000000000000000`);
 
-		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, no-cache");
-	});
 
-	it("revalidates when the version is a repeated query parameter", async () => {
-		const fixture = buildFixture({ summaryReady: true });
-		const harness = useApp(fixture);
-		const url = "https://example.com/reader-cache-array";
-		const { agent, userId } = await saveArticle(harness, url);
-		await settleRelated(fixture, userId, url);
-
-		const { articleId, version } = readerVersionFrom((await agent.get("/queue")).text);
-		const response = await agent.get(`/queue/${articleId}/view?v=${version}&v=other`);
-
-		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, no-cache");
-	});
-
-	it("revalidates a reader whose row never asked for related saves, so an automatic save's reader is not browser-cached", async () => {
-		const fixture = buildFixture({ summaryReady: true });
-		const harness = useApp(fixture);
-		const url = "https://example.com/reader-cache-never-asked";
-		const { agent } = await saveArticle(harness, url);
-
-		const { articleId, version } = readerVersionFrom((await agent.get("/queue")).text);
-		const response = await agent.get(`/queue/${articleId}/view?v=${version}`);
-
-		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, no-cache");
-	});
-
-	it("revalidates a matching version while the summary is still loading", async () => {
-		const fixture = buildFixture();
-		const harness = useApp(fixture);
-		const url = "https://example.com/reader-cache-pending-summary";
-		const { agent } = await saveArticle(harness, url);
-
-		const { articleId, version } = readerVersionFrom((await agent.get("/queue")).text);
-		const response = await agent.get(`/queue/${articleId}/view?v=${version}`);
-
-		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, no-cache");
-	});
 
 	it("applies the same policy to the iOS chromeless render", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-ios";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -252,11 +200,11 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		const response = await agent.get(`/queue/${articleId}/view?platform=ios&v=${version}`);
 
 		expect(response.status).toBe(200);
-		expect(response.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(response.headers["cache-control"]).toBe("private, no-cache");
 	});
 
 	it("leaves Cookie out of Vary on the iOS chromeless render, so the app's cached copy still matches after it mints a new session cookie", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-ios-vary";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -270,7 +218,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 
 	it("answers a prefetch with the same policy and ETag as the open that follows it, so the prefetched copy is the one a real open would get", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-prefetch";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -281,13 +229,13 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		const opened = await agent.get(`/queue/${articleId}/view?v=${version}`);
 
 		expect(prefetched.status).toBe(200);
-		expect(prefetched.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(prefetched.headers["cache-control"]).toBe("private, no-cache");
 		assert(opened.headers.etag?.startsWith('W/"'), "the opened reader must carry a weak ETag");
 		expect(prefetched.headers.etag).toBe(opened.headers.etag);
 	});
 
 	it("mints a new ETag when the read/unread label changes even though the version is unchanged", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-status";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -306,7 +254,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 
 	it("tells the iOS reader which content version it rendered, the same one the card links to", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-ios-version";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -320,7 +268,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 
 	it("advertises each Siren article's content version, the same one the card links to and the iOS reader reports", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-siren-version";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -340,7 +288,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 
 	it("re-versions the card link, the iOS reader and the Siren entity when only the served body changes", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-served-body";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -391,7 +339,7 @@ describe("Reader view browser cache with highlights (GET /queue/:id/view)", () =
 	}
 
 	it("answers private, no-cache on the card's versioned link to a highlighted article", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-highlighted";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -406,7 +354,7 @@ describe("Reader view browser cache with highlights (GET /queue/:id/view)", () =
 	});
 
 	it("changes the version header on a create, an anchor revision bump and a delete", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-highlight-version";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -430,8 +378,8 @@ describe("Reader view browser cache with highlights (GET /queue/:id/view)", () =
 		expect([created === initial, bumped === created, deleted === bumped]).toEqual([false, false, false]);
 	});
 
-	it("keeps the 30-minute cache and the 304 for an article without highlights", async () => {
-		const fixture = buildFixture({ summaryReady: true });
+	it("answers 304 for an unchanged article without highlights", async () => {
+		const fixture = buildFixture();
 		const harness = useApp(fixture);
 		const url = "https://example.com/reader-cache-no-highlights";
 		const { agent, userId } = await saveArticle(harness, url);
@@ -443,9 +391,9 @@ describe("Reader view browser cache with highlights (GET /queue/:id/view)", () =
 		assert(etag, "the reader must carry an ETag");
 		const revalidated = await agent.get(readerPath({ articleId, version })).set("If-None-Match", etag);
 
-		expect(fresh.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(fresh.headers["cache-control"]).toBe("private, no-cache");
 		expect(fresh.headers[ARTICLE_VERSION_HEADER.toLowerCase()]).toBe(version);
 		expect(revalidated.status).toBe(304);
-		expect(revalidated.headers["cache-control"]).toBe("private, max-age=1800");
+		expect(revalidated.headers["cache-control"]).toBe("private, no-cache");
 	});
 });

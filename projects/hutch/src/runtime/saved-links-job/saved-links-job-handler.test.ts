@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { HighlightIdSchema, type Highlight, MinutesSchema, SavedLinksJobIdSchema } from "@packages/domain/article";
+import { HighlightIdSchema, type Highlight, MinutesSchema, ReaderArticleHashId, SavedLinksJobIdSchema } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import type { RunSavedLinksJobDetail } from "@packages/infra-components";
@@ -15,6 +15,8 @@ import type {
 	RestoreHeldLink,
 } from "@packages/provider-contracts/article-store";
 import { initInMemoryArticleStore, initInMemoryRemovedLinks } from "@packages/test-fixtures/providers/article-store";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
+import { initDeleteReadingPlaceUnlessSavedElsewhere } from "@packages/save-article";
 import { initInMemoryInboxEmail } from "@packages/test-fixtures/providers/inbox-email";
 import { emailIssueArticleUrl, emailIssueStoredKey, InboxAddressSchema, MessageIdSchema } from "@packages/domain/inbox";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
@@ -30,6 +32,7 @@ const CUTOFF = new Date("2026-12-01T00:00:00.000Z");
 const NOW = new Date("2026-12-02T00:00:00.000Z");
 const JOB = SavedLinksJobIdSchema.parse("2026-12-02T00:00:00.000Z#a");
 const WORK = ReadlistSlugSchema.parse("work");
+const PLACE = { words: "The paragraph the reader stopped at", block: 4, within: 30 };
 
 function highlightOf(storedKey: string): Highlight {
 	return {
@@ -98,6 +101,7 @@ function setup(overrides: {
 } = {}) {
 	const store = initInMemoryArticleStore();
 	const inbox = initInMemoryInboxEmail();
+	const readingPlaces = initInMemoryReadingPlaces();
 	const scheduledPurges: { userId: string; jobId: string; runStartedAt: Date }[] = [];
 	const listAllUserHighlights = async () => (overrides.highlighted ?? []).map(highlightOf);
 	const removedLinks = initInMemoryRemovedLinks({
@@ -129,6 +133,10 @@ function setup(overrides: {
 				forEachRemovableEmailPage: inbox.forEachRemovableEmailPage,
 				markEmailRemoved: inbox.markEmailRemoved,
 				scheduleRemovedIssuesPurge: async (params) => void scheduledPurges.push(params),
+				deleteReadingPlace: initDeleteReadingPlaceUnlessSavedElsewhere({
+					listUserSavesForUrl: store.listUserSavesForUrl,
+					deleteReadingPlace: readingPlaces.deleteReadingPlace,
+				}),
 				publishEvent,
 				now,
 			}),
@@ -195,7 +203,13 @@ function setup(overrides: {
 		}
 		return { userId: READER, receivedAtMessageId };
 	};
-	return { store, inbox, published, run, claim, receive, scheduledPurges };
+	const stopIn = async (url: string) => {
+		const article = await store.findArticleById(ReaderArticleHashId.from(url), READER);
+		assert(article, "a place is stored for an article the reader holds");
+		await readingPlaces.saveReadingPlace({ userId: READER, url: article.url, place: PLACE });
+	};
+	const placeIn = async (url: string) => (await readingPlaces.loadReadingPlaces(READER))(url);
+	return { store, inbox, published, run, claim, receive, scheduledPurges, stopIn, placeIn };
 }
 
 const dequeued = (published: { detailType: string; detail: unknown }[]) =>
@@ -373,6 +387,56 @@ describe("saved-links job: remove", () => {
 			{ url: "https://a.com/next", userId: READER },
 		]);
 		assert.deepEqual((await store.findSavedLinksJob({ userId: READER }))?.counts, { held: 2, "held-issue": 0 });
+	});
+
+	it("removing newsletter links deletes the reader's place in each link and issue it holds", async () => {
+		const { store, run, claim, receive, stopIn, placeIn } = setup();
+		await store.saveArticle(emailSave({ url: "https://a.com/held?edition=7&utm_source=tldr" }));
+		const issue = emailIssueArticleUrl(await receive({ id: "held", issue: "unread" }));
+		await stopIn("https://a.com/held?edition=7&utm_source=tldr");
+		await stopIn(issue);
+		await claim("remove");
+
+		await run({ detail: removeDetail() });
+
+		assert.deepEqual((await store.findSavedLinksJob({ userId: READER }))?.counts, { held: 1, "held-issue": 1 });
+		assert.equal(await placeIn("https://a.com/held?edition=7&utm_source=tldr"), undefined);
+		assert.equal(await placeIn(issue), undefined);
+	});
+
+	it("keeps the place in a link it skips", async () => {
+		const { store, run, claim, stopIn, placeIn } = setup({ highlighted: ["a.com/highlighted"] });
+		await store.saveArticle(emailSave({ url: "https://a.com/highlighted" }));
+		await stopIn("https://a.com/highlighted");
+		await claim("remove");
+
+		await run({ detail: removeDetail() });
+
+		assert.deepEqual(await placeIn("https://a.com/highlighted"), PLACE);
+	});
+
+	it("a resumed job keeps the place in a held link the reader has saved again", async () => {
+		const { store, run, claim, stopIn, placeIn } = setup();
+		const url = "https://a.com/earlier";
+		await store.saveArticle(emailSave({ url }));
+		await store.moveNewsletterLinkToHold({
+			userId: READER,
+			jobId: JOB,
+			storedKey: "a.com/earlier",
+			cutoff: CUTOFF,
+			senders: { kind: "all" },
+			readlists: [],
+			kind: "link",
+			now: NOW,
+		});
+		await store.saveArticle({ ...emailSave({ url, savedAt: NOW }), provenance: { kind: "web" }, saveTrigger: "manual" });
+		await stopIn(url);
+		await claim("remove");
+		await store.recordSavedLinksJobProgress({ userId: READER, jobId: JOB, counts: { held: 1 } });
+
+		await run({ detail: removeDetail() });
+
+		assert.deepEqual(await placeIn(url), PLACE);
 	});
 
 	it("runs a failed job again when it is redriven", async () => {

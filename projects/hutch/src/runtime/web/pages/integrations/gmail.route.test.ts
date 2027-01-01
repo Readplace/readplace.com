@@ -1364,13 +1364,13 @@ describe("Save a newsletter to a readlist", () => {
 	it("offers to save the issue itself for a newsletter not yet mapped, and keeps the reader's own choice", async () => {
 		const { agent } = await connectedAgent();
 		const deliveryOptions = (doc: Document) =>
-			Array.from(doc.querySelectorAll<HTMLInputElement>("[data-test-gmail-save-mapping] [data-test-gmail-delivery-option]"), (input) => [input.value, input.checked]);
+			Array.from(doc.querySelectorAll<HTMLInputElement>("[data-test-gmail-save-mapping] [data-test-email-delivery-option]"), (input) => [input.value, input.checked]);
 
 		const fresh = load((await agent.get(`${GMAIL}?sender=${encodeURIComponent(TLDR)}&readlist=default&add=1`)).text);
 		const chosen = load((await agent.get(`${GMAIL}?sender=${encodeURIComponent(TLDR)}&readlist=default&delivery=both&add=1`)).text);
 
 		expect(deliveryOptions(fresh)).toEqual([["issue", true], ["links", false], ["both", false]]);
-		expect(Array.from(fresh.querySelectorAll(".gmail__delivery-label"), (el) => el.textContent)).toEqual(["The issue itself", "The articles it links to", "Both"]);
+		expect(Array.from(fresh.querySelectorAll(".email-delivery-choice__label"), (el) => el.textContent)).toEqual(["The issue itself", "The articles it links to", "Both"]);
 		expect(deliveryOptions(chosen)).toEqual([["issue", false], ["links", false], ["both", true]]);
 		const form = chosen.querySelector("[data-test-gmail-save-mapping]");
 		assert(form);
@@ -1403,7 +1403,7 @@ describe("Save a newsletter to a readlist", () => {
 	it("moves a newsletter to another readlist, stops its import, and leaves a shared named inbox untouched", async () => {
 		const { agent, gmail, userId, createReadlist, seedJob, findJob } = await connectedAgent({ scope: READONLY_SCOPES });
 		await createReadlist({ slug: "tech", label: "Tech" });
-		const named = await gmail.addresses.createAddress({ userId, domain: "read.place", name: AliasNameSchema.parse("reading"), purpose: "user-alias" });
+		const named = await gmail.addresses.createAddress({ userId, domain: "read.place", name: AliasNameSchema.parse("reading"), purpose: "user-alias", deliveryMode: "links" });
 		await gmail.addresses.setAddressReadlist({ userId, address: named.address, readlist: TECH });
 		await gmail.bundle.gmailMappingStore.mapSenderToAddress({ userId, accountEmail: EMAIL, senderEmail: TLDR, mappedAddresses: [named.address], deliveryMode: "links" });
 		await gmail.bundle.gmailMappingStore.addSenderToFilter({ userId, accountEmail: EMAIL, senderEmail: TLDR });
@@ -1683,7 +1683,7 @@ describe("Save a newsletter to a readlist", () => {
 				expect(hint?.id).toBe("gmail-smart-matching-hint");
 				expect(hint?.textContent).toBe("Each Smart Readlist automatically adds what matches its preferences, even if you leave it unchecked here. Your choice under What to save decides whether it checks the issue, its linked articles or both.");
 				expect(picker.querySelector("summary")?.getAttribute("aria-describedby")).toBe(hint?.id);
-				expect(hint?.nextElementSibling?.hasAttribute("data-test-gmail-delivery")).toBe(true);
+				expect(hint?.nextElementSibling?.hasAttribute("data-test-email-delivery-choice")).toBe(true);
 			}
 		}
 
@@ -1805,7 +1805,7 @@ describe("Your newsletters", () => {
 		assert(selection, "the Edit popup must render the mapping form");
 		expect(hiddenFields(selection)).toMatchObject({ sender: TLDR, edit: "1" });
 
-		const checked = editing.querySelector<HTMLInputElement>("[data-test-gmail-save-mapping] [data-test-gmail-delivery-option]:checked");
+		const checked = editing.querySelector<HTMLInputElement>("[data-test-gmail-save-mapping] [data-test-email-delivery-option]:checked");
 		expect(checked?.value).toBe("links");
 	});
 

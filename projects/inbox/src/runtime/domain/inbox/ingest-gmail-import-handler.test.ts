@@ -843,6 +843,7 @@ describe("initIngestGmailImportHandler", () => {
 			domain: "read.place",
 			name: DEFAULT_INBOX_ALIAS,
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		const forwardedRow = `2026-09-20T07:31:00.000Z#<issue-42@tldr.tech>`;
 		const claimed = await identities.claim({

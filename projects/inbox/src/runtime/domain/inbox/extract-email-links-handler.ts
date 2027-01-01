@@ -8,6 +8,8 @@ import { extractUrls } from "@packages/domain/import-session";
 import {
 	capEmailLinks,
 	classifyEmailLink,
+	EMAIL_DELIVERY_FAN_OUT,
+	type EmailDeliveryMode,
 	type EmailImportCompletionStore,
 	type EmailOutputKey,
 	type EmailOutputSelection,
@@ -52,7 +54,6 @@ import type {
 	SQSEvent,
 } from "aws-lambda";
 import { collectEmailAnchors } from "./collect-email-anchors";
-import { resolveEmailFanOut } from "./email-fan-out";
 import type { FindSocialProfileRedirects } from "./find-social-profile-redirects";
 import { judgeForwardedEmailLinks } from "./judge-forwarded-email-links";
 import { LLM_SKIP_REASONS, type TriageEmailLinks } from "./triage-email-links";
@@ -149,6 +150,7 @@ export function initExtractEmailLinksHandler(deps: {
 		userId: UserId;
 		receivedAtMessageId: string;
 		inboxAddress: string;
+		deliveryMode: EmailDeliveryMode;
 	}) => Promise<void>;
 	findSubscriptionByUserId: FindSubscriptionByUserId;
 	findInboxAddress: InboxAddressStore["findByAddress"];
@@ -220,7 +222,7 @@ export function initExtractEmailLinksHandler(deps: {
 		const explicit = [...routes].map((readlist) => ({
 			readlist, label: definitions.find((definition) => definition.slug === readlist)?.label ?? "Deleted readlist",
 		}));
-		const fanOut = resolveEmailFanOut({ routing });
+		const fanOut = EMAIL_DELIVERY_FAN_OUT[routing.deliveryMode];
 		const articles: Map<ReadlistSlug, InboxArticleDestination> = new Map(
 			(fanOut.links ? explicit : []).map((destination) => [destination.readlist, destination]),
 		);
@@ -356,6 +358,7 @@ export function initExtractEmailLinksHandler(deps: {
 					if (truncated) truncatedLinkCount = extracted.totalFound;
 				}
 
+				const fanOut = EMAIL_DELIVERY_FAN_OUT[routing.deliveryMode];
 				const crawlCandidates = links.filter((link) => link.classification.action === "crawl");
 				const linkStatuses = new Map(cached?.links.map((link) => [link.ordinal, link.status]));
 				const canSubmit =
@@ -364,11 +367,11 @@ export function initExtractEmailLinksHandler(deps: {
 					? hasPaidFeatures(resolveEffectiveAccess(await findSubscriptionByUserId(userId), now()))
 					: undefined;
 				const savesHeld = paidFeatures === false;
-				const tracksImport = routing.kind === "gmail" && paidFeatures === true;
+				const tracksOutputs = paidFeatures === true && (routing.kind === "gmail" || fanOut.issue);
 				const completion = paidFeatures === true
 					? acceptedWork ?? await findCompletion(key)
 					: undefined;
-				const frozenSelection = tracksImport
+				const frozenSelection = tracksOutputs
 					? supplemental
 						? completion?.supplementalSelection
 						: start === 0 || completion?.selection?.nextLinkIndex !== start ? completion?.selection : undefined
@@ -428,7 +431,6 @@ export function initExtractEmailLinksHandler(deps: {
 					return existing.status;
 				};
 
-				const fanOut = resolveEmailFanOut({ routing });
 				const destinations = !supplemental && prior && !prior.extractionFailed
 					? { articles: prior.selectedReadlists ?? [], issue: prior.issueSave?.readlists ?? [] }
 					: canSubmit ? await destinationsFor(parsed.data, paidFeatures === true) : { articles: [], issue: [] };
@@ -482,6 +484,16 @@ export function initExtractEmailLinksHandler(deps: {
 					});
 				};
 				if (savesHeld && fanOut.issue) await publishHeldNoticeOnce();
+				const publishFirstInboxNoticeOnce = async () => {
+					if (routing.kind !== "inbox" || firstInboxNoticePublished) return;
+					firstInboxNoticePublished = true;
+					await publishFirstInboxEmailNotice({
+						userId,
+						receivedAtMessageId,
+						inboxAddress: recipientAddress,
+						deliveryMode: routing.deliveryMode,
+					});
+				};
 				const countStored = (status: EmailLinkStatus) => {
 					if (status === "skipped") skipped += 1;
 					else kept += 1;
@@ -562,19 +574,12 @@ export function initExtractEmailLinksHandler(deps: {
 					// row terminal, so a crash after the preview went out would make the
 					// retry's pending-gate skip a submit that never happened.
 					if (saveable && fanOut.links) {
-						if (!tracksImport) {
+						if (!tracksOutputs) {
 							const outputKey = linkOutputKey(ordinal);
 							if (!alreadySaved(outputKey)) {
 								await submitToAll({ url, emailOutput: { receivedAtMessageId, outputKey } });
 							}
-						}
-						if (routing.kind === "inbox" && !firstInboxNoticePublished) {
-							firstInboxNoticePublished = true;
-							await publishFirstInboxEmailNotice({
-								userId,
-								receivedAtMessageId,
-								inboxAddress: recipientAddress,
-							});
+							await publishFirstInboxNoticeOnce();
 						}
 					}
 					await publishCrawlPreview({
@@ -616,7 +621,7 @@ export function initExtractEmailLinksHandler(deps: {
 				const continues = truncated && !supplemental;
 				let selectedOutputs: EmailOutputSelection | undefined;
 				const dispatchOutputs = async () => {
-					if (!tracksImport) return;
+					if (!tracksOutputs) return;
 					const waitingForMatches = !supplemental && !fanOut.links && triagedLinks.length > 0 && selectedReadlists.length > 0;
 					const page: EmailOutputSelection = {
 						outputs: [
@@ -643,6 +648,7 @@ export function initExtractEmailLinksHandler(deps: {
 						assert(link, "a selected link's row is written before its selection");
 						await submitToAll({ url: link.url, emailOutput });
 					}
+					if (start === 0 && fanOut.issue) await publishFirstInboxNoticeOnce();
 				};
 				if (fanOut.links) await dispatchOutputs();
 

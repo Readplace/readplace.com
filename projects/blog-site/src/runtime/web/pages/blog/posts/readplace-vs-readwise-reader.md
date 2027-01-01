@@ -5,7 +5,7 @@ excerpt: "Readwise's full plan costs $119.88 a year and does more, so the questi
 tldr: "Readwise Reader ($119.88/year with Highlights) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube transcripts, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2026-12-27"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -26,7 +26,7 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 | **AI summaries** | Global TL;DR (included) | Ghostreader (inline AI, Q&A, more advanced) |
 | **Highlights** | One colour, a note on each, copied into Obsidian with the article | Full highlighting with sync to Obsidian, Notion, Logseq |
 | **RSS reader** | No | Yes, built in |
-| **Newsletter inbox** | A forwarding address per newsletter, article links saved. A Gmail sender can save the whole issue | Dedicated email address |
+| **Newsletter inbox** | A forwarding address per newsletter, saves the whole issue, its article links or both | Dedicated email address |
 | **PDFs** | Link, extension or iPhone share sheet, scans read by OCR | Upload, up to 500 MB |
 | **EPUB** | Download any web article as an EPUB, or upload your own, DRM-free, up to 200 MB | Upload EPUB books |
 | **Video** | With an account, upload an MP4 or M4V, up to 2 GB and 20 minutes a day, read as a timestamped transcript. No YouTube transcripts | YouTube with a highlightable transcript |
@@ -92,9 +92,9 @@ Readwise gives you a dedicated email address for newsletters. Subscribe to anyth
 
 Readplace takes a different route.
 
-On a paid plan, Readplace gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, and an account holds up to 25 of them. When an issue arrives, Readplace pulls out the article links, sets aside unsubscribe and confirm links without opening them, and saves the articles to your readlist with a summary. An address doesn't save the email itself. A newsletter [connected through Gmail](/blog/introducing-gmail-integration?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-introducing-gmail-integration) can, and each mapped sender saves the issue as one article, the articles it links to, or both. [How an issue gets sorted](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist).
+On a paid plan, Readplace gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, and an account holds up to 25 of them. Each address saves what you pick for it: the issue as one article, the articles it links to, or both. A saved issue opens in the reader with a Save button beside each article link. Pick the articles, and Readplace pulls them out of the issue, sets aside unsubscribe and confirm links without opening them, and saves the articles to your readlist with a summary. A newsletter [connected through Gmail](/blog/introducing-gmail-integration?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-introducing-gmail-integration) gets the same choice. [How an issue gets sorted](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist).
 
-So the split is narrower than it looks. Readwise keeps the whole issue. Readplace keeps the articles an issue points to, and through Gmail it can keep the whole issue too.
+So the split is narrower than it looks. Readwise keeps the whole issue. Readplace keeps the whole issue, the articles it points to, or both.
 
 ## Reader View
 

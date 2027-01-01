@@ -1,5 +1,6 @@
 import { renderEmailCardMessage } from "../email-card";
 import { emailReplyInvitation } from "../email-copy";
+import type { EmailDeliveryMode } from "@packages/domain/inbox";
 import type { SupportedLocale } from "@packages/translations/locale";
 import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
@@ -15,6 +16,7 @@ interface InboxFirstArrivalEmailParams {
 	founderAvatarUrl: string;
 	inboxAddress: string;
 	inboxUrl: string;
+	deliveryMode: EmailDeliveryMode;
 }
 
 interface InboxFirstArrivalEmailComponent {
@@ -30,7 +32,7 @@ export function InboxFirstArrivalEmail(
 			address: params.inboxAddress,
 			after: t("inboxFirstArrivalEmail.opening.after"),
 		};
-		const paragraph = t("inboxFirstArrivalEmail.paragraph");
+		const paragraph = t(`inboxFirstArrivalEmail.paragraph.${params.deliveryMode}`);
 		if (mediaType === "text/html") {
 			return renderEmailCardMessage({
 				titleHtml: t("inboxFirstArrivalEmail.title"),

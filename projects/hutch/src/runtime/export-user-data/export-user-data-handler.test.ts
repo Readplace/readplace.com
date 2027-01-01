@@ -5,6 +5,7 @@ import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { z } from "zod";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
+import { initInMemoryReadingPlaces } from "@packages/test-fixtures/providers/reading-places";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initInMemoryEngagementStarter } from "@packages/test-fixtures/providers/onboarding-signals";
 import { type Highlight, HighlightIdSchema, MinutesSchema, SavedLinksJobIdSchema } from "@packages/domain/article";
@@ -83,6 +84,7 @@ interface HandlerHarness {
 	handler: ReturnType<typeof initExportUserDataHandler>;
 	store: ReturnType<typeof initInMemoryArticleStore>;
 	highlights: ReturnType<typeof initInMemoryHighlights>;
+	readingPlaces: ReturnType<typeof initInMemoryReadingPlaces>;
 	engagement: ReturnType<typeof initInMemoryEngagementStarter>;
 }
 
@@ -105,6 +107,7 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 	const userId = await signUp(auth, READER_EMAIL);
 	const store = initInMemoryArticleStore();
 	const highlights = initInMemoryHighlights();
+	const readingPlaces = initInMemoryReadingPlaces();
 	const engagement = initInMemoryEngagementStarter({ library: store });
 	const uploadCalls: HandlerHarness["uploadCalls"] = [];
 	const objects: HandlerHarness["objects"] = new Map();
@@ -125,6 +128,7 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 		listReadlistDefinitions: store.listReadlistDefinitions,
 		findArticlesAcrossReadlists: store.findArticlesAcrossReadlists,
 		listAllUserHighlights: highlights.listAllUserHighlights,
+		loadReadingPlaces: readingPlaces.loadReadingPlaces,
 		readCanonicalSnapshot: store.readCanonicalSnapshot,
 		forEachHeldLinkPage: store.forEachHeldLinkPage,
 		findHeldLinkIdentities: store.findHeldLinkIdentities,
@@ -158,7 +162,7 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 		now: fixedNow,
 	});
 
-	return { userId, auth, uploadCalls, objects, emailCalls, publishedEvents, handler, store, highlights, engagement };
+	return { userId, auth, uploadCalls, objects, emailCalls, publishedEvents, handler, store, highlights, readingPlaces, engagement };
 }
 
 async function invokeHandler(
@@ -523,6 +527,37 @@ describe("initExportUserDataHandler", () => {
 			]);
 		});
 
+		it("exports the words of the reading place only on an article that has one", async () => {
+			const harness = await createHarness();
+			const { userId } = harness;
+			await saveArticle(harness, HIGHLIGHTED_URL);
+			await saveArticle(harness, "https://example.com/plain");
+			const created = await harness.highlights.createHighlight({
+				userId,
+				highlights: [aHighlight({
+					highlightId: HighlightIdSchema.parse("00000000-0000-4000-8000-000000000006"),
+					exact: "a passage",
+					orderKey: 1,
+				})],
+				replacedIds: [],
+			});
+			assert.equal(created.status, "created");
+			await harness.readingPlaces.saveReadingPlace({
+				userId,
+				url: HIGHLIGHTED_URL,
+				place: { words: "The paragraph the reader stopped at", block: 4, within: 30 },
+			});
+
+			await invokeHandler(harness, { userId, requestedAt: "2026-04-30T11:59:00.000Z" });
+
+			const body = ExportWithHighlightsSchema.parse(harness.uploadCalls[0].parsedBody);
+			expect(Object.fromEntries(body.articles.map((article) => [article.url, article.readingPlace]))).toEqual({
+				[HIGHLIGHTED_URL]: { words: "The paragraph the reader stopped at" },
+				"https://example.com/plain": undefined,
+			});
+			expect(body.articles.find((article) => article.url === HIGHLIGHTED_URL)?.highlights).toHaveLength(1);
+		});
+
 		it("writes no highlights key on an article without highlights", async () => {
 			const harness = await createHarness();
 			await saveArticle(harness, HIGHLIGHTED_URL);
@@ -702,6 +737,7 @@ describe("initExportUserDataHandler", () => {
 			listReadlistDefinitions: async () => [],
 			findArticlesAcrossReadlists,
 			listAllUserHighlights: async () => [],
+			loadReadingPlaces: async () => () => undefined,
 			readCanonicalSnapshot: async () => undefined,
 			forEachHeldLinkPage: async () => {},
 			findHeldLinkIdentities: async () => new Map(),

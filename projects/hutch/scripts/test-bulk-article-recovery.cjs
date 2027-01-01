@@ -24,10 +24,11 @@ const { initBulkExecution } = require("../dist/runtime/bulk-articles/dynamo-exec
 const { initBulkUploadRetention } = require("../dist/runtime/media-release/bulk-upload-retention");
 const { initHeldHighlights } = require("../dist/runtime/media-release/held-highlights");
 const { initScheduleHeldUpload } = require("../dist/runtime/media-release/schedule-held-upload");
-const { initDynamoDbSavedArticleStore, initDynamoDbPrivateItem, initDynamoDbReadlistDefinitions, initDynamoDbHighlights, initExhaustSavedBookmark, initClaimSavedBookmarkRecovery, canonicalRemovalKey, UNKNOWN_ORIGIN_FILTER } = require("@packages/article-store");
+const { initDynamoDbSavedArticleStore, initDynamoDbPrivateItem, initDynamoDbReadlistDefinitions, initDynamoDbHighlights, initDynamoDbReadingPlaces, initExhaustSavedBookmark, initClaimSavedBookmarkRecovery, canonicalRemovalKey, UNKNOWN_ORIGIN_FILTER } = require("@packages/article-store");
 const { ArticleResourceUniqueId } = require("@packages/article-resource-unique-id");
 const { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } = require("@packages/domain/readlist");
 const { Logger, noopLogger } = require("@packages/logger");
+const { initDeleteReadingPlaceUnlessSavedElsewhere } = require("@packages/save-article");
 
 async function main(endpoint) {
 	assert.match(endpoint, /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -69,7 +70,7 @@ async function main(endpoint) {
 			group: "test", roleArn: "scheduler", eventBusArn: "bus", now, publishEvent: async () => assert.fail("expected a future expiry") });
 		const highlights = initDynamoDbHighlights({ client, userArticlesTableName: saves });
 		const execute = initBulkExecution({
-			client, listArticleHighlights: highlights.listArticleHighlights, userArticlesTable: saves, articlesTable: articles, usersTable: users, findUserById: async () => user,
+			client, listArticleHighlights: highlights.listArticleHighlights, deleteReadingPlace: async () => {}, userArticlesTable: saves, articlesTable: articles, usersTable: users, findUserById: async () => user,
 			schedulePrivateRelease,
 			listUserSavesForUrl: async () => [], now, publishEvent: async (definition, detail) => {
 				if (failNotice) { failNotice = false; throw new Error("notification unavailable"); }
@@ -414,6 +415,7 @@ async function main(endpoint) {
 		assert.deepEqual(released, [privateItem], "an expired schedule cannot rediscover an erased owner");
 		await namedReadlistUploadScenarios({ client, saves, articles, store, savedStore, retention, released, schedules, owner: user.userId, snapshot, finish, put, get, now, setInstant: at => { instant = at; } });
 		await heldHighlightScenarios({ client, saves, articles, store, savedStore, highlights, retention, released, schedules, owner: user.userId, snapshot, finish, put, get, now, setInstant: at => { instant = at; } });
+		await readingPlaceScenarios({ client, saves, users, articles, store, savedStore, snapshot, put, get, now, schedulePrivateRelease, user });
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
 		await exercisePrivateBookmarks({ client, saves, articles, limits: await create("limits", ["pk"]), put, get, now });
 		await exerciseClosingReadlists({ client, saves, articles, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
@@ -781,6 +783,67 @@ async function heldHighlightScenarios({ client, saves, articles, store, savedSto
 	assert.deepEqual(await notes(picked), ["private note"]);
 }
 
+async function readingPlaceScenarios({ client, saves, users, articles, store, savedStore, snapshot, put, get, now, schedulePrivateRelease, user }) {
+	const places = initDynamoDbReadingPlaces({ client, userArticlesTableName: saves });
+	const deleteUnlessSaved = initDeleteReadingPlaceUnlessSavedElsewhere({ listUserSavesForUrl: savedStore.listUserSavesForUrl, deleteReadingPlace: places.deleteReadingPlace });
+	const dequeued = [];
+	let failDelete = false;
+	const execute = initBulkExecution({
+		client, userArticlesTable: saves, articlesTable: articles, usersTable: users, now, schedulePrivateRelease,
+		findUserById: async () => user, listUserSavesForUrl: savedStore.listUserSavesForUrl, listArticleHighlights: async () => [],
+		listReadlistDefinitions: async () => assert.fail("a bulk removal does not list the readlists"),
+		deleteReadingPlace: async article => {
+			if (failDelete) { failDelete = false; throw new Error("place delete unavailable"); }
+			await deleteUnlessSaved(article);
+		},
+		publishEvent: async (definition, detail) => { dequeued.push([definition.detailType, detail.url]); },
+	});
+	const place = { words: "The paragraph the reader stopped at", block: 4, within: 30 };
+	const placeIn = async url => (await places.loadReadingPlaces(user.userId))(url);
+	const seed = async (name, slugs = []) => {
+		const url = "https://example.org/place/" + name + "?edition=7&utm_source=letter";
+		const key = ArticleResourceUniqueId.parse(url).value;
+		await put(articles, { url: key, originalUrl: url, routeId: ReaderArticleHashId.from(url).value });
+		for (const partition of [user.userId, ...slugs.map(slug => user.userId + "#queue/" + slug)]) {
+			await put(saves, { userId: partition, url: key, savedAt: now().toISOString(), status: "unread" });
+		}
+		await places.saveReadingPlace({ userId: user.userId, url, place });
+		return { url, key };
+	};
+	const removal = async ({ url, key }) =>
+		snapshot({ kind: "remove" }, [{ url, key, version: articleVersion(await get(saves, { userId: user.userId, url: key })) }]);
+	const current = job => store.get(user.userId, job.id);
+	const step = async job => execute(await current(job), () => 100_000);
+	const finish = async job => {
+		for (let steps = 0; (await current(job)).state === "running"; steps++) {
+			assert(steps < 10);
+			await step(job);
+		}
+		assert.equal((await current(job)).completed, 1);
+	};
+
+	const last = await seed("last");
+	await finish(await removal(last));
+	assert.equal(await placeIn(last.url), undefined, "a bulk removal deletes the place with the last copy");
+	assert.deepEqual(dequeued, [["LinkDequeued", last.url]]);
+
+	const createdAt = now().toISOString();
+	await put(saves, { userId: user.userId, url: "readplace:queue-def/places-work", queueSlug: "places-work", queueLabel: "places-work", createdAt });
+	const filed = await seed("filed", ["places-work"]);
+	await finish(await removal(filed));
+	assert.deepEqual(await placeIn(filed.url), place, "a bulk removal keeps the place while another readlist holds the article");
+
+	const retried = await seed("retried");
+	const interrupted = await removal(retried);
+	failDelete = true;
+	await assert.rejects(step(interrupted), /place delete unavailable/);
+	assert.deepEqual(await placeIn(retried.url), place);
+	assert.equal(dequeued.length, 1, "the dequeue waits for the delete");
+	await finish(interrupted);
+	assert.equal(await placeIn(retried.url), undefined, "a delete that fails runs again on retry");
+	assert.deepEqual(dequeued.at(-1), ["LinkDequeued", retried.url]);
+}
+
 async function readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant, now }) {
 	const defs = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: saves });
 	const savedStore = initDynamoDbSavedArticleStore({ client, tableName: articles, userArticlesTableName: saves, logger: Logger.from(noopLogger), now });
@@ -811,6 +874,7 @@ async function readEverywhereScenarios({ client, saves, users, articles, store, 
 		findUserById: async userId => (await get(users, { email: owners.get(userId).email })),
 		listUserSavesForUrl: async () => assert.fail("a bulk read does not look up other saves"),
 		listArticleHighlights: async () => assert.fail("a bulk read does not look up highlights"),
+		deleteReadingPlace: async () => assert.fail("a bulk read deletes no reading place"),
 		publishEvent: async (definition, detail) => { sideEffects.push([definition.detailType, detail]); },
 		schedulePrivateRelease: async (...args) => { sideEffects.push(["private-release", args]); },
 		listReadlistDefinitions: async userId => {

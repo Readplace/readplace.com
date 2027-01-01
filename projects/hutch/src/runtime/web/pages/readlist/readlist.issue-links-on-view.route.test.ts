@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, shownSummary } from "@packages/domain/article";
+import { MinutesSchema } from "@packages/domain/article";
 import { EmailLinkOrdinalSchema, InboxAddressSchema, MessageIdSchema } from "@packages/domain/inbox";
-import { TEST_APP_ORIGIN, type TestAppFixture, createDefaultTestAppFixture } from "@packages/test-fixtures";
+import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { JSDOM } from "jsdom";
 import request from "supertest";
@@ -9,7 +9,6 @@ import { loginAgent, useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import { ARTICLE_VERSION_HEADER } from "../../shared/offline-reader/offline-cache";
 import { saveAccessTokenForClient } from "../../test-helpers/oauth-token";
-import { READER_MAX_AGE_SECONDS } from "./reader-cache-policy";
 
 const useApp = useTestServer();
 
@@ -20,7 +19,8 @@ function parse(html: string) {
 	return new JSDOM(html).window.document;
 }
 
-async function issueHarness(fixture: TestAppFixture = createDefaultTestAppFixture(TEST_APP_ORIGIN)) {
+async function issueHarness() {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const harness = useApp(fixture);
 	const agent = await loginAgent(harness.server, harness.auth);
 	const user = await fixture.auth.findUserByEmail("test@example.com");
@@ -199,14 +199,11 @@ describe("the issue links panel fragment", () => {
 });
 
 describe("the reader's cache follows the issue links", () => {
-	it("is not settled while the sweep is outstanding and changes its version when a link changes", async () => {
+	it("changes its version when a link changes", async () => {
 		const { agent, readerPath, putLink } = await issueHarness();
 		const first = await agent.get(readerPath).expect(200);
 		const version = first.headers[ARTICLE_VERSION_HEADER.toLowerCase()];
 		assert(typeof version === "string", "the reader reports its content version");
-
-		const outstanding = await agent.get(`${readerPath}?v=${version}`).expect(200);
-		expect(outstanding.headers["cache-control"]).toBe("private, no-cache");
 
 		await putLink("https://publisher.test/the-story");
 		const changed = await agent.get(readerPath).expect(200);
@@ -214,33 +211,14 @@ describe("the reader's cache follows the issue links", () => {
 	});
 });
 
-describe("the reader's cache for an owner no sweep can be admitted for", () => {
-	it("settles an issue with an unresolved link once the owner is on the free plan", async () => {
-		const base = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-		const { fixture, agent, userId, issueUrl, readerPath, published } = await issueHarness({
-			...base,
-			summary: {
-				...base.summary,
-				findGeneratedSummary: async ({ url, viewer }) =>
-					shownSummary({
-						generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
-						url,
-						viewer,
-						ownerUserId: undefined,
-						summary: { status: "ready", summary: "This week's links.", excerpt: "This week's links." },
-					}),
-			},
-		});
-		await fixture.relatedArticles.markRelatedArticlesSkipped({ userId, url: issueUrl, at: new Date() });
+describe("an issue opened by an owner no sweep can be admitted for", () => {
+	it("publishes no recrawl for an owner on the free plan", async () => {
+		const { fixture, agent, userId, readerPath, published } = await issueHarness();
 		await fixture.subscriptionProviders.upsertActive({ userId, subscriptionId: "sub_lapsed", customerId: "cus_lapsed" });
 		await fixture.subscriptionProviders.markCancelledByUserId({ userId });
-		const first = await agent.get(readerPath).expect(200);
-		const version = first.headers[ARTICLE_VERSION_HEADER.toLowerCase()];
-		assert(typeof version === "string", "the reader reports its content version");
 
-		const repeat = await agent.get(`${readerPath}?v=${version}`).expect(200);
+		await agent.get(readerPath).expect(200);
 
-		expect(repeat.headers["cache-control"]).toBe(`private, max-age=${READER_MAX_AGE_SECONDS}`);
 		expect(published()).toEqual([]);
 	});
 });

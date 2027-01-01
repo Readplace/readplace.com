@@ -2,7 +2,7 @@ import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/s
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readerScripts } from "../../shared/reader-nav-script";
-import type { ArticleBody, ArticleStatus, HighlightId, SavedArticle } from "@packages/domain/article";
+import type { ArticleBody, ArticleStatus, HighlightId, ReadingPlace, SavedArticle } from "@packages/domain/article";
 import { nextReadDismissalOf } from "@packages/domain/article";
 import type { ReaderFailedVariant } from "@packages/article-state-types";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -14,6 +14,7 @@ import type {
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
+import type { TextSize } from "@packages/domain/user";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderIllustration, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
@@ -84,6 +85,8 @@ import {
 	renderShareFallbacks,
 	renderSharePanelsOob,
 } from "../../shared/share-dialog/share-dialog.component";
+import { READING_PLACE_SCRIPT, renderReadingPlace } from "../../shared/article-body/reading-place/reading-place.component";
+import { TEXT_SIZE_SCRIPT, renderTextSizeRow } from "../../shared/article-body/reader-actions/text-size-row.component";
 import { renderReadlistCreate } from "../readlist/readlist-create.component";
 import { READLIST_CLIENT_SCRIPT } from "../readlist/readlist-name-form.component";
 import { renderFilingToast } from "../readlist/readlist-mutation-fragments";
@@ -101,6 +104,7 @@ import {
 import { READER_TOP_SCRIPT } from "./reader-top-script";
 import { type ArticleSharing, articleSharingFor } from "./article-sharing";
 import type { HighlightShareInput } from "../../shared/article-body/highlight-popover/highlight-popover.component";
+import { readerMainClass } from "./reader-main-class.component";
 import { READER_STYLES } from "./reader.styles";
 import type { EnclosureRead } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -309,6 +313,10 @@ export function ReaderPage(
 		deletion: ArticleDeletion;
 		enclosure: EnclosureRead;
 		offersListen?: boolean;
+		textSize: TextSize | undefined;
+		textSizeAction: string;
+		readingPlace: ReadingPlace | undefined;
+		readingPlaceAction: string;
 	},
 ): PageBody {
 	const articleId = article.id.value;
@@ -356,8 +364,9 @@ export function ReaderPage(
 			readlistPicker: picker,
 			...sharing,
 			menu: {
-				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
 				listen: options.offersListen ? { articleId } : undefined,
+				textSizeHtml: renderTextSizeRow({ action: options.textSizeAction, selected: options.textSize ?? "default" }),
+				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
 			},
 			bookPanel,
 		},
@@ -423,10 +432,11 @@ export function ReaderPage(
 		openNote,
 		oob: false,
 	});
+	const articleHtml = articleBodyHtml + renderReadingPlace({ action: options.readingPlaceAction, place: options.readingPlace });
 	const innerContent =
 		highlights.scope === undefined
-			? articleBodyHtml
-			: articleBodyHtml +
+			? articleHtml
+			: articleHtml +
 				renderHighlightToolbar({
 					scope: highlights.scope,
 					rowNoteOpen: openNote !== undefined,
@@ -503,6 +513,7 @@ export function ReaderPage(
 		illustrationHtml: renderIllustration("trash-can"),
 	});
 	const content = render(READER_TEMPLATE, {
+		mainClass: readerMainClass(options.textSize),
 		contentState: contentStateOf({ url: article.url, bookmark: article.bookmark, crawl: options.crawl, summary: options.summary }),
 		playerHtml: renderPlayer({ articleId, enclosure: options.enclosure }),
 		innerContent,
@@ -537,6 +548,7 @@ export function ReaderPage(
 			CAPTURE_FAILED_RELAY_SCRIPT +
 			CRAWL_ESTIMATE_SCRIPT +
 			READLIST_PICKER_SCRIPT +
+			TEXT_SIZE_SCRIPT +
 			READLIST_CLIENT_SCRIPT +
 			READER_EXIT_CONFIRM_SCRIPT +
 			(options.enclosure.kind === "absent" ? "" : PLAYER_SCRIPT) +
@@ -544,6 +556,7 @@ export function ReaderPage(
 			RAIL_SCROLL_SCRIPT +
 			READER_TOP_SCRIPT +
 			TABLE_OF_CONTENTS_SCRIPT +
+			READING_PLACE_SCRIPT +
 			HIGHLIGHT_TOOLBAR_SCRIPT,
 		),
 	};

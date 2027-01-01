@@ -26,7 +26,7 @@ export const TLDR_DISCLOSURE_STYLES = `
 		gap: 6px;
 		min-height: 24px;
 		font-family: var(--font-sans);
-		font-size: 1rem;
+		font-size: calc(1rem * var(--article-text-scale, 1));
 		font-weight: 600;
 		line-height: 1.5;
 		color: var(--foreground);
@@ -74,7 +74,7 @@ export const TLDR_DISCLOSURE_STYLES = `
 		grid-column: 1 / -1;
 		grid-row: 2;
 		font-family: var(--font-sans);
-		font-size: var(--text-md);
+		font-size: calc(var(--text-md) * var(--article-text-scale, 1));
 		font-weight: 400;
 		line-height: 1.5;
 		color: var(--foreground);
@@ -97,7 +97,7 @@ export const TLDR_DISCLOSURE_STYLES = `
 
 	.tldr-disclosure__text {
 		font-family: var(--font-sans);
-		font-size: 1rem;
+		font-size: calc(1rem * var(--article-text-scale, 1));
 		line-height: 1.5;
 		white-space: pre-wrap;
 		color: var(--foreground);
@@ -109,7 +109,7 @@ export const TLDR_DISCLOSURE_STYLES = `
 
 	.tldr-disclosure__body {
 		font-family: var(--font-sans);
-		font-size: 1rem;
+		font-size: calc(1rem * var(--article-text-scale, 1));
 		line-height: 1.5;
 		color: var(--foreground);
 		overflow-wrap: anywhere;

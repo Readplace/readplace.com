@@ -54,6 +54,7 @@ function setup(overrides: Partial<TestDependencies> = {}) {
 	const transitionAndPersist: TransitionAndPersist = jest.fn(async () => { events.push("commit"); });
 	const deps: TestDependencies = {
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		publishRenderCrawlCommand: jest.fn(async () => { events.push("render"); }),
 		readServedBody: async () => undefined,
 		listAvailableTierSources: async () => [source()],
 		selectMostCompleteContent: async () => ({ kind: "winner", candidateId: cid("tier-1"), reason: "Most complete" }),
@@ -983,16 +984,20 @@ describe("the post card fallback", () => {
 		expect(comparison.candidates.at(-1)).toMatchObject({ id: comparison.selectedCandidateId, kind: "live", httpStatus: 200, sourceUrl: CANONICAL_POST_URL, readable: true, fresh: true });
 	});
 
-	it("fails the recrawl as it does today when no card comes back", async () => {
-		const { work, deps, events } = setupPost({ fetchRedditPostCard: jest.fn(async () => undefined) });
+	it("asks for one render of the recrawled page when no card comes back", async () => {
+		const { work, deps, events } = setupPost({
+			loadArticle: async () => article({ url: POST_URL, crawl: { kind: "failed", reason: { kind: "parse-error", detail: "Challenge page" } } }),
+			fetchRedditPostCard: jest.fn(async () => undefined),
+		});
 
-		await work(postRequest);
+		await work({ ...postRequest, liveAttempt: { outcome: "body" } });
 
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: POST_URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Challenge page" }, saveAttemptId: postRequest.saveAttemptId }, selectionExpected: { snapshot: undefined } });
+		expect(deps.publishRenderCrawlCommand).toHaveBeenCalledWith({ url: POST_URL, saveAttemptId: postRequest.saveAttemptId, trigger: "recrawl", unsupportedReason: "judged-unreadable", finalUrl: POST_URL, userId: undefined, candidates: [{ id: "challenge-page", tier: "tier-1" }] });
+		expect(deps.transitionAndPersist).not.toHaveBeenCalled();
 		expect(deps.putTierSource).not.toHaveBeenCalled();
 		expect(deps.writeCanonicalContent).not.toHaveBeenCalled();
 		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "no-readable", selectionRule: "judge" });
-		expect(events).toEqual(["commit", "completion"]);
+		expect(events).toEqual(["render", "completion", "completion"]);
 	});
 
 	it("waits for the deferred comprehensive crawl before asking for a card", async () => {

@@ -193,6 +193,10 @@
       "types": "./dist/providers/highlights/index.d.ts",
       "default": "./dist/providers/highlights/index.js"
     },
+    "./providers/reading-places": {
+      "types": "./dist/providers/reading-places/index.d.ts",
+      "default": "./dist/providers/reading-places/index.js"
+    },
     "./providers/related-articles": {
       "types": "./dist/providers/related-articles/index.d.ts",
       "default": "./dist/providers/related-articles/index.js"
@@ -361,6 +365,9 @@
       ],
       "providers/highlights": [
         "./dist/providers/highlights/index.d.ts"
+      ],
+      "providers/reading-places": [
+        "./dist/providers/reading-places/index.d.ts"
       ],
       "providers/related-articles": [
         "./dist/providers/related-articles/index.d.ts"

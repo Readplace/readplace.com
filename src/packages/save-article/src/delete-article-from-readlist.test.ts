@@ -15,10 +15,12 @@ function makeDeps(overrides: Partial<DeleteArticleFromReadlistDependencies> = {}
 	deps: DeleteArticleFromReadlistDependencies;
 	dequeued: Array<{ url: string; userId: string }>;
 	highlightsDeleted: Array<{ url: string; userId: string }>;
+	placesDeleted: Array<{ url: string; userId: string }>;
 	deleteCalls: number;
 } {
 	const dequeued: Array<{ url: string; userId: string }> = [];
 	const highlightsDeleted: Array<{ url: string; userId: string }> = [];
+	const placesDeleted: Array<{ url: string; userId: string }> = [];
 	let deleteCalls = 0;
 	const deps: DeleteArticleFromReadlistDependencies = {
 		findArticleUrlById: async () => canonicalUrl,
@@ -32,12 +34,16 @@ function makeDeps(overrides: Partial<DeleteArticleFromReadlistDependencies> = {}
 		deleteArticleHighlights: async (params) => {
 			highlightsDeleted.push(params);
 		},
+		deleteReadingPlace: async (params) => {
+			placesDeleted.push(params);
+		},
 		...overrides,
 	};
 	return {
 		deps,
 		dequeued,
 		highlightsDeleted,
+		placesDeleted,
 		get deleteCalls() {
 			return deleteCalls;
 		},
@@ -72,9 +78,10 @@ describe("deleteArticleFromReadlist", () => {
 		expect(tracker.deleteCalls).toBe(0);
 		expect(tracker.dequeued).toEqual([]);
 		expect(tracker.highlightsDeleted).toEqual([]);
+		expect(tracker.placesDeleted).toEqual([]);
 	});
 
-	it("deletes the article's highlights with the URL its row was keyed by, after the row is gone", async () => {
+	it("deletes the article's highlights and reading place with the URL its row was keyed by, after the row is gone", async () => {
 		const order: string[] = [];
 		const tracker = makeDeps({
 			deleteArticle: async () => {
@@ -88,12 +95,17 @@ describe("deleteArticleFromReadlist", () => {
 				order.push("deleteArticleHighlights");
 				await tracker.deps.deleteArticleHighlights(params);
 			},
+			deleteReadingPlace: async (params) => {
+				order.push("deleteReadingPlace");
+				await tracker.deps.deleteReadingPlace(params);
+			},
 		};
 
 		await initDeleteArticleFromReadlist(deps)({ articleId, userId });
 
 		expect(tracker.highlightsDeleted).toEqual([{ url: canonicalUrl, userId }]);
-		expect(order).toEqual(["deleteArticle", "deleteArticleHighlights"]);
+		expect(tracker.placesDeleted).toEqual([{ url: canonicalUrl, userId }]);
+		expect(order).toEqual(["deleteArticle", "deleteArticleHighlights", "deleteReadingPlace"]);
 	});
 });
 
@@ -131,6 +143,7 @@ describe("deleteArticleFromAllReadlists", () => {
 		expect(order).toEqual([work, research, "default", "dequeued"]);
 		expect(tracker.dequeued).toEqual([{ userId, url: canonicalUrl }]);
 		expect(tracker.highlightsDeleted).toEqual([{ userId, url: canonicalUrl }]);
+		expect(tracker.placesDeleted).toEqual([{ userId, url: canonicalUrl }]);
 	});
 
 	it("retries the holdings that remain after a partial failure, even without a default save", async () => {
@@ -150,6 +163,7 @@ describe("deleteArticleFromAllReadlists", () => {
 		expect([...remaining]).toEqual([research]);
 		expect(tracker.dequeued).toEqual([]);
 		expect(tracker.highlightsDeleted).toEqual([]);
+		expect(tracker.placesDeleted).toEqual([]);
 
 		fail = false;
 		expect(await remove({ articleId, userId })).toBe(true);
@@ -157,6 +171,7 @@ describe("deleteArticleFromAllReadlists", () => {
 		expect(tracker.deleteCalls).toBe(0);
 		expect(tracker.dequeued).toEqual([{ userId, url: canonicalUrl }]);
 		expect(tracker.highlightsDeleted).toEqual([{ userId, url: canonicalUrl }]);
+		expect(tracker.placesDeleted).toEqual([{ userId, url: canonicalUrl }]);
 	});
 
 	it("can retry the final publish after every save has already gone", async () => {
@@ -185,5 +200,6 @@ describe("deleteArticleFromAllReadlists", () => {
 		expect(await remove({ articleId, userId })).toBe(false);
 		expect(tracker.dequeued).toEqual([{ userId, url: canonicalUrl }]);
 		expect(tracker.highlightsDeleted).toEqual([{ userId, url: canonicalUrl }]);
+		expect(tracker.placesDeleted).toEqual([{ userId, url: canonicalUrl }]);
 	});
 });

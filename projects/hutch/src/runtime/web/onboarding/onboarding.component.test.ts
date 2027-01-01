@@ -285,7 +285,7 @@ describe("OnboardingChecklist", () => {
 		const description = emailStep.querySelector(".setup-guide__description");
 		assert(description, "the email step must explain its action");
 		expect(description.textContent).toBe(
-			"Your account has its own custom email. Subscribe to a newsletter with it, or forward any email with links in it, and the links are saved here for you to read.",
+			"Your account has its own custom email. Subscribe to a newsletter with it, or forward any email to it, and Readplace saves the email, the articles it links to or both, whichever you choose.",
 		);
 		expect(actionForm(emailStep, "see-inbox-address").querySelector("button")?.textContent).toBe("See your custom email");
 	});

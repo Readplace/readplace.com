@@ -57,7 +57,7 @@ import { unwrappedPreProcessors, withUnwrapPreprocessing } from "./web/unwrap-pr
 import { isStaticAssetRequestPath } from "./web/static-asset-paths";
 import { type AnalyticsEvent, createAnalyticsMiddleware } from "@packages/web-analytics";
 import { createViewerIdentityMiddleware } from "@packages/viewer-identity";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type {
 	SubscriptionLogEvent,
@@ -215,6 +215,7 @@ function flattenFixtureToAppDependencies(
 		findHomeReadlist: fixture.auth.findHomeReadlist,
 		setHomeReadlist: fixture.auth.setHomeReadlist,
 		setUserAppearance: fixture.auth.setUserAppearance,
+		setUserTextSize: fixture.auth.setUserTextSize,
 		setUserLocale: fixture.auth.setUserLocale,
 		recordSystemLocale: fixture.auth.recordSystemLocale,
 		recordMainlandChinaSeen: fixture.auth.recordMainlandChinaSeen,
@@ -259,6 +260,9 @@ function flattenFixtureToAppDependencies(
 		createHighlight: fixture.highlights.createHighlight,
 		deleteHighlight: fixture.highlights.deleteHighlight,
 		updateHighlightNote: fixture.highlights.updateHighlightNote,
+		saveReadingPlace: fixture.readingPlaces.saveReadingPlace,
+		findReadingPlace: fixture.readingPlaces.findReadingPlace,
+		deleteReadingPlace: fixture.readingPlaces.deleteReadingPlace,
 		assignSavedArticleToReadlist: fixture.articleStore.assignSavedArticleToReadlist,
 		saveReadlistArticle: fixture.articleStore.saveReadlistArticle,
 		moveReadlistArticles: fixture.articleStore.moveReadlistArticles,
@@ -317,7 +321,6 @@ function flattenFixtureToAppDependencies(
 			now: fixture.shared.now,
 		}),
 		findIssueLinkSweep: fixture.inboxEmail.inboxEmailStore.findLinkSweep,
-		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: fixture.subscriptionProviders.findByUserId, now: fixture.shared.now })),
 		publishRecrawlLinkInitiated: fixture.events.publishRecrawlLinkInitiated,
 		publishRemoveMyContent: fixture.events.publishRemoveMyContent,
 		publishSaveAnonymousLink: fixture.events.publishSaveAnonymousLink,
@@ -424,6 +427,7 @@ function flattenFixtureToAppDependencies(
 					domain: fixture.inboxAddress.inboxAddressDomain,
 					name: DEFAULT_INBOX_ALIAS,
 					purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+					deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 				})
 				.then(() => undefined),
 		listInboxAddresses: fixture.inboxAddress.inboxAddressStore.listAddressesByUserId,
@@ -433,6 +437,7 @@ function flattenFixtureToAppDependencies(
 				...input,
 				domain: fixture.inboxAddress.inboxAddressDomain,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			}),
 		clearReadlistFromAddresses: fixture.inboxAddress.inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: fixture.inboxEmail.inboxEmailStore.listReceivedSenders,

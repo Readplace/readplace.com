@@ -114,6 +114,7 @@ function pageOptions(overrides: Partial<ReadlistPageOptions> = {}): ReadlistPage
 		unreadCheck: undefined,
 		query: {},
 		minutesHtml: "",
+		textSize: undefined,
 		...overrides,
 	};
 }

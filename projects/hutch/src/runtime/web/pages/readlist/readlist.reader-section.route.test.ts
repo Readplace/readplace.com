@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { MinutesSchema, ReaderArticleHashId } from "@packages/domain/article";
+import { MinutesSchema, ReaderArticleHashId, type ReadingPlace } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { articleBody, TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -8,9 +8,11 @@ import { BROWSER_REQUEST_HEADERS, loginAgent, useTestServer } from "../../../tes
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../../shared/article-body/reader-slot/section-pages";
 
 const useApp = useTestServer();
+const SMALL_THRESHOLD_BYTES = 600;
+const useSmallThreshold = useTestServer({ readerSectionThresholdBytes: SMALL_THRESHOLD_BYTES });
 const useBook = useTestServer({
-	readBookSection: async ({ requested }) => {
-		const current = requested === 2 ? 2 : 1;
+	readBookSection: async ({ requested, place }) => {
+		const current = (requested ?? place?.part) === 2 ? 2 : 1;
 		const html = `<h2 id="section-${current}">Indexed ${current}</h2><p>Page ${current}</p>`;
 		return {
 			content: articleBody(html),
@@ -23,10 +25,12 @@ const useBook = useTestServer({
 type Harness = ReturnType<typeof useApp>;
 
 const LONG_BODY = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p>${"word ".repeat(Math.ceil(READER_SECTION_PAGE_THRESHOLD_BYTES / 5))}</p>`;
+const LONG_BODY_OF_FEW_WORDS = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p><a href="https://example.com/${"a".repeat(SMALL_THRESHOLD_BYTES)}">Three</a></p>`;
 const SHORT_BODY = "<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p>";
 
-async function ownerWith(input: { body: string; readlist?: string; pending?: boolean; book?: boolean }) {
-	const harness = (input.book ? useBook : useApp)(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+async function ownerWith(input: { body: string; readlist?: string; pending?: boolean; book?: boolean; smallThreshold?: boolean }) {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const harness = (input.book ? useBook : input.smallThreshold ? useSmallThreshold : useApp)(fixture);
 	const agent = await loginAgent(harness.server, harness.auth);
 	const user = await harness.auth.findUserByEmail("test@example.com");
 	assert(user, "the logged-in user must exist");
@@ -38,7 +42,12 @@ async function ownerWith(input: { body: string; readlist?: string; pending?: boo
 	} else {
 		await harness.articleCrawl.markCrawlReady({ url });
 	}
-	return { agent, id: ReaderArticleHashId.from(url).value,
+	const id = ReaderArticleHashId.from(url).value;
+	const savePlace = async (place: ReadingPlace) => {
+		await agent.post(`/queue/${id}/place`).type("form").send(place).expect(204);
+	};
+	const startSummary = () => fixture.summary.markSummaryPending({ url });
+	return { agent, id, savePlace, startSummary,
 		findArticle: () => harness.articleStore.findArticleById(ReaderArticleHashId.from(url), user.userId), markReady: () => harness.articleCrawl.markCrawlReady({ url }) };
 }
 
@@ -119,6 +128,76 @@ describe("Owner reader sections (GET /queue/:id/view?section=N)", () => {
 			`outerHTML:#${doc.querySelector("[data-test-section-pager]")?.id}`,
 		);
 		expect((await findArticle())?.viewedAt).toBeUndefined();
+	});
+
+	const PLACE: ReadingPlace = { words: "Where the reader stopped", block: 1, within: 0 };
+	const sectionIn = (address: string | null | undefined) => new URL(String(address), TEST_APP_ORIGIN).searchParams.get("section");
+
+	it.each([
+		{ surface: "the web reader", query: "", book: true, chapters: ["Indexed 2"], place: { part: 2, parts: 2 } },
+		{ surface: "the app reader of a book without prepared pages", query: "?platform=ios", book: false, chapters: ["Chapter 2"], place: { part: 2, parts: 3 } },
+		{ surface: "the app reader by the heading, once the pages changed", query: "?platform=ios", book: false, chapters: ["Chapter 2"], place: { heading: "section-chapter-2", part: 1, parts: 9 } },
+	])("opens a book at the stored page in $surface", async ({ query, book, chapters, place }) => {
+		const { agent, id, savePlace, startSummary } = await ownerWith({ body: LONG_BODY, book });
+		await savePlace({ ...PLACE, ...place });
+		await startSummary();
+
+		const doc = parse((await agent.get(`/queue/${id}/view${query}`).expect(200)).text);
+
+		expect(chapterHeadings(doc)).toEqual(chapters);
+		expect(sectionIn(doc.querySelector("[data-test-highlight-create-form]")?.getAttribute("action"))).toBe("2");
+		const polls = Array.from(doc.querySelectorAll("[hx-get*='/summary']"), (slot) => sectionIn(slot.getAttribute("hx-get")));
+		expect(polls).toEqual(["2"]);
+	});
+
+	it.each([
+		{ title: "opens page 1 for a place without the page fields", query: "", place: {} },
+		{ title: "?section=1 beats the place", query: "?section=1", place: { part: 2, parts: 3 } },
+		{ title: "a note in the address beats the place", query: "?note=1", place: { part: 2, parts: 3 } },
+		{ title: "a time in the address beats the place", query: "?t=90", place: { part: 2, parts: 3 } },
+	])("$title", async ({ query, place }) => {
+		for (const book of [true, false]) {
+			const { agent, id, savePlace } = await ownerWith({ body: LONG_BODY, book });
+			await savePlace({ ...PLACE, ...place });
+
+			const doc = parse((await agent.get(`/queue/${id}/view${query}`).expect(200)).text);
+
+			expect(doc.querySelector("[data-test-section-pager]")?.getAttribute("data-section-current")).toBe("1");
+		}
+	});
+
+	it("marks a highlight on the stored page of a book without prepared pages", async () => {
+		const { agent, id, savePlace } = await ownerWith({ body: LONG_BODY_OF_FEW_WORDS, smallThreshold: true });
+		const second = parse((await agent.get(`/queue/${id}/view?section=2`).expect(200)).text);
+		const action = second.querySelector("[data-test-highlight-create-form]")?.getAttribute("action");
+		assert(action, "the page offers the highlight form");
+		const start = "Chapter 2 ".length;
+		const created = await agent.post(action).type("form").send({ exact: "Two", start: String(start), end: String(start + 3), origin: "mouse" });
+		expect(created.status).toBe(303);
+		await savePlace({ ...PLACE, part: 2, parts: 3 });
+
+		const doc = parse((await agent.get(`/queue/${id}/view`).expect(200)).text);
+
+		expect(chapterHeadings(doc)).toEqual(["Chapter 2"]);
+		expect(Array.from(doc.querySelectorAll("mark.article-highlight"), (mark) => mark.textContent)).toEqual(["Two"]);
+	});
+
+	it("opens an article that lost its text, whatever page its place names", async () => {
+		const { agent, id, savePlace } = await ownerWith({ body: "" });
+		await savePlace({ ...PLACE, part: 2, parts: 3 });
+
+		const doc = parse((await agent.get(`/queue/${id}/view`).expect(200)).text);
+
+		expect(doc.querySelector("[data-test-reading-place] input[name='words']")?.getAttribute("value")).toBe(PLACE.words);
+	});
+
+	it("opens a short article whole, whatever page its place names", async () => {
+		const { agent, id, savePlace } = await ownerWith({ body: SHORT_BODY });
+		await savePlace({ ...PLACE, part: 2, parts: 3 });
+
+		const doc = parse((await agent.get(`/queue/${id}/view`).expect(200)).text);
+
+		expect(chapterHeadings(doc)).toEqual(["Chapter 1", "Chapter 2"]);
 	});
 
 	it("leaves the link in place on a stale or unavailable continuation", async () => {
