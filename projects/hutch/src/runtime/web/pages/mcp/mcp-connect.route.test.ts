@@ -93,7 +93,7 @@ describe("GET /mcp (browser connection guide)", () => {
 		);
 	});
 
-	it("groups the reading-status and highlight tools with what the assistant does, leaving deleting app-only", async () => {
+	it("groups the readlist and highlight tools with what the assistant does, leaving deleting app-only", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/mcp").set("Accept", "text/html");
 		const doc = load(response.text);
@@ -108,8 +108,7 @@ describe("GET /mcp (browser connection guide)", () => {
 			expect.arrayContaining([
 				"save_links",
 				"find_quotes",
-				"mark_as_read",
-				"mark_as_unread",
+				"create_readlist",
 				"list_highlights",
 				"create_highlight",
 			]),

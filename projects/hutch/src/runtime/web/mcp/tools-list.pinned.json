@@ -67,7 +67,7 @@
       {
         "name": "list_readlists",
         "title": "List the user's readlists",
-        "description": "List the user's Readplace readlists. Each entry carries an opaque `id` and the `name` the user gave it, and the first is All, the built-in readlist that receives every save. An article removed from All can still belong to another readlist. Pass an `id` to list_readlist_articles to list only that readlist, to save_link to file a new save into it, or to add_to_readlist to file an article that is already saved. Read the id from here rather than deriving one from a name.",
+        "description": "List the user's Readplace readlists. Each entry carries an opaque `id` and the `name` the user gave it, and the first is All, the built-in readlist that receives every save. An article removed from All can still belong to another readlist. Pass an `id` to list_readlist_articles to list only that readlist, or to save_link to file a new save into it. Read the id from here rather than deriving one from a name.",
         "inputSchema": {
           "type": "object",
           "properties": {},
@@ -228,86 +228,6 @@
           },
           "required": [
             "name"
-          ],
-          "additionalProperties": false
-        },
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      {
-        "name": "add_to_readlist",
-        "title": "Add a saved article to a readlist",
-        "description": "File one already-saved article into one of the user's readlists, looked up by the id from a list_readlist_articles result. Pass either `readlist` — an id from list_readlists — or `create_name`, a name to file it under, which is created when no readlist carries it yet and reused when one does. Pass exactly one of the two. The article stays everywhere it already is; this adds it, it does not move it. Saved-article results expose `url` for the user's private Readplace reader. Always link `url` when showing or recommending an article.",
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string",
-              "description": "The article's id from a list_readlist_articles result (a 32-character hex string)."
-            },
-            "readlist": {
-              "type": "string",
-              "description": "A readlist id from a list_readlists result. Pass exactly one of readlist or create_name."
-            },
-            "create_name": {
-              "type": "string",
-              "description": "A readlist name to file under, 1–24 characters after trimming, created when no readlist carries it. Pass exactly one of readlist or create_name."
-            }
-          },
-          "required": [
-            "id"
-          ],
-          "additionalProperties": false
-        },
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      {
-        "name": "mark_as_read",
-        "title": "Mark a saved article read",
-        "description": "Mark one saved article read in the user's Readplace readlist, looked up by the id from a list_readlist_articles result. The article stays in the readlist and leaves the unread list. An article the user filed into more than one readlist is marked read in every one of them, not just the first. Marking an already-read article read again changes nothing. Do this when the user has read the piece or asks you to — a summary you produced is not the same as the user reading it. Saved-article results expose `url` for the user's private Readplace reader. Always link `url` when showing or recommending an article.",
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string",
-              "description": "The article's id from a list_readlist_articles result (a 32-character hex string)."
-            }
-          },
-          "required": [
-            "id"
-          ],
-          "additionalProperties": false
-        },
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      {
-        "name": "mark_as_unread",
-        "title": "Mark a saved article unread",
-        "description": "Mark one saved article unread in the user's Readplace readlist, looked up by the id from a list_readlist_articles result. It returns to the unread list and its read date is cleared, in every readlist the user filed it into. This is the undo for mark_as_read. Saved-article results expose `url` for the user's private Readplace reader. Always link `url` when showing or recommending an article.",
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string",
-              "description": "The article's id from a list_readlist_articles result (a 32-character hex string)."
-            }
-          },
-          "required": [
-            "id"
           ],
           "additionalProperties": false
         },

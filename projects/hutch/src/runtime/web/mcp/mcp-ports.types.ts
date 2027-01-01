@@ -106,29 +106,6 @@ export type ArticleContentResult =
 	| { readonly status: "not_an_article" }
 	| { readonly status: "not_found" };
 
-export interface RelatedArticleResult {
-	readonly id: string;
-	readonly title: string;
-	readonly siteName: string;
-	readonly reason: string;
-	readonly status: ArticleStatus;
-	readonly savedAt: string;
-	readonly readAt?: string;
-}
-
-export interface RelatedArticleOutput extends RelatedArticleResult {
-	readonly url: string;
-}
-
-export type ArticleRelatedResult =
-	| { readonly status: "not_found" }
-	| { readonly status: "pending" }
-	| { readonly status: "skipped" }
-	| {
-			readonly status: "ready";
-			readonly articles: readonly RelatedArticleResult[];
-		};
-
 export type ArticleSummaryResult =
 	| { readonly status: "not_found" }
 	| { readonly status: "not_an_article" }
@@ -264,11 +241,6 @@ export interface McpServerDeps {
 		id: string;
 		generatedContent: GeneratedContentAccess;
 	}) => Promise<ArticleSummaryResult>;
-	getRelatedArticles: (params: {
-		userId: AuthenticatedUserId;
-		id: string;
-		generatedContent: GeneratedContentAccess;
-	}) => Promise<ArticleRelatedResult>;
 	markAsRead: (params: {
 		userId: AuthenticatedUserId;
 		id: string;

@@ -271,7 +271,7 @@ describe("GET /newsletters", () => {
 		assert(row, "the AI assistant row must render");
 		expect(row.querySelector(".integrations__name")?.textContent).toBe("AI assistant");
 		expect(row.querySelector(".integrations__description")?.textContent).toBe(
-			"Let ChatGPT, Gemini, or Claude save links, mark articles read, and file them into readlists for you.",
+			"Let ChatGPT, Gemini, or Claude save links into your readlists and read your saved articles back to you.",
 		);
 		const status = row.querySelector("[data-test-integration-status]");
 		assert(status, "the AI assistant row must carry a status");
@@ -303,7 +303,7 @@ describe("GET /newsletters", () => {
 		expect(back.getAttribute("href")).toBe("/newsletters?utm_source=mcp-connect&utm_medium=internal&utm_content=back-to-connectors");
 		const capabilities = guideDoc.querySelector('[data-test-section="capabilities"]');
 		assert(capabilities, "the guide lists what an assistant can do");
-		for (const tool of ["mark_as_read", "add_to_readlist", "create_readlist"]) {
+		for (const tool of ["save_link", "get_article_content", "create_readlist"]) {
 			expect(capabilities.textContent).toContain(tool);
 		}
 		expect(harness.analytics.events.filter((event) => event.event === "click")).toEqual([

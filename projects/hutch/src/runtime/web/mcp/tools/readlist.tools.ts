@@ -16,7 +16,7 @@ import {
 	AddToReadlistArgs,
 	CreateReadlistArgs,
 	CREATE_READLIST_TOOL,
-	ADD_TO_READLIST_TOOL,
+	ADD_TO_READLIST_LEGACY_NAME,
 	LIST_READLISTS_TOOL,
 	LIST_READLIST_ARTICLES_TOOL,
 	ListReadlistArticlesArgs,
@@ -257,7 +257,7 @@ export function initReadlistTools(
 			switch (result.status) {
 				case "created":
 					return data(
-						`Created readlist "${result.readlist.name}". Its id is ${result.readlist.id} — pass that to add_to_readlist, save_link, or list_readlist_articles.`,
+						`Created readlist "${result.readlist.name}". Its id is ${result.readlist.id} — pass that to save_link or list_readlist_articles.`,
 						result,
 					);
 				case "exists":
@@ -336,7 +336,7 @@ export function initReadlistTools(
 			}
 		} catch (error) {
 			return unexpectedFailure(
-				ADD_TO_READLIST_TOOL.name,
+				ADD_TO_READLIST_LEGACY_NAME,
 				error,
 				"add the article to the readlist",
 			);

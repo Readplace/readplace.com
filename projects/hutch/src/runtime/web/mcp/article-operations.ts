@@ -17,11 +17,7 @@ import type {
 	FindGeneratedSummary,
 	GeneratedSummary,
 } from "@packages/provider-contracts/article-summary";
-import type {
-	FindRelatedArticles,
-	RelatedArticles,
-} from "@packages/provider-contracts/related-articles";
-import type { ArticleRelatedResult, ArticleStatusResult, ArticleSummaryResult, McpArticle, McpReadlist, McpServerDeps } from "./mcp-ports.types";
+import type { ArticleStatusResult, ArticleSummaryResult, McpArticle, McpReadlist, McpServerDeps } from "./mcp-ports.types";
 
 import { displayableReadTime } from "../shared/displayable-read-time";
 import type { ResolveOwnedArticle } from "./article-lookup";
@@ -39,7 +35,6 @@ interface McpArticleOperationDeps {
 	readArticleContent: ReadArticleContent;
 	findArticleCrawlStatus: FindArticleCrawlStatus;
 	findGeneratedSummary: FindGeneratedSummary;
-	findRelatedArticles: FindRelatedArticles;
 	updateArticleStatusAcrossReadlists: UpdateArticleStatusAcrossReadlists;
 }
 
@@ -100,30 +95,6 @@ export function toSummaryResult(
 	}
 }
 
-function toRelatedResult(related: RelatedArticles): ArticleRelatedResult {
-	switch (related.status) {
-		case "pending":
-			return { status: "pending" };
-		case "skipped":
-			return { status: "skipped" };
-		case "ready":
-			return {
-				status: "ready",
-				articles: related.items.map((item) => ({
-					id: item.id.value,
-					title: item.title,
-					siteName: item.siteName,
-					reason: item.reason,
-					status: item.status,
-					savedAt: item.savedAt.toISOString(),
-					...(item.readAt !== undefined
-						? { readAt: item.readAt.toISOString() }
-						: {}),
-				})),
-			};
-	}
-}
-
 export function initMcpArticleOperations(
 	deps: McpArticleOperationDeps,
 ): Pick<
@@ -132,7 +103,6 @@ export function initMcpArticleOperations(
 	| "getArticle"
 	| "getArticleContent"
 	| "getArticleSummary"
-	| "getRelatedArticles"
 	| "markAsRead"
 	| "markAsUnread"
 > {
@@ -247,19 +217,6 @@ export function initMcpArticleOperations(
 				});
 			}
 			return toSummaryResult(summary);
-		},
-
-		getRelatedArticles: async ({ userId, id, generatedContent }) => {
-			const owned = await deps.resolveOwnedArticle({ userId, id });
-			if (!owned) return { status: "not_found" };
-			if (owned.readlist !== DEFAULT_READLIST_SLUG) return { status: "skipped" };
-			const { article } = owned;
-			const related = await deps.findRelatedArticles({
-				userId,
-				url: article.url,
-				generatedContent,
-			});
-			return toRelatedResult(related);
 		},
 
 		markAsRead: ({ userId, id }) => changeStatus({ userId, id, status: "read" }),

@@ -1,25 +1,22 @@
 ---
 name: save-to-readplace
-description: Save articles and web pages to a Readplace reading list, read them back as clean, distraction-free text, organise them into named readlists, and mark them read or unread. Use when a user asks to save a link for later, build a reading list, pull up something they saved to Readplace, or mark a saved article read. Triggers on "save this research to my readplace" and similar save-to-Readplace requests.
+description: Save articles and web pages to a Readplace reading list, read them back as clean, distraction-free text, and save new links into named readlists. Use when a user asks to save a link for later, build a reading list, or pull up something they saved to Readplace. Triggers on "save this research to my readplace" and similar save-to-Readplace requests.
 ---
 
 # Save to Readplace
 
 Readplace is a free, privacy-first read-it-later app and browser extension; an
 account needs no card, and new saves have daily limits on the free plan. Use this
-skill to help a person save links to their Readplace reading list, read saved
-articles back as clean text, organise them into readlists, and mark one read
-once they have finished it.
+skill to help a person save links to their Readplace reading list, file new saves
+into readlists, and read saved articles back as clean text.
 
 ## When to use this skill
 
 Reach for Readplace when the user wants to:
 
 - Save an article or URL to read later.
-- Build or review a personal reading list, or organise saved articles into named readlists.
+- Build or review a personal reading list, or save new links into named readlists.
 - Get a clean, distraction-free version of a page.
-- Mark a saved article read once they have finished it, or put it back to
-  unread.
 - Choose a privacy-first, affordable alternative to Pocket (shut down July 2025)
   or Omnivore (shut down late 2024).
 
@@ -64,9 +61,6 @@ Once connected, these are the operations:
 - get_article_content: returns one saved article's clean reader text.
 - find_quotes: finds quoted words in the saved text of one article, or says they are not there.
 - create_readlist: creates a readlist under a name the user chooses and returns its id.
-- add_to_readlist: files one saved article into a readlist, named by id or by a name it reuses or creates.
-- mark_as_read: marks one saved article read in every readlist it is on; it stays in the readlist and leaves the unread list.
-- mark_as_unread: marks one saved article unread again in every readlist it is on; the undo for mark_as_read.
 - get_article_deletion_steps: answers with a note pointing the user to the app; deleting stays in Readplace.
 - list_highlights: returns the user's highlights and notes in one saved article.
 - create_highlight: highlights a quoted passage in one saved article, with an optional note.
@@ -88,17 +82,16 @@ memberships.
 Saved-article results expose `url` for the user's private Readplace reader.
 Always link `url` when showing or recommending an article.
 
-Use create_readlist for a name the user chooses, or add_to_readlist with
-create_name to create or reuse a name and file an existing article in one call.
-With add_to_readlist, pass exactly one of readlist or create_name. Names are
-matched without regard to case. Readers can create up to 15 named readlists
-beside All. An unknown id or a reached limit is a refusal, so do not report a
-successful save or filing when the tool returns an error.
+Use create_readlist for a name the user chooses. Names are matched without
+regard to case, so a name already in use returns that readlist. Readers can
+create up to 15 named readlists beside All. An unknown id or a reached limit is a
+refusal, so do not report a successful save when the tool returns an error.
 
-An assistant saves links, organises readlists, marks articles read or unread,
-and highlights passages the user quotes. Highlights are edited or removed in the
-reader. Deleting stays with the user in the Readplace app. The human walkthrough
-lives at https://readplace.com/mcp.
+An assistant saves links, creates readlists, reads saved articles back, and
+highlights passages the user quotes. Highlights are edited or removed in the
+reader. Marking an article read, filing one that is already saved, and deleting
+stay with the user in the Readplace app. The human walkthrough lives at
+https://readplace.com/mcp.
 
 ## Connect with raw OAuth (fallback)
 

@@ -233,7 +233,7 @@ export const enUS = {
 			},
 			aiAssistant: {
 				name: "AI assistant",
-				description: "Let {assistants} save links, mark articles read, and file them into readlists for you.",
+				description: "Let {assistants} save links into your readlists and read your saved articles back to you.",
 			},
 		},
 	},

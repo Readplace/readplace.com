@@ -36,7 +36,8 @@ OpenAI's rule since about 2026-09-21: a scan unpublishes a tool the server stopp
 | Rule | Why |
 |---|---|
 | Keep listing a tool ChatGPT has published until its replacement shows **Published** on the MCPs tab | A changed definition keeps the old one live while OpenAI checks it; a missing tool is gone at the next scan |
-| Keep dispatching a tool's old name after it stops being listed | Readers call the published definition until the next scan unpublishes it, and a conversation started before then still holds it. The server still answers to `list_queue` and `delete_article` |
+| Keep dispatching a tool's old name after it stops being listed | Readers call the published definition until the next scan unpublishes it, and a conversation started before then still holds it. The server still answers to `list_queue`, `get_article_summary`, `mark_as_read`, `mark_as_unread` and `add_to_readlist` |
+| Stop answering an unlisted name only after a scan shows OpenAI has unpublished it and a week has then passed with no recorded call to it | Until both hold, a ChatGPT reader can still reach the tool and would get an unknown-tool error |
 | Prefer fixing a failed check on the server and rescanning to pressing **Request manual review** | An appeal pauses every automatic update and disables Rescan until it is withdrawn, and OpenAI publishes no turnaround. The check failed `delete_article`'s name on 2026-10-24 because the tool deletes nothing; it became `get_article_deletion_steps`, published on 2026-10-25 with no findings |
 
 ## Renaming a tool
@@ -45,7 +46,7 @@ A finding on a tool's name is fixed by a rename, run the way `list_queue` became
 
 1. List the new name, and keep listing the old one from a frozen copy of the definition the scan holds, pinned by a test.
 2. Wait until the new name shows `publication` `live` with no findings (the runbook's "When a check holds a tool" has the portal endpoint and its fields).
-3. Delete the frozen copy. Keep dispatching the old name.
+3. Delete the frozen copy. Keep dispatching the old name until the rule above lets it go.
 
 ## The scan's credential
 

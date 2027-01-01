@@ -1,18 +1,20 @@
 ---
 title: "Connect ChatGPT to Your Reading List in One Click"
-description: "Connect ChatGPT to your Readplace reading list with one Add button and a sign-in. It can save pages, read saved articles, and mark them read."
+description: "Connect ChatGPT to your Readplace reading list with one Add button and a sign-in. It can save pages, list your readlist, and read saved articles back."
 excerpt: "Connecting ChatGPT once started with a switch called Developer Mode, and now it's an Add button."
-tldr: "ChatGPT's plugin directory now carries an official Readplace listing. Adding it is an Add button and one sign-in, and a connected chat can then save a page to your readlist, list what is waiting in it, read back a saved article's clean copy, and mark one read or unread. Deleting stays in the app: the tool for it removes nothing and points you back to Readplace. The route this replaces was a walkthrough that opened on a toggle called Developer Mode, then asked you to build a custom connector by hand, paste in a server URL, and pick the authentication method yourself. That walkthrough still works if you want it, the Gemini CLI connects to the same server exactly as it did before, and Claude now has a directory listing of its own."
+tldr: "ChatGPT's plugin directory now carries an official Readplace listing. Adding it is an Add button and one sign-in, and a connected chat can then save a page to your readlist, list what is waiting in it, and read back a saved article's clean copy. Deleting stays in the app: the tool for it removes nothing and points you back to Readplace. The route this replaces was a walkthrough that opened on a toggle called Developer Mode, then asked you to build a custom connector by hand, paste in a server URL, and pick the authentication method yourself. That walkthrough still works if you want it, the Gemini CLI connects to the same server exactly as it did before, and Claude now has a directory listing of its own."
 slug: "connect-chatgpt-in-one-click"
 date: "2026-08-18"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "connect chatgpt to reading list, readplace chatgpt plugin, official chatgpt plugin, chatgpt read it later, save articles from chatgpt, chatgpt readlist, chatgpt mcp connector, add readplace to chatgpt, ai assistant reading list, pocket alternative chatgpt"
 tags: ["changelog"]
 banner: "I made ChatGPT one click away from your readlist"
 ---
 
-ChatGPT can save an article to a Readplace readlist, list what is waiting in it, read back a saved article's clean copy, and mark one read when it is finished. It has been able to do most of that since June.
+*Updated 1 January 2027: Readplace no longer offers ChatGPT the tools that mark an article read or unread, or file a saved article into a readlist. Both happen in the app.*
+
+ChatGPT can save an article to a Readplace readlist, list what is waiting in it, and read back a saved article's clean copy. It has been able to do most of that since June.
 
 Getting it connected took a walkthrough.
 
@@ -20,15 +22,13 @@ That walkthrough is retired. OpenAI approved Readplace as an official ChatGPT pl
 
 Open the listing, choose Add, approve the sign-in. [The install page](/install?client=chatgpt&utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=install-chatgpt) carries the same button under the label Add Readplace to ChatGPT.
 
-## The 12 tools behind the chat
+## The tools behind the chat
 
-A connected chat reaches 12 tools on the Readplace [MCP](/view/modelcontextprotocol.io?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=read-modelcontextprotocol-io) server, and 11 of them do what they say. [Saving a link](/blog/save-articles-with-your-ai-assistant?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-save-articles-with-your-ai-assistant) puts the URL in your readlist and lets the title, the clean copy, and the TL;DR fill in behind it, the same way a save from the browser extension does. Listing the readlist reads back what is waiting, filtered to unread or already read. [Reading one back](/blog/ai-assistant-reads-your-saved-articles?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-ai-assistant-reads-your-saved-articles) returns its details or its clean text, depending on which you asked for. That puts a saved article's text in the chat without [copying and pasting it by hand](/blog/stop-copy-pasting-articles-into-chatgpt?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-stop-copy-pasting-articles-into-chatgpt).
+A connected chat reaches a short list of tools on the Readplace [MCP](/view/modelcontextprotocol.io?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=read-modelcontextprotocol-io) server, and all but 1 do what they say. [Saving a link](/blog/save-articles-with-your-ai-assistant?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-save-articles-with-your-ai-assistant) puts the URL in your readlist and lets the title, the clean copy, and the TL;DR fill in behind it, the same way a save from the browser extension does. Listing the readlist reads back what is waiting, filtered to unread or already read. [Reading one back](/blog/ai-assistant-reads-your-saved-articles?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-ai-assistant-reads-your-saved-articles) returns its details or its clean text, depending on which you asked for. That puts a saved article's text in the chat without [copying and pasting it by hand](/blog/stop-copy-pasting-articles-into-chatgpt?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-stop-copy-pasting-articles-into-chatgpt).
 
-Your assistant can also list your readlists, create one by name, and file saved articles into them.
+Your assistant can also list your readlists, create one by name, and save a new link straight into it.
 
-Marking read and marking unread make the same write the app makes, so a swipe in the iPhone app and a sentence in a chat land in the same place.
-
-The 12th refuses. Ask a connected ChatGPT to delete a saved article and the tool answers with a note pointing you back to Readplace, because it removes nothing. Deleting is the one action on a saved article with no way back, and [the website itself now asks before it happens](/blog/confirm-before-deleting-a-saved-article?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-confirm-before-deleting-a-saved-article). Handing that to an assistant would have skipped the question.
+The last one refuses. Ask a connected ChatGPT to delete a saved article and the tool answers with a note pointing you back to Readplace, because it removes nothing. Deleting is the one action on a saved article with no way back, and [the website itself now asks before it happens](/blog/confirm-before-deleting-a-saved-article?utm_source=blog-connect-chatgpt-in-one-click&utm_medium=internal&utm_content=post-confirm-before-deleting-a-saved-article). Handing that to an assistant would have skipped the question.
 
 ## A switch named for someone else
 

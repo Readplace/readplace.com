@@ -5,7 +5,7 @@ import {
 	type ReadlistSlug,
 } from "@packages/domain/readlist";
 import { buildMcpReaderPath } from "../pages/readlist/owner-reader-link";
-import type { McpReadlist, McpArticle, RelatedArticleResult, RelatedArticleOutput, McpServerDeps, McpRequestContext, McpToolCallRecord } from "./mcp-ports.types";
+import type { McpReadlist, McpArticle, McpServerDeps, McpRequestContext, McpToolCallRecord } from "./mcp-ports.types";
 
 interface TextContent {
 	readonly type: "text";
@@ -125,15 +125,6 @@ export function initToolOutputs(deps: Pick<McpServerDeps, "appOrigin" | "logErro
 		};
 	}
 
-	function relatedArticleOutput(
-		article: RelatedArticleResult,
-	): RelatedArticleOutput {
-		return {
-			...article,
-			url: privateArticleUrl({ articleId: article.id }),
-		};
-	}
-
 	function unexpectedFailure(
 		tool: string,
 		error: unknown,
@@ -148,7 +139,7 @@ export function initToolOutputs(deps: Pick<McpServerDeps, "appOrigin" | "logErro
 		);
 	}
 
-	return { readerReadlist, privateArticleUrl, articleOutput, relatedArticleOutput, unexpectedFailure };
+	return { readerReadlist, privateArticleUrl, articleOutput, unexpectedFailure };
 }
 
 export type ToolOutputs = ReturnType<typeof initToolOutputs>;

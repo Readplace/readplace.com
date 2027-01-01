@@ -36,13 +36,13 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("Connected AI assistants");
 		expect(response.text).toContain("A connected assistant can save one link or several at a time to your readlists, list what you have saved");
 		expect(response.text).toContain("which assistant asked, and &mdash; when it saves links &mdash; the websites they point to.");
-		expect(response.text).toContain("read a saved article's details, reader text and summary, look for quotes in its saved text, see which");
+		expect(response.text).toContain("read a saved article's details, reader text and summary, and look for quotes in its saved text. An assistant still using Readplace's older list of actions can also add a saved article to a readlist and mark an article read or unread.");
 		expect(response.text).toContain("Readplace does not record what you typed to the assistant, the wording of its request, the quotes it looks for, or the full address of a saved link.");
 		expect(response.text).toContain("A browser session an app opened can continue");
 		expect(response.text).toContain("Sign an assistant out under");
 		expect(response.text).toContain("on your Account page");
 		expect(response.text).toContain("revokes its Readplace token");
-		expect(response.text).toContain("list your readlists, create a readlist and add a saved article to one");
+		expect(response.text).toContain("list your readlists, create a readlist, read");
 		expect(response.text).toContain("Resetting your password or deleting your account revokes all app grants. Changing your password revokes other grants and can preserve the grant associated with your current session.");
 		const doc = new JSDOM(response.text).window.document;
 		expect(Array.from(doc.querySelectorAll('.legal-page__section a[href^="/account"]')).map((link) => link.getAttribute("href"))).toEqual([
