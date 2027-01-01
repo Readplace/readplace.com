@@ -23,9 +23,9 @@ const RECEIVED_AT_MESSAGE_ID = "2026-06-04T08:00:00.000Z#<news@example.com>";
 const EXPECTED_INBOX_URL =
 	"https://readplace.com/inbox?highlight=2026-06-04T08%3A00%3A00.000Z%23%3Cnews%40example.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox";
 
-const EXPECTED_TEXT = [
+const expectedText = (saves: string) => [
 	"The first email to your custom email in-3f9a2c@read.place just came through.",
-	"From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves the articles it links to into All, your main readlist, so you can read them later.",
+	`From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves ${saves}`,
 	`See it in your Inbox: ${EXPECTED_INBOX_URL}`,
 	"If you have any questions, please reply to this email",
 	"— Fayner Brack, Founder & CEO",
@@ -36,6 +36,7 @@ function buildBody(
 		userId?: string;
 		receivedAtMessageId?: string;
 		inboxAddress?: string;
+		deliveryMode?: string;
 	} = {},
 ): string {
 	return JSON.stringify({
@@ -43,6 +44,7 @@ function buildBody(
 			userId: overrides.userId ?? USER_ID,
 			receivedAtMessageId: overrides.receivedAtMessageId ?? RECEIVED_AT_MESSAGE_ID,
 			inboxAddress: overrides.inboxAddress ?? INBOX_ADDRESS,
+			deliveryMode: overrides.deliveryMode,
 		},
 	});
 }
@@ -107,6 +109,33 @@ async function seedCancelled(
 }
 
 describe("send-first-inbox-email-notice handler", () => {
+	it.each([
+		{
+			deliveryMode: "issue",
+			saves: "the issue itself as an article in All, your main readlist, so you can read it later.",
+		},
+		{
+			deliveryMode: "links",
+			saves: "the articles it links to into All, your main readlist, so you can read them later.",
+		},
+		{
+			deliveryMode: "both",
+			saves: "both the issue itself and the articles it links to into All, your main readlist, so you can read them later.",
+		},
+	])("tells the reader what a custom email that saves $deliveryMode puts in All", async ({ deliveryMode, saves }) => {
+		const subject = buildSubject();
+		await seedTrialing(subject.providers);
+
+		const result = await run(subject, buildBody({ deliveryMode }));
+
+		assert(result);
+		assert.equal(result.batchItemFailures.length, 0);
+		assert.deepEqual(
+			subject.email.getSentEmails().map((sent) => sent.text),
+			[expectedText(saves)],
+		);
+	});
+
 	it("sends the notice and claims the marker for a reader who can save", async () => {
 		const subject = buildSubject();
 		await seedTrialing(subject.providers);
@@ -125,7 +154,7 @@ describe("send-first-inbox-email-notice handler", () => {
 		assert.equal(sent.replyTo, "fayner@readplace.com");
 		assert.equal(sent.bcc, "readplace+first_inbox_email@readplace.com");
 		assert.equal(sent.subject, "Your first email landed in your Readplace Inbox");
-		assert.equal(sent.text, EXPECTED_TEXT);
+		assert.equal(sent.text, expectedText("the articles it links to into All, your main readlist, so you can read them later."));
 		assert.ok(
 			sent.html.includes(
 				`<span style="display:inline-block;overflow-wrap:anywhere;word-break:break-word;font-weight:700;">${INBOX_ADDRESS}</span>`,

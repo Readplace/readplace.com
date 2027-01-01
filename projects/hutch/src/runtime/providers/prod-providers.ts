@@ -140,7 +140,7 @@ import { initRecoverPendingBookmarks } from "./recover-pending-bookmarks";
 import { isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { requireEnv } from "@packages/require-env";
 import { initDynamoDbInboxAddress, initDynamoDbInboxEmail, initDynamoDbInboxEmailLink, initDynamoDbInboxSavedLink } from "@packages/inbox-store";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type { ReadlistSlug } from "@packages/domain/readlist";
@@ -650,12 +650,13 @@ export function initProdProviders(input: { appOrigin: string }) {
 				domain: inboxAddressDomain,
 				name: DEFAULT_INBOX_ALIAS,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			});
 		},
 		listInboxAddresses: inboxAddressStore.listAddressesByUserId,
 		setInboxAddressReadlist: inboxAddressStore.setAddressReadlist,
 		createRoutedInboxAddress: (input: Parameters<CreateRoutedInboxAddress>[0]) =>
-			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE }),
+			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE, deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE }),
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: {

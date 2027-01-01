@@ -5,7 +5,7 @@ excerpt: "Both have a free plan. Instapaper has Kobo sync, while Readplace write
 tldr: "Instapaper is the familiar Pocket replacement: mature, stable, a free tier, native mobile apps, Kobo support, but its AI summaries come on request and are metered on the free tier. Readplace is newer and shipping every week: AI summaries, Australian hosting, source-available code, a free plan with daily limits and a paid plan, iPhone and Android apps (the iPhone one also runs on Mac), and offline reading on the web and iPhone. Pick Instapaper for stability and the wider spread of devices. Pick Readplace for AI triage and weekly releases."
 slug: "readplace-vs-instapaper"
 date: "2026-05-01"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "instapaper alternative, read it later, readplace vs instapaper, pocket replacement, AI summaries"
 ---
@@ -85,7 +85,7 @@ The table below is the same 5 axes broken into the concrete features behind them
 | **Data hosting** | United States | Australia |
 | **Active development** | Several releases in 2026 | Shipping weekly |
 | **PDFs** | Premium only | Every plan. Link, extension or phone share sheet, scans read by OCR |
-| **Newsletters** | Save-by-email address that takes newsletters | One address per newsletter, article links saved |
+| **Newsletters** | Save-by-email address that takes newsletters | One address per newsletter, saves the whole issue, its article links or both |
 | **Text-to-speech** | Free in the mobile apps. AI voices need Premium | No |
 | **Full-text search** | Premium feature | No |
 

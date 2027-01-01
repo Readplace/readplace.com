@@ -184,6 +184,7 @@ describe("every popup opens on its first decision", () => {
 			domain: fixture.inboxAddress.inboxAddressDomain,
 			name: AliasNameSchema.parse("news"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		await connectChromeExtension(agent);
 		await agent.post("/queue/save").type("form").send({ url: ARTICLE_URL });

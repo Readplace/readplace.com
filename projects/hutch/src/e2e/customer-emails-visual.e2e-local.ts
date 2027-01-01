@@ -360,6 +360,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: "inbox-k7m2q9@read.place",
+				deliveryMode: "links",
 				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A18.613Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
 			}).to("text/html"),
 	},
@@ -372,7 +373,34 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: "longreads-p4n8z2@read.place",
+				deliveryMode: "links",
 				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A19.204Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
+			}).to("text/html"),
+	},
+	{
+		slug: "inbox-first-arrival--saves-issue",
+		widths: [DESKTOP],
+		buttons: 1,
+		html: () =>
+			InboxFirstArrivalEmail({
+				locale: DEFAULT_LOCALE,
+				founderAvatarUrl: FOUNDER_AVATAR,
+				inboxAddress: "inbox-k7m2q9@read.place",
+				deliveryMode: "issue",
+				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A18.613Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
+			}).to("text/html"),
+	},
+	{
+		slug: "inbox-first-arrival--saves-both",
+		widths: [DESKTOP],
+		buttons: 1,
+		html: () =>
+			InboxFirstArrivalEmail({
+				locale: DEFAULT_LOCALE,
+				founderAvatarUrl: FOUNDER_AVATAR,
+				inboxAddress: "inbox-k7m2q9@read.place",
+				deliveryMode: "both",
+				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A18.613Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
 			}).to("text/html"),
 	},
 	{

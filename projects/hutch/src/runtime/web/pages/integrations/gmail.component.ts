@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, renderAlert, renderInFlightDots } from "@packages/web-shell";
+import { render, renderAlert, renderEmailDeliveryChoice, renderInFlightDots } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { readerTranslator } from "@packages/translations/reader-locale";
@@ -86,7 +86,7 @@ function renderMappingChoice(vm: GmailPageViewModel, outOfBand: boolean): string
 		dialog: vm.dialog,
 		save: vm.save,
 		readlistPicker: vm.readlistPicker,
-		delivery: vm.delivery,
+		deliveryChoiceHtml: renderEmailDeliveryChoice({ idPrefix: "gmail-delivery", chosen: vm.chosenDelivery }),
 		notificationSender: vm.notificationSender,
 		outOfBand,
 		readlistPickerHtml: render(GMAIL_READLIST_PICKER_TEMPLATE, {

@@ -5,6 +5,7 @@ import type { UserId } from "@packages/domain/user";
 import {
 	aliasNameFromAddress,
 	buildInboxAddress,
+	DEFAULT_INBOX_ADDRESS_PURPOSE,
 	DELETED_ACCOUNT_INBOX_OWNER,
 	generateInboxToken,
 	INBOX_ADDRESS_MAX_PER_USER,
@@ -24,13 +25,10 @@ export function initInMemoryInboxAddress(deps: { now: () => Date }): InboxAddres
 	const listAddressesByUserId = async (userId: UserId) =>
 		[...rows.values()].filter((row) => row.userId === userId);
 
-	const createCappedAddress = async ({
-		userId,
-		domain,
-		name,
-		purpose,
-		readlist,
-	}: Parameters<InboxAddressStore["createAddress"]>[0] & { readlist: ReadlistSlug | undefined }) => {
+	const createCappedAddress = async (
+		input: Parameters<InboxAddressStore["createAddress"]>[0] & { readlist: ReadlistSlug | undefined },
+	) => {
+		const { userId, domain, name, purpose, readlist } = input;
 		if (addressCapReached({ purpose, owned: await listAddressesByUserId(userId) })) {
 			throw new InboxAddressLimitReachedError(INBOX_ADDRESS_MAX_PER_USER);
 		}
@@ -45,6 +43,7 @@ export function initInMemoryInboxAddress(deps: { now: () => Date }): InboxAddres
 			disabledAt: undefined,
 			purpose,
 			readlist,
+			deliveryMode: input.purpose === DEFAULT_INBOX_ADDRESS_PURPOSE ? input.deliveryMode : undefined,
 		};
 		rows.set(address, entry);
 		return entry;
@@ -84,6 +83,16 @@ export function initInMemoryInboxAddress(deps: { now: () => Date }): InboxAddres
 			}
 			rows.set(address, { ...row, readlist });
 		},
+		setAddressDeliveryMode: async ({ userId, address, deliveryMode }) => {
+			const row = rows.get(address);
+			if (row === undefined || row.userId !== userId) {
+				throw new ConditionalCheckFailedException({
+					$metadata: {},
+					message: "The conditional request failed",
+				});
+			}
+			rows.set(address, { ...row, deliveryMode });
+		},
 		clearReadlistFromAddresses: async ({ userId, readlist }) => {
 			for (const [address, entry] of rows) {
 				if (entry.userId === userId && entry.readlist === readlist) {
@@ -103,6 +112,7 @@ export function initInMemoryInboxAddress(deps: { now: () => Date }): InboxAddres
 					name: aliasNameFromAddress(entry.address),
 					disabledAt: entry.disabledAt ?? deps.now().toISOString(),
 					readlist: undefined,
+					deliveryMode: undefined,
 				});
 			}
 		},

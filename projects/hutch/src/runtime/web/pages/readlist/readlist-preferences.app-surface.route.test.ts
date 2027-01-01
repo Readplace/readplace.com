@@ -72,6 +72,7 @@ async function routeInbox(input: { fixture: ReturnType<typeof fixtureWithGmail>[
 		domain: inboxAddressDomain,
 		name: AliasNameSchema.parse("news"),
 		purpose: "user-alias",
+		deliveryMode: "links",
 	});
 	await inboxAddressStore.setAddressReadlist({ userId: input.userId, address: inbox.address, readlist: ReadlistSlugSchema.parse(input.slug) });
 }

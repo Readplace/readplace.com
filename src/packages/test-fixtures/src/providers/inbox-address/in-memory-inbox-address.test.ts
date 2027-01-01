@@ -24,7 +24,7 @@ describe("initInMemoryInboxAddress", () => {
 			now: () => new Date("2026-06-23T00:00:00.000Z"),
 		});
 
-		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		expect(entry.address).toMatch(/^news-[0-9a-z]{6}@read\.place$/);
 		expect(entry.userId).toBe(owner);
@@ -36,7 +36,7 @@ describe("initInMemoryInboxAddress", () => {
 
 	it("persists the chosen name and surfaces it through list and find", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
-		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		const [listed] = await store.listAddressesByUserId(owner);
 		const found = await store.findByAddress(created.address);
@@ -48,9 +48,9 @@ describe("initInMemoryInboxAddress", () => {
 
 	it("lists only the requesting user's addresses", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
-		await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
-		await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
-		await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+		await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+		await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		const ownerAddresses = await store.listAddressesByUserId(owner);
 		const otherAddresses = await store.listAddressesByUserId(otherUser);
@@ -67,6 +67,7 @@ describe("initInMemoryInboxAddress", () => {
 			domain: DOMAIN,
 			name: NAME,
 			purpose: "user-alias",
+			deliveryMode: "issue",
 			readlist: WORK,
 		});
 
@@ -77,33 +78,33 @@ describe("initInMemoryInboxAddress", () => {
 	it("refuses a routed address once the user holds the per-user cap of live addresses", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
 		for (let i = 0; i < INBOX_ADDRESS_MAX_PER_USER; i++) {
-			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		}
 
 		await expect(
-			store.createRoutedAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", readlist: WORK }),
+			store.createRoutedAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue", readlist: WORK }),
 		).rejects.toThrow(InboxAddressLimitReachedError);
 	});
 
 	it("throws InboxAddressLimitReachedError once the user holds the per-user cap of live addresses", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
 		for (let i = 0; i < INBOX_ADDRESS_MAX_PER_USER; i++) {
-			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		}
 
-		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" })).rejects.toThrow(
+		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).rejects.toThrow(
 			InboxAddressLimitReachedError,
 		);
 		// The cap is per-user: a different user is unaffected.
 		await expect(
-			store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias" }),
+			store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" }),
 		).resolves.toBeDefined();
 	});
 
 	it("exempts an integration-minted address from the cap, so Gmail forwarding still connects at 25 aliases", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
 		for (let i = 0; i < INBOX_ADDRESS_MAX_PER_USER; i++) {
-			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		}
 
 		const gateway = await store.createAddress({
@@ -123,30 +124,30 @@ describe("initInMemoryInboxAddress", () => {
 		}
 
 		await expect(
-			store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" }),
+			store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" }),
 		).rejects.toThrow(InboxAddressLimitReachedError);
 	});
 
 	it("frees a slot when a live address is disabled, since only live addresses count toward the cap", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
-		const first = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const first = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		for (let i = 1; i < INBOX_ADDRESS_MAX_PER_USER; i++) {
-			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		}
-		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" })).rejects.toThrow(
+		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).rejects.toThrow(
 			InboxAddressLimitReachedError,
 		);
 
 		await store.disableAddress({ userId: owner, address: first.address });
 
-		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" })).resolves.toBeDefined();
+		await expect(store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" })).resolves.toBeDefined();
 	});
 
 	it("disables an owned address by stamping disabledAt", async () => {
 		const store = initInMemoryInboxAddress({
 			now: () => new Date("2026-06-23T12:00:00.000Z"),
 		});
-		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		await store.disableAddress({ userId: owner, address: entry.address });
 
@@ -167,7 +168,7 @@ describe("initInMemoryInboxAddress", () => {
 
 	it("rejects a disable requested by a non-owner", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
-		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		await expect(
 			store.disableAddress({ userId: otherUser, address: entry.address }),
@@ -181,7 +182,7 @@ describe("initInMemoryInboxAddress", () => {
 		const store = initInMemoryInboxAddress({
 			now: () => new Date("2026-06-23T00:00:00.000Z"),
 		});
-		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 		const found = await store.findByAddress(created.address);
 
@@ -201,7 +202,7 @@ describe("initInMemoryInboxAddress", () => {
 		const store = initInMemoryInboxAddress({
 			now: () => new Date("2026-06-23T12:00:00.000Z"),
 		});
-		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const created = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		await store.disableAddress({ userId: owner, address: created.address });
 
 		const found = await store.findByAddress(created.address);
@@ -214,7 +215,7 @@ describe("initInMemoryInboxAddress", () => {
 		const store = initInMemoryInboxAddress({
 			now: () => new Date("2026-06-23T12:00:00.000Z"),
 		});
-		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		await store.disableAddress({ userId: owner, address: entry.address });
 
 		await store.enableAddress({ userId: owner, address: entry.address });
@@ -236,7 +237,7 @@ describe("initInMemoryInboxAddress", () => {
 
 	it("rejects an enable requested by a non-owner", async () => {
 		const store = initInMemoryInboxAddress({ now: () => new Date() });
-		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+		const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 		await store.disableAddress({ userId: owner, address: entry.address });
 
 		await expect(
@@ -250,7 +251,7 @@ describe("initInMemoryInboxAddress", () => {
 	describe("setAddressReadlist", () => {
 		it("routes an owned address to a readlist and back to All", async () => {
 			const store = initInMemoryInboxAddress({ now: () => new Date() });
-			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 			await store.setAddressReadlist({ userId: owner, address: entry.address, readlist: WORK });
 			const routed = await store.findByAddress(entry.address);
@@ -275,7 +276,7 @@ describe("initInMemoryInboxAddress", () => {
 
 		it("rejects routing requested by a non-owner", async () => {
 			const store = initInMemoryInboxAddress({ now: () => new Date() });
-			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 
 			await expect(
 				store.setAddressReadlist({ userId: otherUser, address: entry.address, readlist: WORK }),
@@ -285,12 +286,35 @@ describe("initInMemoryInboxAddress", () => {
 		});
 	});
 
+	describe("setAddressDeliveryMode", () => {
+		it("changes what an owned address saves", async () => {
+			const store = initInMemoryInboxAddress({ now: () => new Date() });
+			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+
+			await store.setAddressDeliveryMode({ userId: owner, address: entry.address, deliveryMode: "both" });
+
+			expect(entry.deliveryMode).toBe("issue");
+			expect((await store.findByAddress(entry.address))?.deliveryMode).toBe("both");
+		});
+
+		it("rejects a change requested by a non-owner", async () => {
+			const store = initInMemoryInboxAddress({ now: () => new Date() });
+			const entry = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+
+			await expect(
+				store.setAddressDeliveryMode({ userId: otherUser, address: entry.address, deliveryMode: "links" }),
+			).rejects.toThrow(ConditionalCheckFailedException);
+
+			expect((await store.findByAddress(entry.address))?.deliveryMode).toBe("issue");
+		});
+	});
+
 	describe("clearReadlistFromAddresses", () => {
 		it("sends only the owner's addresses routed to that readlist back to All", async () => {
 			const store = initInMemoryInboxAddress({ now: () => new Date() });
-			const toWork = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
-			const toReading = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
-			const othersToWork = await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const toWork = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+			const toReading = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+			const othersToWork = await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 			await store.setAddressReadlist({ userId: owner, address: toWork.address, readlist: WORK });
 			await store.setAddressReadlist({ userId: owner, address: toReading.address, readlist: READING });
 			await store.setAddressReadlist({ userId: otherUser, address: othersToWork.address, readlist: WORK });
@@ -307,11 +331,11 @@ describe("initInMemoryInboxAddress", () => {
 		it("unlinks the owner's addresses to the reserved owner, keeps every row, and stamps disabledAt only when unset", async () => {
 			let clock = new Date("2026-06-01T00:00:00.000Z");
 			const store = initInMemoryInboxAddress({ now: () => clock });
-			const live = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
-			const alreadyDisabled = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const live = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
+			const alreadyDisabled = await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 			await store.disableAddress({ userId: owner, address: alreadyDisabled.address });
 			await store.setAddressReadlist({ userId: owner, address: live.address, readlist: WORK });
-			const otherOwned = await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+			const otherOwned = await store.createAddress({ userId: otherUser, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 			clock = new Date("2026-07-01T00:00:00.000Z");
 
 			await store.tombstoneUserAddresses(owner);
@@ -324,6 +348,7 @@ describe("initInMemoryInboxAddress", () => {
 			expect(liveRow.userId).toBe(DELETED_ACCOUNT_INBOX_OWNER);
 			expect(liveRow.disabledAt).toBe("2026-07-01T00:00:00.000Z");
 			expect(liveRow.readlist).toBeUndefined();
+			expect(liveRow.deliveryMode).toBeUndefined();
 			// An address disabled before deletion keeps its original disabledAt.
 			const disabledRow = await store.findByAddress(alreadyDisabled.address);
 			assert(disabledRow, "expected the tombstoned disabled address to survive");
@@ -340,7 +365,7 @@ describe("initInMemoryInboxAddress", () => {
 		it("mints one hidden, uncapped readlist address per readlist and reuses it for every later sender", async () => {
 			const store = initInMemoryInboxAddress({ now: () => new Date("2026-09-30T00:00:00.000Z") });
 			for (let i = 0; i < INBOX_ADDRESS_MAX_PER_USER; i++) {
-				await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias" });
+				await store.createAddress({ userId: owner, domain: DOMAIN, name: NAME, purpose: "user-alias", deliveryMode: "issue" });
 			}
 
 			const minted = await store.getOrCreateReadlistAddress({ userId: owner, domain: DOMAIN, readlist: WORK });

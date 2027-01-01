@@ -69,6 +69,7 @@ async function main(): Promise<void> {
 		domain: fixture.inboxAddress.inboxAddressDomain,
 		name: AliasNameSchema.parse("dev"),
 		purpose: "user-alias",
+		deliveryMode: "links",
 	});
 
 	const receivedAt = new Date(Date.now() - 3_600_000).toISOString();

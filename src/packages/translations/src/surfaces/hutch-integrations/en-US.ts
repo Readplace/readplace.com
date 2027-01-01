@@ -241,23 +241,7 @@ export const enUS = {
 		upgradeMessage: "Gmail integration is only available with an active paid subscription.",
 		notIncludedMessage: "Connecting Gmail isn't included in your plan.",
 	},
-	gmailDelivery: {
-		issue: "Each issue is saved as one article to All and the destinations you choose, and checked against your saved readlist preferences. Its links are not checked.",
-		links: "Each linked article is saved to All and checked against your saved readlist preferences. The issue stays in Inbox.",
-		both: "The issue is saved to All and the destinations you choose. Each linked article is also saved to All. Both are checked against your saved readlist preferences.",
-	},
-	gmailDeliveryOption: {
-		issue: "The issue itself",
-		links: "The articles it links to",
-		both: "Both",
-	},
-	gmailDeliveryRow: {
-		issue: "Saves each issue",
-		links: "Saves the linked articles",
-		both: "Saves each issue and its linked articles",
-	},
 	gmailMappingChoice: {
-		whatToSave: "What to save",
 		importUnread: "Import unread messages from the last 30 days",
 		cancel: "Cancel",
 		save: "Save",

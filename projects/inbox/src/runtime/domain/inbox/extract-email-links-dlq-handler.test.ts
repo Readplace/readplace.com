@@ -18,7 +18,7 @@ function validEvent(): string {
 		receivedAtMessageId: RECEIVED_AT_MESSAGE_ID,
 		recipientAddress: "dev-66objr@read.place",
 		origin: "receive",
-		routing: { kind: "inbox" },
+		routing: { kind: "inbox", deliveryMode: "issue" },
 	});
 }
 
@@ -48,6 +48,27 @@ describe("extractEmailLinksDlqHandler", () => {
 		const { store, run } = createHandler();
 
 		const result = await run([validEvent()]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		const { meta } = await store.listLinksByEmail({
+			userId: USER_ID,
+			receivedAtMessageId: RECEIVED_AT_MESSAGE_ID,
+		});
+		expect(meta).toEqual({ truncated: false, extractionFailed: true });
+	});
+
+	it("writes the barrier for an email queued before a custom email had a choice", async () => {
+		const { store, run } = createHandler();
+
+		const result = await run([
+			eventBody({
+				userId: USER_ID,
+				receivedAtMessageId: RECEIVED_AT_MESSAGE_ID,
+				recipientAddress: "dev-66objr@read.place",
+				origin: "receive",
+				routing: { kind: "inbox" },
+			}),
+		]);
 
 		expect(result).toEqual({ batchItemFailures: [] });
 		const { meta } = await store.listLinksByEmail({

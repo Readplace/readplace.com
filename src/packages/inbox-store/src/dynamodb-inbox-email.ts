@@ -29,6 +29,7 @@ const InboxEmailRow = z.object({
 	recipientAddress: InboxAddressSchema,
 	gmailDestinationAddresses: dynamoField(z.tuple([InboxAddressSchema], InboxAddressSchema)),
 	gmailDeliveryMode: dynamoField(EmailDeliveryModeSchema),
+	customEmailDeliveryMode: dynamoField(EmailDeliveryModeSchema),
 	senderEmail: z.string(),
 	subject: z.string(),
 	status: InboxEmailStatusSchema,

@@ -1,0 +1,10 @@
+<form class="confirm-popover__actions" id="{{formId}}" action="{{action}}" method="POST" data-test-inbox-delivery-form="{{surface}}">
+  <input type="hidden" name="address" value="{{address}}" />
+  {{{deliveryChoiceHtml}}}
+  <div class="confirm-popover__buttons">
+    {{#each dismissTargets}}
+    <button class="btn btn--neutral" type="button" popovertarget="{{this}}" popovertargetaction="hide" data-test-action="inbox-edit-delivery-cancel">{{t "customEmails.page.edit.cancel"}}</button>
+    {{/each}}
+    <button class="btn btn--primary" type="submit"{{#if dismissTargets}} autofocus{{/if}} data-test-inbox-save-delivery>{{t "customEmails.page.edit.save"}}</button>
+  </div>
+</form>

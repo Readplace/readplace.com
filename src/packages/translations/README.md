@@ -26,7 +26,7 @@ Every user-facing string Readplace shows, one module per surface and locale. The
 | Surface | Purpose |
 |---|---|
 | common | Words every web surface shares: the names of the client apps that save to Readplace |
-| shell | The web shell every Readplace site renders around its pages: navigation, footer, banners, toast, confirm popover, offline indicator, pagination, copy buttons, the account-locked page, pricing, local-time words and the labels of a page's Markdown version |
+| shell | The web shell every Readplace site renders around its pages: navigation, footer, banners, toast, confirm popover, offline indicator, pagination, copy buttons, the account-locked page, the choice of what an email saves, pricing, local-time words and the labels of a page's Markdown version |
 | hutch-auth | Readplace sign-in: login, signup, password reset and change, OAuth consent, onboarding and the messages the auth middleware shows |
 | hutch-readlist | The reading list: the queue, readlists, filters, article cards, their actions and alerts |
 | hutch-reader | Reading an article: the view and reader pages, save page, article-body slots, the offline reader and EPUB front matter |

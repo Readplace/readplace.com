@@ -12,6 +12,7 @@ import {
 	aliasNameFromAddress,
 	AliasNameSchema,
 	buildInboxAddress,
+	EmailDeliveryModeSchema,
 	DEFAULT_INBOX_ADDRESS_PURPOSE,
 	DELETED_ACCOUNT_INBOX_OWNER,
 	GMAIL_FORWARDING_ALIAS,
@@ -22,11 +23,11 @@ import {
 	type AliasName,
 	type InboxAddress,
 	type InboxAddressEntry,
-	type InboxAddressPurpose,
 	InboxAddressPurposeSchema,
 	InboxAddressSchema,
 	type InboxAddressStore,
 	InboxTokenSchema,
+	type NewInboxAddressKind,
 	type TombstoneUserAddresses,
 	addressCapReached,
 } from "@packages/domain/inbox";
@@ -43,6 +44,7 @@ const InboxAddressRow = z.object({
 	disabledAt: dynamoField(z.string()),
 	purpose: dynamoField(InboxAddressPurposeSchema),
 	readlist: dynamoField(ReadlistSlugSchema),
+	deliveryMode: dynamoField(EmailDeliveryModeSchema),
 });
 
 const ReadlistAddressClaimRow = z.object({
@@ -67,6 +69,7 @@ function toEntry(row: z.infer<typeof InboxAddressRow>): InboxAddressEntry {
 		disabledAt: row.disabledAt,
 		purpose: row.purpose ?? DEFAULT_INBOX_ADDRESS_PURPOSE,
 		readlist: row.readlist,
+		deliveryMode: row.deliveryMode,
 	};
 }
 
@@ -110,7 +113,7 @@ export function initDynamoDbInboxAddress(deps: {
 				table.update({
 					Key: { address: entry.address },
 					UpdateExpression:
-						"SET userId = :tomb, disabledAt = if_not_exists(disabledAt, :now) REMOVE #name, readlist",
+						"SET userId = :tomb, disabledAt = if_not_exists(disabledAt, :now) REMOVE #name, readlist, deliveryMode",
 					ConditionExpression: "userId = :uid",
 					ExpressionAttributeNames: { "#name": "name" },
 					ExpressionAttributeValues: {
@@ -127,10 +130,10 @@ export function initDynamoDbInboxAddress(deps: {
 		userId: UserId;
 		domain: string;
 		name: AliasName;
-		purpose: InboxAddressPurpose;
 		readlist: ReadlistSlug | undefined;
-	}): Promise<InboxAddressEntry> => {
+	} & NewInboxAddressKind): Promise<InboxAddressEntry> => {
 		const { userId, domain, name, purpose, readlist } = input;
+		const deliveryMode = input.purpose === DEFAULT_INBOX_ADDRESS_PURPOSE ? input.deliveryMode : undefined;
 		const createdAt = deps.now().toISOString();
 		for (let attempt = 0; attempt < INBOX_ADDRESS_MAX_CREATE_ATTEMPTS; attempt++) {
 			const token = generateInboxToken();
@@ -144,11 +147,12 @@ export function initDynamoDbInboxAddress(deps: {
 					createdAt,
 					purpose,
 					...(readlist === undefined ? {} : { readlist }),
+					...(deliveryMode === undefined ? {} : { deliveryMode }),
 				},
 				ConditionExpression: "attribute_not_exists(address)",
 			}));
 			if (outcome.kind === "condition-failed") continue;
-			return { address, userId, name, token, createdAt, disabledAt: undefined, purpose, readlist };
+			return { address, userId, name, token, createdAt, disabledAt: undefined, purpose, readlist, deliveryMode };
 		}
 		throw new Error(
 			`Failed to mint a unique inbox address after ${INBOX_ADDRESS_MAX_CREATE_ATTEMPTS} attempts`,
@@ -197,23 +201,19 @@ export function initDynamoDbInboxAddress(deps: {
 		}));
 	};
 
-	const createCappedAddress = async ({
-		userId,
-		domain,
-		name,
-		purpose,
-		readlist,
-	}: Parameters<InboxAddressStore["createAddress"]>[0] & { readlist: ReadlistSlug | undefined }) => {
+	const createCappedAddress = async (
+		input: Parameters<InboxAddressStore["createAddress"]>[0] & { readlist: ReadlistSlug | undefined },
+	) => {
 		// disabledAt is not a key
 		// attribute, so the cap is counted in code over the GSI rows rather than
 		// pushed into a COUNT query. The GSI is eventually consistent, so this is a
 		// soft guardrail (a racing pair of creates may briefly land one over the
 		// cap) — fine, since the cap exists to stop an unbounded create loop, not
 		// to enforce an exact-to-the-row ceiling.
-		if (addressCapReached({ purpose, owned: await listAddressesByUserId(userId) })) {
+		if (addressCapReached({ purpose: input.purpose, owned: await listAddressesByUserId(input.userId) })) {
 			throw new InboxAddressLimitReachedError(INBOX_ADDRESS_MAX_PER_USER);
 		}
-		return mintAddress({ userId, domain, name, purpose, readlist });
+		return mintAddress(input);
 	};
 
 	return {
@@ -245,6 +245,14 @@ export function initDynamoDbInboxAddress(deps: {
 							ExpressionAttributeValues: { ":uid": userId, ":readlist": readlist },
 						},
 			);
+		},
+		setAddressDeliveryMode: async ({ userId, address, deliveryMode }) => {
+			await table.update({
+				Key: { address },
+				ConditionExpression: "userId = :uid",
+				UpdateExpression: "SET deliveryMode = :mode",
+				ExpressionAttributeValues: { ":uid": userId, ":mode": deliveryMode },
+			});
 		},
 		clearReadlistFromAddresses: async ({ userId, readlist }) => {
 			const addresses = await listAddressesByUserId(userId);

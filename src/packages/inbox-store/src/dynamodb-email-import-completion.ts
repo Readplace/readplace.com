@@ -46,6 +46,7 @@ const CandidateRow = CompletionRow.extend({
 	status: InboxEmailStatusSchema,
 	gmailDestinationAddresses: dynamoField(z.array(InboxAddressSchema)),
 	gmailDeliveryMode: dynamoField(EmailDeliveryModeSchema),
+	customEmailDeliveryMode: dynamoField(EmailDeliveryModeSchema),
 });
 
 const CANDIDATE_FIELDS = [
@@ -90,7 +91,7 @@ export function initDynamoDbEmailImportCompletion(deps: {
 			if (row.supplementalImport !== undefined) {
 				return row.supplementalImport.rawEmailS3Key === work.rawEmailS3Key ? row.supplementalImport : undefined;
 			}
-			const deliveryMode = missingEmailDeliveryMode({ requested, accepted: row.gmailDeliveryMode, selection: row.outputSelection });
+			const deliveryMode = missingEmailDeliveryMode({ requested, accepted: row.gmailDeliveryMode ?? row.customEmailDeliveryMode, selection: row.outputSelection });
 			if (deliveryMode === undefined) return undefined;
 
 			const supplementalImport = { ...work, deliveryMode };

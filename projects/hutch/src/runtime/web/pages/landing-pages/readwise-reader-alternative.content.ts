@@ -13,7 +13,7 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-27",
+	lastModified: "2027-01-01",
 	title: "Readwise Reader Alternative, With the Gaps Listed | Readplace",
 	description:
 		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS and podcast subscriptions, YouTube and listening features it doesn't have.",
@@ -91,7 +91,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 				{ feature: "EPUB", readplace: "Download any article as an EPUB, or upload your own, DRM-free, up to 200 MB", competitor: "Upload EPUB books" },
 				{
 					feature: "Newsletters",
-					readplace: "One address per newsletter, article links saved. A Gmail sender can save the whole issue",
+					readplace: "One address per newsletter, saves the whole issue, its article links or both",
 					competitor: "Email address, issues saved in Reader",
 				},
 				{
@@ -134,7 +134,6 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 		"No RSS or podcast subscriptions.",
 		"No listening or text-to-speech.",
 		"No full-text search across saved articles.",
-		"A newsletter address brings the article links across, not the email body as an article. Saving a whole issue takes a connected Gmail account, which needs the paid plan.",
 	],
 	faq: [
 		{

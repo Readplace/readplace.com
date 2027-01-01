@@ -1,12 +1,14 @@
 import assert from "node:assert";
 import { type ForwardableSender, type GmailAccountEmail, type GmailMessageOrigin, parseForwardableSender } from "@packages/domain/gmail";
 import {
+	customEmailDeliveryMode,
 	type InboxAddress,
 	type InboxAddressEntry,
 	InboxAddressSchema,
 	type InboxAddressStore,
 	type InboxEmailEntry,
 	type InboxEmailStore,
+	LEGACY_DELIVERY_MODE,
 	MessageIdSchema,
 	type NormalizedMessageId,
 	normalizeMessageId,
@@ -350,7 +352,7 @@ export function initReceiveEmailHandler(deps: {
 						imageDownload: await imageDownload,
 						origin: "receive",
 						routing: gmailDelivery === undefined
-							? { kind: "inbox" }
+							? { kind: "inbox", deliveryMode: customEmailDeliveryMode(resolved) ?? LEGACY_DELIVERY_MODE }
 							: {
 									kind: "gmail",
 									destinationAddresses: [

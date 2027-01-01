@@ -152,7 +152,7 @@ describe("Inbox emails list route", () => {
 			"No emails yet",
 		);
 		expect(empty.querySelector("[data-test-inbox-emails-empty-body]")?.textContent).toBe(
-			"Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the articles it links to into All.",
+			"Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the issue, the articles it links to or both to All, whichever you choose.",
 		);
 		const ctas = Array.from(empty.querySelectorAll("[data-test-inbox-emails-empty-cta]"));
 		expect(ctas.map((cta) => cta.getAttribute("data-test-inbox-emails-empty-cta"))).toEqual([
@@ -175,6 +175,7 @@ describe("Inbox emails list route", () => {
 			domain: "read.place",
 			name: AliasNameSchema.parse("inbox"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 
 		const response = await agent.get("/inbox");
@@ -187,7 +188,7 @@ describe("Inbox emails list route", () => {
 			"No emails yet",
 		);
 		expect(empty.querySelector("[data-test-inbox-emails-empty-body]")?.textContent).toBe(
-			"Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the articles it links to into All.",
+			"Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the issue, the articles it links to or both to All, whichever you chose.",
 		);
 		expect(
 			Array.from(empty.querySelectorAll("[data-test-inbox-emails-empty-cta]")).map((cta) =>
@@ -221,6 +222,7 @@ describe("Inbox emails list route", () => {
 				domain: "read.place",
 				name: AliasNameSchema.parse(name),
 				purpose: "user-alias",
+				deliveryMode: "links",
 			});
 		}
 		const retired = await fixture.inboxAddress.inboxAddressStore.createAddress({
@@ -228,6 +230,7 @@ describe("Inbox emails list route", () => {
 			domain: "read.place",
 			name: AliasNameSchema.parse("substack"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		await fixture.inboxAddress.inboxAddressStore.disableAddress({
 			userId: user.userId,
@@ -253,7 +256,7 @@ describe("Inbox emails list route", () => {
 		const user = await fixture.auth.findUserByEmail("test@example.com");
 		assert(user, "logged-in user must exist before seeding addresses");
 		const store = fixture.inboxAddress.inboxAddressStore;
-		const own = await store.createAddress({ userId: user.userId, domain: "read.place", name: AliasNameSchema.parse("inbox"), purpose: "user-alias" });
+		const own = await store.createAddress({ userId: user.userId, domain: "read.place", name: AliasNameSchema.parse("inbox"), purpose: "user-alias", deliveryMode: "links" });
 		await store.createAddress({ userId: user.userId, domain: "read.place", name: AliasNameSchema.parse("gmail"), purpose: "gmail-forwarding" });
 		await store.createAddress({ userId: user.userId, domain: "read.place", name: AliasNameSchema.parse("gmail"), purpose: "gmail-readlist" });
 
@@ -304,7 +307,7 @@ describe("Inbox emails list route", () => {
 		const lede = doc.querySelector("[data-test-inbox-emails-lede]");
 		assert(lede, "the Inbox lede must render");
 		expect(lede.textContent).toBe(
-			"Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. For Gmail senders, your delivery choice controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
+			"Newsletters sent to your custom emails or forwarded from enabled Gmail senders appear here. Your choice for each custom email or Gmail sender controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
 		);
 	});
 

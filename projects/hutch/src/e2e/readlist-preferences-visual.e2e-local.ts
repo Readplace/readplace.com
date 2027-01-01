@@ -25,6 +25,7 @@ const EDITED_PURPOSE = "Weekend reading only.";
 const DESKTOP = { width: 1280, height: 900 };
 const DESKTOP_TALL = { width: 1280, height: 1700 };
 const PHONE = { width: 390, height: 844 };
+const PHONE_TALL = { width: 390, height: 1700 };
 const WCAG_REFLOW_MINIMUM = { width: 320, height: 800 };
 const THEMES = ["light", "dark"] as const;
 
@@ -74,7 +75,7 @@ const TO_READ_TAB = '[data-test-filter="unread"]';
 const READ_TAB = '[data-test-filter="read"]';
 const INBOXES = "[data-test-readlist-inboxes]";
 const INBOX_ROWS = "[data-test-preferences-inbox]";
-const INBOXES_DESCRIPTION = "[data-test-inboxes-description]";
+const INBOXES_DESCRIPTION = "[data-test-inboxes-description]:last-of-type";
 const CREATE_INBOX = '[data-test-action="create-inbox"]';
 const CREATE_INBOX_ROW = "[data-test-inbox-create-row]";
 const TABS = "[data-test-filters]";
@@ -156,14 +157,19 @@ async function reopenPreferences(page: Page, input: { slug: string; query?: stri
 	await page.mouse.move(5, 5);
 }
 
+async function createReadlistByRequest(page: Page, label: string): Promise<string> {
+	const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label } });
+	assert.equal(created.status(), 200, "a readlist under the cap must be created and landed on");
+	const slug = new URL(created.url()).searchParams.get("queue");
+	assert.ok(slug, "creating a readlist must land the reader on it");
+	return slug;
+}
+
 async function openPreferencesByRequest(page: Page, stamp: string): Promise<{ userId: string; slug: string }> {
 	const email = `readlist-preferences-visual-${stamp}@example.com`;
 	const userId = await createVerifiedUser(page, email);
 	await loginAs(page, email);
-	const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: "New Readlist" } });
-	assert.equal(created.status(), 200, "a readlist under the cap must be created and landed on");
-	const slug = new URL(created.url()).searchParams.get("queue");
-	assert.ok(slug, "creating a readlist must land the reader on it");
+	const slug = await createReadlistByRequest(page, "New Readlist");
 	await reopenPreferences(page, { slug });
 	return { userId, slug };
 }
@@ -962,15 +968,26 @@ async function seedGmailSenders(
 	assert.equal(seeded.status(), 201, "the Gmail seed must connect the reader's mailbox");
 }
 
-async function openListedInboxes(page: Page, stamp: string): Promise<readonly string[]> {
-	const { userId, slug } = await openPreferences(page, stamp);
-	const elsewhere = await createReadlistFromRail(page, "New Readlist 2");
+async function listInboxes(
+	page: Page,
+	input: { userId: string; slug: string; elsewhere: string },
+): Promise<readonly string[]> {
 	const addresses = await seedInboxes(page, {
-		userId,
-		inboxes: [{ name: "news", readlist: slug }, { name: "tech", readlist: elsewhere }, { name: "deals" }],
+		userId: input.userId,
+		inboxes: [{ name: "news", readlist: input.slug }, { name: "tech", readlist: input.elsewhere }, { name: "deals" }],
 	});
-	await reopenPreferences(page, { slug });
+	await reopenPreferences(page, { slug: input.slug });
 	return addresses;
+}
+
+async function openListedInboxes(page: Page, stamp: string): Promise<readonly string[]> {
+	const opened = await openPreferences(page, stamp);
+	return listInboxes(page, { ...opened, elsewhere: await createReadlistFromRail(page, "New Readlist 2") });
+}
+
+async function openListedInboxesByRequest(page: Page, stamp: string): Promise<readonly string[]> {
+	const opened = await openPreferencesByRequest(page, stamp);
+	return listInboxes(page, { ...opened, elsewhere: await createReadlistByRequest(page, "New Readlist 2") });
 }
 
 test.describe("Readlist preferences panel", () => {
@@ -1455,6 +1472,27 @@ test.describe("Readlist preferences inboxes listed", () => {
 			inboxesListedCheckpoint({ name: "readlist-preferences-inboxes-listed-dark", addresses }),
 		);
 	});
+});
+
+test.describe("Readlist preferences inboxes listed on a phone", () => {
+	test.use({ timezoneId: "UTC", viewport: PHONE_TALL });
+
+	for (const theme of THEMES) {
+		test(`lists each inbox with what it saves and where it goes on a phone (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const addresses = await openListedInboxesByRequest(
+				page,
+				`inboxes-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`,
+			);
+			await captureCheckpoint(
+				page,
+				inboxesListedCheckpoint({
+					name: `readlist-preferences-inboxes-listed-phone${PHONE_SUFFIX[theme]}`,
+					addresses,
+				}),
+			);
+		});
+	}
 });
 
 test.describe("Readlist preferences Gmail newsletters", () => {

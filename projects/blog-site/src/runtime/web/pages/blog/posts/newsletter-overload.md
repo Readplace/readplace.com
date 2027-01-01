@@ -5,7 +5,7 @@ excerpt: "An issue can carry more than 60 links, and in a typical week only 2 or
 tldr: "You subscribe to dozens of newsletters and read almost none. The fix is plumbing, not discipline. Route the links into a read-it-later app, triage them with summaries, and archive the email. Each issue then costs about 30 seconds of triage instead of a low background guilt. On the paid plan, Readplace automates this with a forwarding address per newsletter, so the article links in each issue land in your reading list with AI summaries."
 slug: "newsletter-overload"
 date: "2026-04-06"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "newsletter overload, developer newsletters, read it later, email newsletters, reading system"
 ---
@@ -56,7 +56,7 @@ That turns a stack of newsletters into a curated feed you chose. Each issue cost
 
 ## One address per newsletter
 
-Readplace automates the funnel step with a forwarding address for each newsletter, shaped like tldr-a7b2c9@read.place. You subscribe with that address, or forward the issues you already get to it. The addresses are part of the paid plan, which every new account has for its first 14 days, and an account holds up to 25 of them.
+Readplace automates the funnel step with a forwarding address for each newsletter, shaped like tldr-a7b2c9@read.place. Set it to save "The articles it links to", then subscribe with that address, or forward the issues you already get to it. The addresses are part of the paid plan, which every new account has for its first 14 days, and an account holds up to 25 of them.
 
 When an issue arrives, Readplace pulls out the links and sets aside unsubscribe and confirm links without opening them. A pass keeps the articles and drops the ads, menus and footers. Each article saves to your reading list with an AI summary, ready to triage.
 
