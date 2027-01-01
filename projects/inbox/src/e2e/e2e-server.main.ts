@@ -117,6 +117,7 @@ server.post("/e2e/seed-address", async (req, res) => {
 		domain: fixture.inboxAddress.inboxAddressDomain,
 		name: AliasNameSchema.parse(name),
 		purpose: "user-alias",
+		deliveryMode: "links",
 	});
 	res.json({ address });
 });

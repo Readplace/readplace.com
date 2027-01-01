@@ -4,8 +4,8 @@ import {
 	countLiveCappedAddresses,
 	INBOX_ADDRESS_MAX_PER_USER,
 	type InboxAddress,
-	type InboxAddressPurpose,
 	formatEmailLinkOrdinal,
+	type NewInboxAddressKind,
 } from "@packages/domain/inbox";
 import {
 	READLIST_FIT_OVERRIDES_KEPT,
@@ -156,14 +156,14 @@ async function readerId(harness: TestHarness): Promise<UserId> {
 
 async function mintInbox(
 	fixture: TestFixture,
-	input: { userId: UserId; name: string; purpose?: InboxAddressPurpose; readlist?: string },
+	input: { userId: UserId; name: string; kind?: NewInboxAddressKind; readlist?: string },
 ): Promise<InboxAddress> {
 	const { inboxAddressStore, inboxAddressDomain } = fixture.inboxAddress;
 	const inbox = await inboxAddressStore.createAddress({
 		userId: input.userId,
 		domain: inboxAddressDomain,
 		name: AliasNameSchema.parse(input.name),
-		purpose: input.purpose ?? "user-alias",
+		...(input.kind ?? { purpose: "user-alias", deliveryMode: "issue" }),
 	});
 	if (input.readlist !== undefined) {
 		await inboxAddressStore.setAddressReadlist({
@@ -1278,11 +1278,11 @@ describe("GET /queue/queues/:slug/preferences inboxes", () => {
 		const agent = await loginAgent(harness.server, harness.auth);
 		const slug = await createReadlist(agent, "New Readlist");
 		const userId = await readerId(harness);
-		await mintInbox(fixture, { userId, name: "gmail", purpose: "gmail-forwarding" });
+		await mintInbox(fixture, { userId, name: "gmail", kind: { purpose: "gmail-forwarding" } });
 		const paused = await mintInbox(fixture, { userId, name: "paused" });
 		await fixture.inboxAddress.inboxAddressStore.disableAddress({ userId, address: paused });
 		await mintInbox(fixture, { userId: UserIdSchema.parse("someone-else"), name: "theirs" });
-		await mintInbox(fixture, { userId, name: "tldr", purpose: "gmail-mapped" });
+		await mintInbox(fixture, { userId, name: "tldr", kind: { purpose: "gmail-mapped" } });
 
 		const doc = parse((await agent.get(preferencesPath(slug))).text);
 
@@ -1416,7 +1416,7 @@ describe("POST /queue/queues/:slug/preferences/inboxes", () => {
 		],
 		[
 			"the Gmail gateway",
-			(fixture, userId) => mintInbox(fixture, { userId, name: "gmail", purpose: "gmail-forwarding" }),
+			(fixture, userId) => mintInbox(fixture, { userId, name: "gmail", kind: { purpose: "gmail-forwarding" } }),
 		],
 		["something that is not an inbox address", async () => "not an address"],
 	];

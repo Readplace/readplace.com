@@ -167,6 +167,7 @@ describe("every same-origin CTA carries its own utm_source", () => {
 			domain: fixture.inboxAddress.inboxAddressDomain,
 			name: AliasNameSchema.parse("news"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		await agent.post("/queue/save").type("form").send({ url: "https://example.com/article" });
 		await fixture.articleStore.writeContent({

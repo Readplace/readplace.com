@@ -279,6 +279,7 @@ describe("POST /queue/queues/:slug/delete", () => {
 				domain: inboxAddressDomain,
 				name: AliasNameSchema.parse(name),
 				purpose: "user-alias",
+				deliveryMode: "links",
 			});
 			await inboxAddressStore.setAddressReadlist({ userId, address: inbox.address, readlist });
 		}

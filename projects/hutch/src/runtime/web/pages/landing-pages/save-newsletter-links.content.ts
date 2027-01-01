@@ -12,7 +12,7 @@ const GUIDE: LandingPageAction = {
 };
 
 export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-26",
+	lastModified: "2027-01-01",
 	title: "Save Newsletter Links to Read Later, One Address Each | Readplace",
 	description:
 		"Give each newsletter its own Readplace address. The article links in every issue land in your readlist with an AI summary, and the ads and unsubscribe links are left behind.",
@@ -23,7 +23,7 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 	titleLead: "Keep the articles. Leave the ",
 	titleHighlight: "packaging",
 	titleTail: ".",
-	lede: "Make a Readplace address for each newsletter and point the newsletter at it. When an issue lands, the article links in it are saved to your readlist, read into a clean copy and summarised. The sponsor slots, menus and unsubscribe links stay behind.",
+	lede: "Make a Readplace address for each newsletter, set it to save the articles, and point the newsletter at it. When an issue lands, the article links in it are saved to your readlist, read into a clean copy and summarised. The sponsor slots, menus and unsubscribe links stay behind.",
 	ogImageAlt: "Readplace, saving the article links from a newsletter issue into a readlist.",
 	primaryAction: {
 		key: "inbox",
@@ -33,11 +33,15 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 	secondaryActions: [GUIDE],
 	reassurance: `Newsletter addresses come with the paid plan, and every new account can make them for its first ${STRIPE_TRIAL_PERIOD_DAYS} days, no card.`,
 	stepsTitle: "How an address works",
-	stepsLede: "Three steps, set up once per newsletter.",
+	stepsLede: "Four steps, set up once per newsletter.",
 	steps: [
 		{
 			heading: "Make an address for one newsletter",
 			body: `Name it after the source, and Readplace adds ${INBOX_TOKEN_LENGTH} random characters, so TLDR becomes something like tldr-a7b2c9@read.place.`,
+		},
+		{
+			heading: "Choose “The articles it links to”",
+			body: "“What to save” sits under the name. A new address starts on “The issue itself”, which saves the whole email as one article.",
 		},
 		{
 			heading: "Point the newsletter at it",
@@ -66,7 +70,6 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 	comparisons: [],
 	limitsTitle: "What this does not do",
 	limits: [
-		"An address doesn't save the email itself as an article. To keep a newsletter's whole issue in your readlist, connect Gmail, which needs the paid plan, and choose the issue itself for that sender.",
 		"Attachments are dropped, so a PDF attached to an issue is not saved.",
 		"An address only receives what is sent to it. Past issues in your inbox have to be forwarded one at a time.",
 		`Up to ${INBOX_ADDRESS_MAX_PER_USER} live addresses per account.`,
@@ -82,7 +85,7 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 		{
 			question: "What happens to the email itself?",
 			answer:
-				"It stays on its inbox page, where you can read it, and the article links in it are saved to your readlist.",
+				"It stays on its inbox page, where you can read it. Choose “The issue itself” or “Both” for the address, and the whole issue is saved to your readlist as an article.",
 		},
 		{
 			question: "Will it click unsubscribe links?",

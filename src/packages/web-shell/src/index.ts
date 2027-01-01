@@ -85,6 +85,11 @@ export {
 	IN_FLIGHT_DOTS_STYLES,
 	renderInFlightDots,
 } from "./shared/in-flight-dots/in-flight-dots.component";
+export {
+	emailDeliveryRowLabel,
+	renderEmailDeliveryChoice,
+} from "./shared/email-delivery-choice/email-delivery-choice.component";
+export { EMAIL_DELIVERY_CHOICE_STYLES } from "./shared/email-delivery-choice/email-delivery-choice.styles";
 export { MENU_STYLES } from "./shared/menu/menu.styles";
 export { PAGINATION_STYLES } from "./shared/pagination/pagination.styles";
 export { UNDERLINE_TABS_STYLES } from "./shared/underline-tabs/underline-tabs.styles";

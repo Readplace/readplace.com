@@ -63,7 +63,7 @@ function makeIngest(storeBody: StoreEmailBody) {
 			receivedAtMessageId: ROW_ID,
 			imageDownload: { images: [], imagesOverCap: 0 },
 			origin: "gmail-import",
-			routing: { kind: "inbox" },
+			routing: { kind: "inbox", deliveryMode: "issue" },
 			gmailOrigin: undefined,
 		});
 	return { emails, completion, published, ingestIssue, ingest };
@@ -92,6 +92,7 @@ describe("initIngestParsedEmail", () => {
 				rawEmailS3Key: "gmail-import/reader/job/18c2f0a1b2c3d4e5.eml",
 				bodyS3Key: "content/issue-42/content.html",
 				linkCounts: undefined,
+				customEmailDeliveryMode: "issue",
 			},
 		);
 		assert.deepEqual(published, [
@@ -102,7 +103,7 @@ describe("initIngestParsedEmail", () => {
 					receivedAtMessageId: ROW_ID,
 					recipientAddress: READLIST_ADDRESS,
 					origin: "gmail-import",
-					routing: { kind: "inbox" },
+					routing: { kind: "inbox", deliveryMode: "issue" },
 				},
 			},
 		]);
@@ -164,7 +165,7 @@ describe("initIngestParsedEmail", () => {
 			receivedAtMessageId: ROW_ID,
 			imageDownload: { images: [], imagesOverCap: 7 },
 			origin: "receive",
-			routing: { kind: "inbox" },
+			routing: { kind: "inbox", deliveryMode: "issue" },
 			gmailOrigin: undefined,
 		});
 

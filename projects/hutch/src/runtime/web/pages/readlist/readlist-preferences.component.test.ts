@@ -458,6 +458,7 @@ describe("ReadlistPreferencesPage", () => {
 			disabledAt: undefined,
 			purpose: "user-alias",
 			readlist: LATER,
+			deliveryMode: undefined,
 		};
 		const doc = documentOf(page({ inboxes: [news] }).content.html);
 

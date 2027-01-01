@@ -58,7 +58,7 @@ import { unwrappedPreProcessors, withUnwrapPreprocessing } from "./web/unwrap-pr
 import { isStaticAssetRequestPath } from "./web/static-asset-paths";
 import { type AnalyticsEvent, createAnalyticsMiddleware } from "@packages/web-analytics";
 import { createViewerIdentityMiddleware } from "@packages/viewer-identity";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type {
 	SubscriptionLogEvent,
@@ -426,6 +426,7 @@ function flattenFixtureToAppDependencies(
 					domain: fixture.inboxAddress.inboxAddressDomain,
 					name: DEFAULT_INBOX_ALIAS,
 					purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+					deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 				})
 				.then(() => undefined),
 		listInboxAddresses: fixture.inboxAddress.inboxAddressStore.listAddressesByUserId,
@@ -435,6 +436,7 @@ function flattenFixtureToAppDependencies(
 				...input,
 				domain: fixture.inboxAddress.inboxAddressDomain,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			}),
 		clearReadlistFromAddresses: fixture.inboxAddress.inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: fixture.inboxEmail.inboxEmailStore.listReceivedSenders,

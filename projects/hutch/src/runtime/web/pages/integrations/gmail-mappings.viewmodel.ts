@@ -1,4 +1,4 @@
-import { type AppSurface, withSurface } from "@packages/web-shell";
+import { type AppSurface, emailDeliveryRowLabel, withSurface } from "@packages/web-shell";
 import assert from "node:assert";
 import type {
 	ForwardableSender,
@@ -24,7 +24,6 @@ import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { buildReadlistUrl } from "../readlist/readlist.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
-import { gmailDeliveryCopy } from "./gmail-delivery-copy";
 import { type FormField, type GmailFormAction, gmailActionOnSurface, gmailBodyFields, gmailGetFields, gmailLinkFields, trackGmail } from "./gmail-form-fields";
 import { importFollowsMapping, latestGmailImportsBySender } from "./gmail-import-actions";
 import type { GmailSenderCandidate } from "./gmail-sender-picker.viewmodel";
@@ -335,7 +334,7 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: readlist.label, href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
 		destinationNote: destination.kind === "readlist" ? undefined : unresolvedNote({ reason: destination.reason, readlistChoiceShown: input.readlistChoiceShown }),
 		deliveryMode,
-		deliveryLabel: gmailDeliveryCopy()[deliveryMode].row,
+		deliveryLabel: emailDeliveryRowLabel(deliveryMode),
 		forwarding,
 		forwardingLabel: forwardingLabels()[forwarding],
 		importState,

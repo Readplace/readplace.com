@@ -30,6 +30,7 @@ function inbox(input: {
 		disabledAt: input.disabledAt,
 		purpose: input.purpose ?? "user-alias",
 		readlist: undefined,
+		deliveryMode: undefined,
 	};
 }
 

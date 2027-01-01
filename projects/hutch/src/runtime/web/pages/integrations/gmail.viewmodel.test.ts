@@ -40,7 +40,7 @@ function mapped(senderEmail: typeof TLDR): GmailMapping {
 const ALL_ENTRY: InboxAddressEntry = {
 	address: ALL_ADDRESS, userId: USER, name: AliasNameSchema.parse("gmail"),
 	token: InboxTokenSchema.parse("b8c3d0"), createdAt: "2026-08-27T00:00:00.000Z",
-	disabledAt: undefined, purpose: "gmail-readlist", readlist: undefined,
+	disabledAt: undefined, purpose: "gmail-readlist", readlist: undefined, deliveryMode: undefined,
 };
 
 function recognised(entries: [typeof TLDR, string][]): GmailPageInput["detection"] {
@@ -346,7 +346,7 @@ describe("GMail Newsletters shared choice for ticked senders", () => {
 			state: { sender: [TLDR, BREW] },
 		}));
 		assert.equal(vm.readlistPicker.choiceLabel, "All, Tech");
-		assert.deepEqual(vm.delivery.options.map((option) => [option.value, option.checked]), [["issue", true], ["links", false], ["both", false]]);
+		assert.equal(vm.chosenDelivery, "issue");
 		assert.deepEqual(vm.pickerState.readlist, ["default", "tech"]);
 		assert.equal(vm.save.offerImport, true);
 	});

@@ -21,6 +21,7 @@ function entry(input: {
 		disabledAt: input.disabledAt,
 		purpose: "user-alias",
 		readlist: undefined,
+		deliveryMode: undefined,
 	};
 }
 
@@ -48,6 +49,8 @@ describe("toInboxAddressesViewModel", () => {
 				addressAriaLabel: "Custom email: my-newsletter",
 				copyAriaLabel: "Copy custom email: my-newsletter",
 				disableAriaLabel: "Disable custom email: my-newsletter",
+				editAriaLabel: "Edit custom email: my-newsletter",
+				delivery: { mode: "links", label: "Saves the linked articles" },
 			},
 		]);
 		expect(vm.disabledAddresses).toEqual([
@@ -57,6 +60,8 @@ describe("toInboxAddressesViewModel", () => {
 				addressAriaLabel: "Custom email: gmail",
 				copyAriaLabel: "Copy custom email: gmail",
 				disableAriaLabel: "Disable custom email: gmail",
+				editAriaLabel: "Edit custom email: gmail",
+				delivery: { mode: "links", label: "Saves the linked articles" },
 			},
 			{
 				name: "substack",
@@ -64,6 +69,8 @@ describe("toInboxAddressesViewModel", () => {
 				addressAriaLabel: "Custom email: substack",
 				copyAriaLabel: "Copy custom email: substack",
 				disableAriaLabel: "Disable custom email: substack",
+				editAriaLabel: "Edit custom email: substack",
+				delivery: { mode: "links", label: "Saves the linked articles" },
 			},
 		]);
 		expect(vm.hasDisabled).toBe(true);
@@ -85,6 +92,8 @@ describe("toInboxAddressesViewModel", () => {
 				addressAriaLabel: "Custom email: my-newsletter",
 				copyAriaLabel: "Copy custom email: my-newsletter",
 				disableAriaLabel: "Disable custom email: my-newsletter",
+				editAriaLabel: "Edit custom email: my-newsletter",
+				delivery: { mode: "links", label: "Saves the linked articles" },
 			},
 			{
 				name: "gmail",
@@ -92,6 +101,8 @@ describe("toInboxAddressesViewModel", () => {
 				addressAriaLabel: "Custom email: gmail",
 				copyAriaLabel: "Copy custom email: gmail",
 				disableAriaLabel: "Disable custom email: gmail",
+				editAriaLabel: "Edit custom email: gmail",
+				delivery: { mode: "links", label: "Saves the linked articles" },
 			},
 		]);
 		expect(vm.disabledAddresses).toEqual([]);

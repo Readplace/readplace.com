@@ -97,8 +97,8 @@ export const enUS = {
 		},
 	},
 	inboxDelivery: {
-		emails: "Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. For Gmail senders, your delivery choice controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
-		addresses: "Subscribe with one of these custom emails or forward an issue to it. The issue stays in Inbox. Readplace saves its article links to All and checks them against your saved readlist preferences.",
+		emails: "Newsletters sent to your custom emails or forwarded from enabled Gmail senders appear here. Your choice for each custom email or Gmail sender controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
+		addresses: "Subscribe with one of these custom emails or forward an issue to it. The issue stays in Inbox. Your choice for each custom email controls whether Readplace saves the issue itself, every article link or both to All. It checks what it saves against your saved readlist preferences.",
 	},
 	customEmails: {
 		notIncluded: {
@@ -106,7 +106,7 @@ export const enUS = {
 		},
 		paidPlanLocked: {
 			title: "Custom emails are part of a paid plan",
-			body: "Emails already sent to your custom emails stay in your Inbox, but their links aren't saved to All on the free plan.",
+			body: "Emails already sent to your custom emails stay in your Inbox, but nothing from them is saved to All on the free plan.",
 			link: "See plans",
 		},
 		page: {
@@ -142,6 +142,15 @@ export const enUS = {
 			status: {
 				active: "Active",
 				disabled: "Disabled",
+			},
+			edit: {
+				open: "Edit",
+				ariaLabel: "Edit custom email: {name}",
+				title: "Edit {name}",
+				body: "Your choice applies to emails that arrive from now on. Emails already in your Inbox don't change.",
+				cancel: "Cancel",
+				save: "Save",
+				savedToast: "Updated what \"{name}\" saves",
 			},
 			disable: "Disable",
 			enable: "Enable",
@@ -182,11 +191,11 @@ export const enUS = {
 		empty: {
 			title: "No emails yet",
 			noAddress: {
-				body: "Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the articles it links to into All.",
+				body: "Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the issue, the articles it links to or both to All, whichever you choose.",
 				create: "Create my first custom email",
 			},
 			noMail: {
-				body: "Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the articles it links to into All.",
+				body: "Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the issue, the articles it links to or both to All, whichever you chose.",
 			},
 		},
 		status: {
@@ -295,7 +304,7 @@ export const enUS = {
 				restore: "Couldn't finish restoring removed links. Restore again to finish the rest.",
 			},
 			laterEmails:
-				"Later emails from these newsletters still save their links to All. To stop that, stop forwarding the newsletter, disable its custom email, or for a Gmail newsletter change “What to save”.",
+				"Later emails from these newsletters still save what you chose to All. To change that, edit “What to save” for the newsletter's custom email or Gmail sender, stop forwarding the newsletter, or disable its custom email.",
 		},
 		confirm: {
 			title: "Newsletter Links Removal",

@@ -150,7 +150,7 @@ export const HOME_WAYS_WITHOUT_A_CLIENT: readonly HomeWayRow[] = [
 		bodyLead: "On the paid plan, every account gets its own address at read.place, shaped like",
 		examples: ["my-tech-newsletter@read.place", "my-other-newsletter@read.place"],
 		bodyTail:
-			"Subscribe with your Readplace email, or forward an issue to it, and it automatically saves the article links out of the email.",
+			"Subscribe with your Readplace email, or forward an issue to it, and it automatically saves the issue itself, the articles it links to, or both.",
 		links: [
 			{
 				label: "How that works",

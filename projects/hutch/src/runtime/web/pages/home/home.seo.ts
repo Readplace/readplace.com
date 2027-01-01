@@ -147,7 +147,7 @@ export function buildHomeSeo(input: {
 					`Saving from ${AI_ASSISTANTS_LISTED} and other MCP clients over a hosted MCP server`,
 					"Paste any article or PDF link on readplace.com to read it in the reader view with no account",
 					"Bulk import of bookmark, Pocket and newsletter export files, or every link on a page URL, before you create an account",
-					"A per-newsletter forwarding address on every account, so newsletters land in Readplace with their article links pulled out",
+					"A per-newsletter forwarding address on every account, so newsletters land in Readplace as whole issues, as their article links, or both",
 					"A save-button snippet publishers can embed on their own site",
 					"Distraction-free reader view powered by Readability.js",
 					"AI-generated TL;DR summaries for every saved article",

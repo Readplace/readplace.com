@@ -1,4 +1,7 @@
+import { emailDeliveryRowLabel } from "@packages/web-shell";
 import {
+	customEmailDeliveryMode,
+	type EmailDeliveryMode,
 	INBOX_ADDRESS_MAX_PER_USER,
 	type InboxAddressEntry,
 	isLiveAddress,
@@ -15,6 +18,8 @@ export interface InboxAddressRowViewModel {
 	addressAriaLabel: string;
 	copyAriaLabel: string;
 	disableAriaLabel: string;
+	editAriaLabel: string;
+	delivery: { mode: EmailDeliveryMode; label: string } | undefined;
 }
 
 export type InboxAlertKey = "create-failed" | "limit";
@@ -98,11 +103,14 @@ export function toInboxAddressAriaLabels(name: string): {
 }
 
 function toRow(entry: InboxAddressEntry): InboxAddressRowViewModel {
+	const mode = customEmailDeliveryMode(entry);
 	return {
 		address: entry.address,
 		name: entry.name,
 		...toInboxAddressAriaLabels(entry.name),
 		disableAriaLabel: t("customEmails.page.disableAriaLabel", { name: entry.name }),
+		editAriaLabel: t("customEmails.page.edit.ariaLabel", { name: entry.name }),
+		delivery: mode === undefined ? undefined : { mode, label: emailDeliveryRowLabel(mode) },
 	};
 }
 

@@ -551,6 +551,7 @@ async function seedAccount(
 		domain: "read.place",
 		name: AliasNameSchema.parse("news"),
 		purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+		deliveryMode: "issue",
 	});
 
 	s.oauthDeps.userIdIndex.set(userId, new Set([`at-${label}`]));

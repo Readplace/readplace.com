@@ -15,7 +15,7 @@ import {
 } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import type { Logger } from "@packages/logger";
-import { acceptedGmailRouting } from "./accepted-gmail-routing";
+import { acceptedEmailRouting } from "./accepted-email-routing";
 import type { EmailImageDownload } from "./download-email-images";
 import type { StoreEmailBody } from "./store-email-body";
 
@@ -70,7 +70,10 @@ export function initIngestParsedEmail(deps: {
 		routing,
 		gmailOrigin,
 	}) => {
-		const gmailSnapshot: Pick<InboxEmailEntry, "gmailDestinationAddresses" | "gmailDeliveryMode"> =
+		const routingSnapshot: Pick<
+			InboxEmailEntry,
+			"gmailDestinationAddresses" | "gmailDeliveryMode" | "customEmailDeliveryMode"
+		> =
 			routing.kind === "gmail"
 				? {
 						gmailDestinationAddresses: [
@@ -81,7 +84,7 @@ export function initIngestParsedEmail(deps: {
 						],
 						gmailDeliveryMode: routing.deliveryMode,
 					}
-				: {};
+				: { customEmailDeliveryMode: routing.deliveryMode };
 		const row = {
 			userId,
 			receivedAtMessageId,
@@ -92,7 +95,7 @@ export function initIngestParsedEmail(deps: {
 			receivedAt,
 			rawEmailS3Key,
 			linkCounts: undefined,
-			...gmailSnapshot,
+			...routingSnapshot,
 		};
 		const bodyS3Key = await storeBody({
 			userId,
@@ -123,13 +126,12 @@ export function initIngestParsedEmail(deps: {
 				: await getEmail({ userId, receivedAtMessageId });
 		assert(accepted, "duplicate accepted email row is present");
 		await addGmailOrigins({ userId, receivedAtMessageId, origins: gmailOrigin === undefined ? [] : [gmailOrigin] });
-		const acceptedRouting = acceptedGmailRouting(accepted) ?? routing;
 		await publishEvent(EmailReceivedEvent, {
 			userId,
 			receivedAtMessageId,
 			recipientAddress: accepted.recipientAddress,
 			origin,
-			routing: acceptedRouting,
+			routing: acceptedEmailRouting({ accepted, proposed: routing }),
 		});
 		logger.info("[ingest-parsed-email] stored", {
 			receivedAtMessageId,

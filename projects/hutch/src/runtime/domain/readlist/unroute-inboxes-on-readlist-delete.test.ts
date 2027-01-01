@@ -16,6 +16,7 @@ async function inboxRoutedToWork() {
 		domain: "read.place",
 		name: AliasNameSchema.parse("news"),
 		purpose: "user-alias",
+		deliveryMode: "links",
 	});
 	await addresses.setAddressReadlist({ userId: READER, address: inbox.address, readlist: WORK });
 	return addresses;

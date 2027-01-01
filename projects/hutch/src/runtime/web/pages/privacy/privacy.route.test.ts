@@ -126,6 +126,15 @@ describe("GET /privacy", () => {
 		expect(items.some((text) => text?.includes("For newsletters, each issue's subject, sender, link addresses and link text are sent to an AI provider to tell articles from ads and menus, and, for a readlist you described, what you wrote and the articles you kept in it or took out of it are sent with them to choose which fit."))).toBe(true);
 	});
 
+	it("says a saved issue's text goes to an AI provider, for a custom email and a Gmail sender alike", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll(".legal-page__item-text"), (item) => item.textContent);
+		expect(items.some((text) => text?.includes("When a custom email or a Gmail sender is set to save the issue itself, each issue's text is sent to an AI provider to write its summary."))).toBe(true);
+	});
+
 	it("says what a Smart Readlist sends to an AI provider", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -186,7 +195,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 27 December 2026");
+		expect(response.text).toContain("Last updated: 1 January 2027");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
