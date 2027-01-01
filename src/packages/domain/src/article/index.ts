@@ -185,6 +185,7 @@ export {
 	type WrapperFamily,
 } from "./wrapper-url";
 export { calculateReadTime } from "./estimated-read-time";
+export { countReadingWords } from "./count-reading-words";
 export {
 	readTimeMinutes,
 	type DisplayableReadTime,

@@ -36,6 +36,7 @@ func initSloganSource(
 		guard let url = Href.resolve(AppConfig.slogansPath, baseURL: baseURL) else { return [] }
 		var request = URLRequest(url: url)
 		request.setValue("application/json", forHTTPHeaderField: "Accept")
+		request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		request.setValue(AppConfig.clientIos, forHTTPHeaderField: AppConfig.clientHeader)
 		request.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
 		do {

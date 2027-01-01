@@ -16,6 +16,7 @@ import {
 	certifiesArticle,
 	clipMetadataExcerpt,
 	contentSavedFromHostExcerpt,
+	countReadingWords,
 	type CoverageOutcome,
 	imageSavedFromHostExcerpt,
 	isWorseOutcome,
@@ -262,7 +263,7 @@ function finalizePlainTextArticle(input: {
 		return { ok: false, reason: "Invalid URL" };
 	}
 	const { hostname, pathname } = pageUrl;
-	const wordCount = text.trim().split(/\s+/).length;
+	const wordCount = countReadingWords(text);
 	return {
 		ok: true,
 		article: {

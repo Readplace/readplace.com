@@ -43,7 +43,7 @@ object MediaUploadFixtures {
 		oauth: OAuth = oauth(baseUrl, store),
 	): ReadplaceApi {
 		val client = OkHttpClient.Builder().cookieJar(EphemeralCookieJar()).followRedirects(false).build()
-		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, ioDispatcher)
+		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, { "en-US" }, ioDispatcher)
 	}
 
 	fun tokenResponse(access: String): String =

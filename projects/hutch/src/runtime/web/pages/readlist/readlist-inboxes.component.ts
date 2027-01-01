@@ -7,11 +7,7 @@ import {
 	isLiveAddress,
 	normalizeAliasName,
 } from "@packages/domain/inbox";
-import {
-	DEFAULT_READLIST_LABEL,
-	type ReadlistRef,
-	type ReadlistSlug,
-} from "@packages/domain/readlist";
+import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { type AppSurface, render, withInternalTracking, withSurface } from "@packages/web-shell";
@@ -125,8 +121,8 @@ export function buildReadlistInboxes(input: {
 				address: inbox.address,
 				destinationText:
 					routedTo === undefined
-						? t("readlistInboxes.savesTo", { all: DEFAULT_READLIST_LABEL })
-						: t("readlistInboxes.savesToBoth", { all: DEFAULT_READLIST_LABEL, readlist: routedTo.label }),
+						? t("readlistInboxes.savesTo", { all: t("defaultReadlist.name") })
+						: t("readlistInboxes.savesToBoth", { all: t("defaultReadlist.name"), readlist: routedTo.label }),
 				routing,
 				routedHere: routing === "here",
 				action: withSurface(withInternalTracking(action, {
@@ -142,7 +138,7 @@ export function buildReadlistInboxes(input: {
 		sectionClass: SECTION_CLASS[state],
 		state,
 		descriptionLines: [
-			t("readlistInboxes.description", { all: DEFAULT_READLIST_LABEL, readlist: input.readlist.label }),
+			t("readlistInboxes.description", { all: t("defaultReadlist.name"), readlist: input.readlist.label }),
 		],
 		deliveryLabel: t("readlistInboxes.deliveryLabel"),
 		rows,

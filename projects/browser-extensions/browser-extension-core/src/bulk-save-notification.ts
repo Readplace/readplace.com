@@ -1,10 +1,9 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
 import type { GuardedResult } from "./auth/auth.types";
+import { extensionCopy } from "./extension-locale";
 import { summarizeBulkSave } from "./popup/save-all-tabs";
 import type { BulkSaveResult } from "./reading-list/reading-list.types";
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 export const BULK_SAVE_FAILED_TITLE = t("notification.bulkSave.failedTitle");
 const BULK_SAVE_FAILED_MESSAGE = t("notification.bulkSave.failedMessage");

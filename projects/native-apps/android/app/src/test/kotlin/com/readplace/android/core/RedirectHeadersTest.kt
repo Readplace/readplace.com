@@ -110,6 +110,7 @@ class RedirectHeadersTest {
 			listOf(
 				"Authorization",
 				"Accept",
+				"Accept-Language",
 				"X-Readplace-Client",
 				"X-Readplace-Save-Continuity",
 				"X-Readplace-Home-Readlist",

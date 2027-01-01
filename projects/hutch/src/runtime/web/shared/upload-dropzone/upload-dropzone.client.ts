@@ -1,3 +1,5 @@
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
+
 export type FileKind = "upload" | "links" | "unsupported";
 
 export function acceptsFile(file: { name: string; type: string }, accept: string): boolean {
@@ -18,15 +20,27 @@ export function classifyFile(file: { name: string; type: string }, accepts: read
 	return "unsupported";
 }
 
-export function formatBytes(bytes: number): string {
+export interface UploadCopy {
+	uploading: string;
+	kilobytes: string;
+	megabytes: string;
+}
+
+export function formatBytes(bytes: number, text: { copy: UploadCopy; locale: string }): string {
+	const size = (value: number, fractionDigits: number) =>
+		new Intl.NumberFormat(text.locale, {
+			useGrouping: false,
+			minimumFractionDigits: fractionDigits,
+			maximumFractionDigits: fractionDigits,
+		}).format(value);
 	const clamped = bytes > 0 ? bytes : 0;
 	const mb = clamped / (1024 * 1024);
 	if (mb < 0.1) {
 		const kb = Math.round(clamped / 1024);
-		return `${kb} KB`;
+		return text.copy.kilobytes.split("{size}").join(size(kb, 0));
 	}
 	const rounded = Math.round(mb * 10) / 10;
-	return `${rounded.toFixed(1)} MB`;
+	return text.copy.megabytes.split("{size}").join(size(rounded, 1));
 }
 
 export interface UploadProgress {
@@ -147,7 +161,15 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		if (!progress.lengthComputable || progress.total <= 0) return;
 		const pct = Math.min(100, Math.max(0, Math.round((progress.loaded / progress.total) * 100)));
 		widget.fill.style.width = `${pct}%`;
-		widget.label.textContent = `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)} (${pct}%)`;
+		const copy: UploadCopy = JSON.parse(requiredAttribute(widget.form, "data-copy"));
+		const locale = supportedLocaleOrDefault(doc.documentElement.lang);
+		widget.label.textContent = copy.uploading
+			.split("{loaded}")
+			.join(formatBytes(progress.loaded, { copy, locale }))
+			.split("{total}")
+			.join(formatBytes(progress.total, { copy, locale }))
+			.split("{percent}")
+			.join(new Intl.NumberFormat(locale, { style: "percent" }).format(pct / 100));
 	}
 
 	function chosenFile(widget: Widget): File | undefined {

@@ -107,6 +107,7 @@ import { initInMemoryLinkSaved } from '@packages/test-fixtures/providers/events'
 import { initInMemoryHostedCheckout } from '@packages/test-fixtures/providers/hosted-checkout'
 import { CheckoutSessionIdSchema } from '@packages/test-fixtures/providers/hosted-checkout'
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_TOTP_SECRET } from './admin-extend-trial/admin-e2e-user'
+import { DEFAULT_LOCALE } from '@packages/translations/locale'
 import { renderChangelogBannerShell } from '@packages/web-shell'
 import { E2E_CHANGELOG_BANNER, E2E_CHANGELOG_BANNER_HEADER } from './changelog-banner-fixture'
 
@@ -1634,7 +1635,7 @@ server.get('/blog/changelog-banner', (req, res) => {
 		res.status(204).end()
 		return
 	}
-	res.type('html').send(renderChangelogBannerShell({ banner: E2E_CHANGELOG_BANNER }))
+	res.type('html').send(renderChangelogBannerShell({ locale: DEFAULT_LOCALE, banner: E2E_CHANGELOG_BANNER }))
 })
 
 type ReceivedSaveContent = { url: string | undefined; mediaType: string | undefined; contentBytes: number | undefined; contentBase64: string | undefined; status: number }

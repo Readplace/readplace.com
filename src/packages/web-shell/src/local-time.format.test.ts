@@ -7,6 +7,7 @@ import {
 	toRelativeOrDate,
 	toRelativePhrase,
 } from "./local-time.format";
+import { relativeLabel } from "./local-time.instant";
 
 const ISO = "2026-06-24T09:00:00.000Z";
 
@@ -135,6 +136,27 @@ describe("toRelativeOrDate", () => {
 			label: "Apr 25, 2026",
 			mode: "date",
 		});
+	});
+});
+
+describe("toRelativeOrDate in en-AU", () => {
+	const now = new Date("2026-06-24T12:00:00.000Z");
+
+	it.each([
+		{ ms: 30_000, label: "just now" },
+		{ ms: 5 * 60_000, label: "5m ago" },
+		{ ms: 3 * 3_600_000, label: "3h ago" },
+		{ ms: 2 * 86_400_000, label: "2d ago" },
+	])("says $label as en-US does", ({ ms, label }) => {
+		const iso = new Date(now.getTime() - ms).toISOString();
+		expect(toRelativeOrDate({ iso, now, locale: "en-AU" }).label).toBe(label);
+	});
+});
+
+describe("relativeLabel", () => {
+	it("words the present and the recent past as the language does", () => {
+		expect(relativeLabel({ tag: "ja", ago: 0, unit: "second" })).toBe("今");
+		expect(relativeLabel({ tag: "ja", ago: 5, unit: "minute" })).toBe("5分前");
 	});
 });
 

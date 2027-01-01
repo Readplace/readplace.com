@@ -1,4 +1,5 @@
 export const enUS = {
+	defaultReadlist: { name: "All" },
 	smartReadlist: {
 		title: "Create a Smart Readlist",
 		create: "Create a readlist",
@@ -214,6 +215,15 @@ export const enUS = {
 	},
 	readlistOffline: {
 		download: "Download unread for offline",
+		listingUnavailable: "Couldn't load your unread articles",
+		preparing: "Preparing download…",
+		downloading: "Downloading {done} of {total}",
+		resume: "{done} of {total} downloaded. Press to continue.",
+		available: "{available} available offline",
+		availableSomeNotReady: "{available} available offline, {notReady} not ready",
+		signedOut: "You were signed out. Sign in and press again to continue.",
+		signedOutFrom: "You were signed out. Sign in and press again to continue from {done}.",
+		saved: "Saved offline",
 		banner: {
 			processing: "Some of these articles weren't downloaded with their content. Open them when you're back online to read them.",
 			unavailable: "Readplace couldn't get the content of some of these articles, so they can't be read offline.",

@@ -516,6 +516,10 @@ export const enUS = {
 			},
 			cancel: "Cancel",
 			lead: "Copy a link to this article or send it to an app.",
+			status: {
+				copied: "Link copied to clipboard",
+				pressCtrlC: "Press Ctrl+C",
+			},
 			link: {
 				readerView: "Reader view",
 				original: "Original link",

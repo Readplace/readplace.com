@@ -257,6 +257,16 @@ final class OAuthServiceTests: XCTestCase {
 		)
 	}
 
+	func testExchangeCodeAsksForTheAppsLanguage() async throws {
+		let store = TestSupport.loggedInStore()
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.tokenResponse(access: "a", refresh: "r")) }
+
+		try await makeService(store: store).exchangeCode("c", verifier: "v", redirectURI: AppConfig.nativeCallbackURL)
+
+		let record = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/token").first)
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testRefreshNamesTheBuildInItsUserAgent() async throws {
 		let store = TestSupport.loggedInStore(access: "a1", refresh: "r1")
 		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.tokenResponse(access: "a2", refresh: nil)) }
@@ -281,6 +291,7 @@ final class OAuthServiceTests: XCTestCase {
 			record.request.value(forHTTPHeaderField: "User-Agent"), TestSupport.nativeUserAgent,
 			"revoke builds its own request instead of the token one, so identity added only to the token request leaves sign-out anonymous"
 		)
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 	}
 }
 

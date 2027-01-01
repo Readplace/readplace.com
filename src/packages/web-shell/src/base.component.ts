@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { readerTranslator } from "@packages/translations/reader-locale";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import {
 	BANNER_AREA_STYLES,
@@ -416,6 +416,7 @@ export function initBase(config: BaseConfig): RenderBase {
 			extensionSuggestionBannerStyles: EXTENSION_SUGGESTION_BANNER_STYLES,
 			distractionFreeStyles: DISTRACTION_FREE_STYLES,
 			changelogBanner: renderChangelogBannerSlot({
+				locale: currentReaderLocale(),
 				banner: state.changelogBanner,
 				returnTo: state.currentPath,
 				clickSurface: body.clickSurface,

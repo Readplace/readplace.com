@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { chapterSectionId } from "@packages/domain/article";
+import { chapterSectionId, countReadingWords } from "@packages/domain/article";
 import { parseHTML } from "linkedom";
 import type { EpubChapter } from "./epub-chapters";
 import { resolveZipPath } from "./xml-elements";
@@ -102,7 +102,7 @@ export function buildBookBody(params: { chapters: EpubChapter[]; resolveImage: R
 		return {
 			html: `${toc.outerHTML}${bodies.map(({ heading, body }) => `${heading.outerHTML}${body.innerHTML.trim()}`).join("")}`,
 			sectionCount: chapters.length,
-			wordCount: text === "" ? 0 : text.split(" ").length,
+			wordCount: countReadingWords(text),
 			excerpt: text.slice(0, EXCERPT_LENGTH),
 		};
 	});

@@ -20,6 +20,7 @@ export const enUS = {
 		text: "The page you are looking for does not exist or has been moved.",
 		action: "Go to homepage",
 	},
+	localeChoice: { ownName: "English (United States)" },
 	popover: {
 		close: "Close",
 		cancel: "Cancel",

@@ -1,0 +1,27 @@
+package com.readplace.android.app
+
+import com.readplace.android.R
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+class RequestLanguageTest {
+	private fun requestLanguage(): String =
+		RuntimeEnvironment.getApplication().getString(R.string.request_language)
+
+	@Test
+	@Config(qualifiers = "en-rUS")
+	fun `an American device asks the server for American English`() {
+		assertEquals("en-US", requestLanguage())
+	}
+
+	@Test
+	@Config(qualifiers = "en-rAU")
+	fun `an Australian device asks the server for Australian English`() {
+		assertEquals("en-AU", requestLanguage())
+	}
+}

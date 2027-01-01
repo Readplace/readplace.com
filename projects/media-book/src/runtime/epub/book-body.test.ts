@@ -38,6 +38,12 @@ describe("buildBookBody", () => {
 		assert.equal(body.sectionCount, 2);
 	});
 
+	it("counts the words of text written without spaces", async () => {
+		const body = await buildBookBody([{ path: "OEBPS/one.xhtml", title: "One", xhtml: chapterXhtml("<p>東京都は今日も雨です。</p>") }]);
+
+		assert.equal(body.wordCount, 7);
+	});
+
 	it("drops an image the resolver does not keep, an svg without an image, and scripts, keeping the text around them", async () => {
 		const body = await buildBookBody([
 			{

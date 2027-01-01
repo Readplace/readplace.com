@@ -46,7 +46,7 @@ function bodyParagraphs(input: {
 	const reactivateUrl = input.reactivateUrl;
 	return [
 		{
-			html: `${t("automationSavesHeldEmail.reassurancePrefix")}<a href="${reactivateUrl}" style="color:${EMAIL_COLORS.primaryText};">${t("automationSavesHeldEmail.reassuranceLink")}</a>.`,
+			html: `${t("automationSavesHeldEmail.reassurancePrefix")}<a href="${reactivateUrl}" style="color:${EMAIL_COLORS.primaryText};">${t("automationSavesHeldEmail.reassuranceLink")}</a>${t("automationSavesHeldEmail.reassuranceAfter")}`,
 			text: t("automationSavesHeldEmail.reassurancePlain", { url: reactivateUrl }),
 		},
 	];

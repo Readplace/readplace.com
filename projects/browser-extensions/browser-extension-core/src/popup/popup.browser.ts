@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
 import type { Logger } from "@packages/logger";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import type { SupportedLocale } from "@packages/translations/locale";
 import { type IconName, iconSvg } from "@packages/ui-icons";
 import type { ZodType } from "zod";
 import { advertisesBulkSave } from "../advertised-capabilities";
@@ -29,6 +28,7 @@ import {
 	shortcutHintSegments,
 } from "../command-shortcuts";
 import type { ReadingListItem } from "../domain/reading-list-item.types";
+import { extensionCopy, extensionLocale } from "../extension-locale";
 import { assert } from "../invariant";
 import { installShortcuts } from "../keydown-shortcuts";
 import type { PopupMessage, PopupReplyFor } from "../popup-protocol";
@@ -86,7 +86,7 @@ interface PopupBrowser {
 	commands: { getAll: () => Promise<readonly { name?: string; shortcut?: string }[]> };
 }
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 /** The client's own presentation map: an action variant -> the popup's CSS
  * class. The server never sends a class; the variant comes from mapping the
@@ -154,11 +154,13 @@ export function initPopup(deps: {
 	browser: PopupBrowser;
 	appDomains: readonly string[];
 	logger: Logger;
-	views: string;
+	views: Readonly<Record<SupportedLocale, string>>;
 }): void {
 	const { browser, appDomains, logger } = deps;
 
-	document.body.innerHTML = deps.views;
+	const locale = extensionLocale();
+	document.documentElement.lang = locale;
+	document.body.innerHTML = deps.views[locale];
 	document.body.classList.remove("popup-shell");
 
 	const suppressed: ContentShortcuts = {

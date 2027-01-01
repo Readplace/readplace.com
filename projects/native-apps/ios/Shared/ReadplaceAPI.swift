@@ -557,6 +557,7 @@ final class ReadplaceAPI {
 		}
 		authed.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 		authed.setValue(AppConfig.sirenMediaType, forHTTPHeaderField: "Accept")
+		authed.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		// Identifies this request as coming from the iOS app so the server records
 		// onboarding completion per-user (Safari on the same phone can't see the
 		// app's cookies, so it can't rely on the extension's cookie signals).

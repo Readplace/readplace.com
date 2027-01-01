@@ -43,7 +43,7 @@ function selectedTags(section: Element): string[] {
 
 describe("the Account page's Language section", () => {
 	describe("rendering", () => {
-		it("offers System Settings first, then each supported locale with its flag, country and tag", async () => {
+		it("offers System Settings first, then each supported locale in its own name", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-render@example.com");
 
@@ -59,8 +59,8 @@ describe("the Account page's Language section", () => {
 			expect(section.querySelector("#account-section-language")?.textContent).toBe("Language");
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.textContent)).toEqual([
 				"System Settings",
-				"🇺🇸 United States (en-US)",
-				"🇦🇺 Australia (en-AU)",
+				"English (United States)",
+				"English (Australia)",
 			]);
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.getAttribute("value"))).toEqual([
 				"system",

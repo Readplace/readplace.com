@@ -205,6 +205,7 @@ class ReadplaceApi(
 	client: OkHttpClient,
 	private val oauth: OAuth,
 	private val nativeUserAgent: String,
+	private val requestLanguage: () -> String,
 	private val ioDispatcher: CoroutineDispatcher,
 	/** Conservative ceiling on bytes pulled into the share target for an external
 	 * content fetch. Well under the server's `MAX_PDF_BYTES` OCR ceiling: that is an
@@ -453,6 +454,7 @@ class ReadplaceApi(
 			.header("Cookie", cookies.filter { it.matches(target) }.joinToString("; ") { "${it.name}=${it.value}" })
 			.header(ReaderPrefetch.PURPOSE_HEADER, ReaderPrefetch.PURPOSE_VALUE)
 			.header("Accept", ReaderPrefetch.DOCUMENT_ACCEPT)
+			.header("Accept-Language", requestLanguage())
 			.header("User-Agent", AppConfig.WEB_VIEW_USER_AGENT)
 			.build()
 		return withContext(ioDispatcher) {
@@ -651,6 +653,7 @@ class ReadplaceApi(
 		val authed = request.newBuilder()
 			.header("Authorization", "Bearer ${credentials.tokens.accessToken.raw}")
 			.header("Accept", AppConfig.SIREN_MEDIA_TYPE)
+			.header("Accept-Language", requestLanguage())
 			// Identifies this request as coming from the Android app so the server
 			// records onboarding completion per-user (a browser on the same phone can't
 			// see the app's cookies, so it can't rely on the extension's cookie signals).

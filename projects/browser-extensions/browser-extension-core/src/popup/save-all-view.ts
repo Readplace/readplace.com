@@ -1,5 +1,3 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
 import {
 	type BulkSaveRun,
 	type RunViewKind,
@@ -9,6 +7,7 @@ import {
 	tabCountOf,
 	viewKindOf,
 } from "../bulk-save-run/bulk-save-run";
+import { extensionCopy } from "../extension-locale";
 import { DAILY_SAVE_LIMIT_CODE, type SaveNotice } from "../reading-list/siren-wire";
 import type { WindowId } from "../domain/window-id";
 import { type SaveAllDetailLine, buildSaveAllDetailLines, isWebPageUrl, savingTabsTitle, summarizeBulkSave } from "./save-all-tabs";
@@ -28,7 +27,7 @@ export type SaveAllView = {
 
 const ANSWERED = new Set(["saved", "already-saved", "queued", "skipped", "retrying", "failed"]);
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 function countLineOf(run: BulkSaveRun | null): string {
 	if (run === null) return "";

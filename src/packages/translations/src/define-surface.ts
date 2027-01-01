@@ -1,5 +1,13 @@
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
+import {
+	DEFAULT_LOCALE,
+	type FullTranslationLocale,
+	isSpellingVariant,
+	type SpellingVariant,
+	SUPPORTED_LOCALES,
+	type SupportedLocale,
+} from "./locale";
 import type {
+	FullTranslation,
 	LeafPath,
 	LocaleOverrides,
 	MessageAt,
@@ -10,7 +18,7 @@ import type {
 	PluralPath,
 } from "./message.types";
 
-type MessageNode = string | { readonly [key: string]: MessageNode };
+export type MessageNode = string | { readonly [key: string]: MessageNode };
 
 function assert(value: unknown, message: string): asserts value {
 	if (!value) throw new Error(message);
@@ -79,20 +87,34 @@ function assertSameShape(input: { locale: string; expected: MessageNode; actual:
 	}
 }
 
+export function localeMessages(input: {
+	locale: string;
+	kind: "spelling" | "full";
+	defaultTree: MessageNode;
+	tree: unknown;
+}): MessageNode {
+	const { locale, kind, defaultTree } = input;
+	const parsed = parseNode(input.tree, "");
+	const messages = kind === "spelling" ? mergeOverrides(defaultTree, parsed) : parsed;
+	assertSameShape({ locale, expected: defaultTree, actual: messages, path: "" });
+	return messages;
+}
+
 export function defineSurface<const M extends MessageTree, N extends true | undefined = undefined>(input: {
 	readonly purpose: string;
 	readonly nonEmpty?: N;
 	readonly defaultMessages: M & (N extends true ? NoInfer<NonEmptyLeaves<M>> : unknown);
 	readonly otherLocales: {
-		readonly [L in Exclude<SupportedLocale, typeof DEFAULT_LOCALE>]: NoInfer<LocaleOverrides<M>>;
+		readonly [L in SpellingVariant]: NoInfer<LocaleOverrides<M>>;
+	} & {
+		readonly [L in FullTranslationLocale]: NoInfer<FullTranslation<M>>;
 	};
 }): Surface<M> {
 	assert(input.purpose.trim().length > 0, "A surface must state its purpose");
 	const defaultTree = parseNode(input.defaultMessages, "");
 	const others = Object.entries(input.otherLocales).map(([locale, tree]): [string, MessageNode] => {
-		const parsed = mergeOverrides(defaultTree, parseNode(tree, ""));
-		assertSameShape({ locale, expected: defaultTree, actual: parsed, path: "" });
-		return [locale, parsed];
+		const kind = isSpellingVariant(locale) ? "spelling" : "full";
+		return [locale, localeMessages({ locale, kind, defaultTree, tree })];
 	});
 	const locales = Object.fromEntries([[DEFAULT_LOCALE, defaultTree], ...others]);
 	for (const locale of SUPPORTED_LOCALES) {
@@ -140,9 +162,9 @@ export type Translator<M extends MessageTree> = {
 	readonly tPlural: <P extends PluralPath<M>>(key: P, params: PluralParams<MessageAt<M, P>>) => string;
 };
 
-const pluralRulesByLocale = new Map<SupportedLocale, Intl.PluralRules>();
+const pluralRulesByLocale = new Map<string, Intl.PluralRules>();
 
-function pluralRulesFor(locale: SupportedLocale): Intl.PluralRules {
+function pluralRulesFor(locale: string): Intl.PluralRules {
 	const cached = pluralRulesByLocale.get(locale);
 	if (cached !== undefined) return cached;
 	const rules = new Intl.PluralRules(locale);
@@ -150,7 +172,7 @@ function pluralRulesFor(locale: SupportedLocale): Intl.PluralRules {
 	return rules;
 }
 
-function messagesFor<M extends MessageTree>(surface: Surface<M>, locale: SupportedLocale): MessageNode {
+function messagesFor<M extends MessageTree>(surface: Surface<M>, locale: string): MessageNode {
 	const tree = surface.locales[locale];
 	assert(tree !== undefined, `The surface "${surface.purpose}" has no messages for ${locale}`);
 	return tree;
@@ -158,7 +180,7 @@ function messagesFor<M extends MessageTree>(surface: Surface<M>, locale: Support
 
 export function bindTranslator<M extends MessageTree>(input: {
 	surface: Surface<M>;
-	localeOf: () => SupportedLocale;
+	localeOf: () => string;
 }): Translator<M> {
 	const { surface, localeOf } = input;
 	const t = (key: string, ...params: object[]): string => {

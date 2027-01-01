@@ -2,6 +2,36 @@ import XCTest
 @testable import Readplace
 
 final class CatalogTextTests: XCTestCase {
+	private static let fullyTranslated: [String] = []
+
+	private func table(_ localization: String, of bundle: Bundle) throws -> [String: String] {
+		let localized = try XCTUnwrap(CatalogLookup.localization(localization, of: bundle))
+		let url = try XCTUnwrap(localized.url(forResource: "Localizable", withExtension: "strings"))
+		return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+	}
+
+	private func slots(_ value: String) throws -> Set<String> {
+		let pattern = try NSRegularExpression(pattern: "%[0-9]+\\$@|%%")
+		let matches = pattern.matches(in: value, range: NSRange(value.startIndex..., in: value))
+		return Set(matches.compactMap { Range($0.range, in: value).map { String(value[$0]) } })
+	}
+
+	func testEveryFullTranslationHoldsEveryKeyWithTheSlotsOfTheEnglishValue() throws {
+		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+		let declared = Set(CatalogText.allCases.map(\.rawValue) + CatalogFormat.allCases.map(\.rawValue))
+		for code in Self.fullyTranslated {
+			for bundle in [Bundle.main, extensionBundle] {
+				let english = try table("en", of: bundle)
+				let translated = try table(code, of: bundle)
+				XCTAssertEqual(Set(translated.keys), declared, code)
+				for (key, value) in translated {
+					XCTAssertEqual(try slots(value), try slots(XCTUnwrap(english[key])), "\(code) \(key)")
+				}
+			}
+		}
+	}
+
 	func testEveryTextCaseResolvesToItsCatalogValue() {
 		for entry in CatalogText.allCases {
 			XCTAssertNotEqual(entry.text, entry.rawValue)

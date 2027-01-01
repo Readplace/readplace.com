@@ -132,6 +132,30 @@ describe("share dialog copy", () => {
 		expect(copyState(dom, DIALOG)).toEqual(IDLE);
 	});
 
+	it("announces a copy in the words its panel carries, an apostrophe included", async () => {
+		const fake = clipboardThat("grants");
+		const { dom } = pageWithShare(fake);
+		const panel = inside(dom, { scope: DIALOG, selector: "[data-share-panel]" });
+		panel.setAttribute("data-copy", JSON.stringify({ copied: "L'article", pressCtrlC: "Ctrl+C" }));
+
+		click(dom, inside(dom, { scope: DIALOG, selector: "[data-share-copy]" }));
+		await fake.settled();
+
+		expect(copyState(dom, DIALOG).status).toBe("L'article");
+	});
+
+	it("still copies from a reader page saved offline before its panel carried any copy", async () => {
+		const fake = clipboardThat("grants");
+		const { dom } = pageWithShare(fake);
+		inside(dom, { scope: DIALOG, selector: "[data-share-panel]" }).removeAttribute("data-copy");
+
+		click(dom, inside(dom, { scope: DIALOG, selector: "[data-share-copy]" }));
+		await fake.settled();
+
+		expect(fake.writes).toEqual([COPIED_LINK]);
+		expect(copyState(dom, DIALOG)).toEqual({ idleHidden: true, doneHidden: false, status: "" });
+	});
+
 	it("selects the link and names the shortcut when the clipboard refuses", async () => {
 		const fake = clipboardThat("refuses");
 		const { dom } = pageWithShare(fake);

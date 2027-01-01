@@ -196,6 +196,7 @@ export const enUS = {
 		reassurancePrefix:
 			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once ",
 		reassuranceLink: "you upgrade",
+		reassuranceAfter: ".",
 		reassurancePlain:
 			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once you upgrade: {url}",
 		ctaLabel: "See the links waiting",

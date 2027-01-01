@@ -827,6 +827,20 @@ describe("initFinalizeArticle plain-text resources", () => {
 		expect(putImageObject).not.toHaveBeenCalled();
 	});
 
+	it("counts the words of text written without spaces", async () => {
+		const result = await createFinalize()({
+			url: URL_UNDER_TEST,
+			documentUrl: URL_UNDER_TEST,
+			html: "<html></html>",
+			mediaType: "plain-text",
+			plainText: "東京都は今日も雨です。".repeat(40),
+		});
+
+		assert(result.ok);
+		expect(result.article.metadata.wordCount).toBe(280);
+		expect(result.article.metadata.estimatedReadTime).toBe(2);
+	});
+
 	it("uses the existing host title fallback and reading-time convention", async () => {
 		const finalize = createFinalize();
 		const plainText = "word ".repeat(239);

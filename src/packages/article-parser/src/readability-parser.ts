@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
-import { articleFromHostTitle, clipMetadataExcerpt, contentSavedFromHostExcerpt, pageHostUrl } from "@packages/domain/article";
+import { articleFromHostTitle, clipMetadataExcerpt, contentSavedFromHostExcerpt, countReadingWords, pageHostUrl } from "@packages/domain/article";
 import { type YouTubeEmbed, escapeHtmlText } from "@packages/crawl-article";
 import type { ParseHtml, ReadabilityAdditions } from "./article-parser.types";
 import { matchingSiteRuleUrl, type SiteArticleContent, type SiteRules } from "@packages/site-rules";
@@ -127,7 +127,7 @@ export function initReadabilityParser(deps: {
 				title: parsed.title || fallback.title,
 				siteName: parsed.siteName || fallback.siteName,
 				excerpt: clipMetadataExcerpt(parsed.excerpt || fallback.excerpt),
-				wordCount: Array.from(parsed.textContent.matchAll(/\S+/g)).length, /* c8 ignore next -- V8 block coverage phantom: zero-count sub-range at bytecode boundary (bcoe/c8#319, v8.dev/blog/javascript-code-coverage) */
+				wordCount: countReadingWords(parsed.textContent), /* c8 ignore next -- V8 block coverage phantom: zero-count sub-range at bytecode boundary (bcoe/c8#319, v8.dev/blog/javascript-code-coverage) */
 				content: deps.readabilityAdditions.resolveRelativeUrls({ html: deps.readabilityAdditions.restoreRetaggedTables(restoreTitleHeading(parsed.content)), baseUrl: params.documentUrl }),
 				imageUrl: params.thumbnailUrl ?? undefined,
 				publishedOn: deps.readabilityAdditions.publishedOnFrom(parsed.publishedTime),
@@ -208,7 +208,7 @@ export function initReadabilityParser(deps: {
 				html: deps.readabilityAdditions.restoreRetaggedTables(article.innerHTML),
 				baseUrl: params.documentUrl,
 			}),
-			wordCount: Array.from(text.matchAll(/\S+/g)).length,
+			wordCount: countReadingWords(text),
 		};
 	}
 

@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { acceptsFile, classifyFile, formatBytes, initUploadDropzone, type UploadProgress, type UploadRequest } from "./upload-dropzone.client";
+import { acceptsFile, classifyFile, formatBytes, initUploadDropzone, type UploadCopy, type UploadProgress, type UploadRequest } from "./upload-dropzone.client";
 
 const ORIGIN = "https://readplace.com";
 const BOOK_ACCEPT = "application/epub+zip,.epub";
 const STORAGE_URL = "https://media.example/bucket";
 
+const COPY: UploadCopy = {
+	uploading: "Uploading {loaded} of {total} ({percent})",
+	kilobytes: "{size} KB",
+	megabytes: "{size} MB",
+};
+
 interface MarkupInput {
+	copy?: UploadCopy;
 	signInHref?: string;
 	uploadOnChoose?: boolean;
 }
@@ -20,6 +27,7 @@ function formMarkup(input: MarkupInput = {}): string {
 	data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
 	data-import-max-bytes="100"${signIn}
 	data-upload-on-choose="${uploadOnChoose}"
+	data-copy="${JSON.stringify(input.copy ?? COPY).replaceAll('"', "&quot;")}"
 	data-message-unsupported="Unsupported" data-message-import-too-large="Import too large"
 	data-message-failed="Failed">
 	<span hidden data-upload-kind="book" data-accept="${BOOK_ACCEPT}" data-max-bytes="1000" data-message-too-large="Book too large"></span>
@@ -183,16 +191,17 @@ describe("formatBytes", () => {
 		[600_000, "0.6 MB"],
 		[1_500_000, "1.4 MB"],
 		[3 * 1024 * 1024, "3.0 MB"],
+		[4_718_592, "4.5 MB"],
 	])("formats %i bytes as %s", (bytes, expected) => {
-		expect(formatBytes(bytes)).toBe(expected);
+		expect(formatBytes(bytes, { copy: COPY, locale: "en-US" })).toBe(expected);
 	});
 
 	it("clamps a negative byte count to 0 KB", () => {
-		expect(formatBytes(-1)).toBe("0 KB");
+		expect(formatBytes(-1, { copy: COPY, locale: "en-US" })).toBe("0 KB");
 	});
 
 	it("clamps a NaN byte count to 0 KB", () => {
-		expect(formatBytes(Number.NaN)).toBe("0 KB");
+		expect(formatBytes(Number.NaN, { copy: COPY, locale: "en-US" })).toBe("0 KB");
 	});
 });
 
@@ -392,6 +401,15 @@ describe("initUploadDropzone", () => {
 		htmxEvent("outside", "htmx:responseError");
 
 		expect(byId("error").hidden).toBe(true);
+	});
+
+	it("words the progress as the form's own copy does", () => {
+		const { choose, file, byId, htmxEvent } = setup({ copy: { ...COPY, uploading: "{percent}: {loaded}" } });
+		choose(file(["https://a.example"], "links.txt", "text/plain"));
+
+		htmxEvent("form", "htmx:xhr:progress", { loaded: 1024, total: 2048, lengthComputable: true });
+
+		expect(byId("label").textContent).toBe("50%: 1 KB");
 	});
 
 	it("starts a book through the start form, posts it to storage with the file last, then confirms it through the received form", () => {

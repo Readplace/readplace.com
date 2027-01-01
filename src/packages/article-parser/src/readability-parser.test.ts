@@ -131,6 +131,17 @@ describe("initReadabilityParser", () => {
 		}
 	});
 
+	it("counts the words of text written without spaces", () => {
+		const paragraph = `<p>${"東京都は今日も雨です。".repeat(10)}</p>`;
+		const result = parseArticleHtml({
+			url: "https://example.com/article",
+			html: `<html><head><title>T</title></head><body><article><h1>T</h1>${paragraph.repeat(4)}</article></body></html>`,
+		});
+
+		assert(result.ok, "the page parses");
+		expect(result.article.wordCount).toBe(280);
+	});
+
 	it("should calculate word count from extracted text", () => {
 		const result = parseArticleHtml({ url: "https://example.com/article" });
 

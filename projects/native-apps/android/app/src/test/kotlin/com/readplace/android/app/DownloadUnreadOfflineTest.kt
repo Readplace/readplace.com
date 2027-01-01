@@ -95,7 +95,7 @@ class DownloadUnreadOfflineTest {
 		store.save(OAuthTokens(AccessToken("access-1"), RefreshToken("refresh-1")))
 		val oauth = OAuth(endpoints = ServerEndpoints(server.baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = USER_AGENT)
 		val client = OkHttpClient.Builder().cookieJar(EphemeralCookieJar()).followRedirects(false).build()
-		return ReadplaceApi(server.baseUrl, client, oauth, USER_AGENT, ioDispatcher)
+		return ReadplaceApi(server.baseUrl, client, oauth, USER_AGENT, { "en-US" }, ioDispatcher)
 	}
 
 	private fun TestScope.snapshot(): OfflineReadlistSnapshot =

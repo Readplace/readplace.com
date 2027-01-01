@@ -14,6 +14,7 @@ import type { ReaderReadlistTags } from "../../shared/article-body/article-heade
 import type { ReaderReadlistPicker } from "../../shared/article-body/reader-actions/reader-actions.component";
 import { READLIST_KIND_ICON } from "../../shared/readlist-kind-icon";
 import { renderReadlistFilter } from "../../shared/readlist-filter/readlist-filter.component";
+import { shownReadlistName } from "./built-in-readlists";
 import { readlistNameLabel, readlistNamePlaceholder } from "./readlist-name-form.component";
 import type { FilingToast } from "./readlist-mutation-fragments";
 import { READLIST_PATH } from "./readlist.url";
@@ -98,7 +99,7 @@ export function buildReaderReadlistFiling(input: {
 							{ source: FILING_SOURCE, content: "unassign" },
 						),
 						returnTo: input.returnTo,
-						tags: assigned.map(({ slug, label }) => ({ slug, label })),
+						tags: assigned.map((readlist) => ({ slug: readlist.slug, label: shownReadlistName(readlist) })),
 					},
 		picker: buildPicker(),
 		toast:
