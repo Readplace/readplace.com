@@ -78,6 +78,13 @@ import type {
 	UpdateHighlightNote,
 	WriteHighlightAnchor,
 } from "@packages/provider-contracts/highlights";
+import type {
+	DeleteAllReadingPlaces,
+	DeleteReadingPlace,
+	FindReadingPlace,
+	LoadReadingPlaces,
+	SaveReadingPlace,
+} from "@packages/provider-contracts/reading-places";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type {
 	FindPastReads,
@@ -326,6 +333,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
@@ -411,6 +419,7 @@ export interface AuthBundle {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;
@@ -768,6 +777,14 @@ export interface HighlightsBundle {
 	bumpAnchorRevision: (params: { userId: UserId; url: string; highlightId: HighlightId }) => void;
 }
 
+export interface ReadingPlacesBundle {
+	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
+	deleteAllReadingPlaces: DeleteAllReadingPlaces;
+	loadReadingPlaces: LoadReadingPlaces;
+}
+
 export interface RelatedArticlesBundle {
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
@@ -1008,6 +1025,7 @@ export interface TestAppFixture {
 	summary: SummaryBundle;
 	relatedArticles: RelatedArticlesBundle;
 	highlights: HighlightsBundle;
+	readingPlaces: ReadingPlacesBundle;
 	pastReads: {
 		findPastReads: FindPastReads;
 		markPastReadsReady: MarkPastReadsReady;

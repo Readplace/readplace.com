@@ -69,7 +69,7 @@ Choosing a client-side protocol in a plan — Siren, JSON or a script-built requ
 | Piece | Behaviour | Why |
 |---|---|---|
 | `HX-Reswap: none show:none` | Nothing swaps into the form's target; only the out-of-band pieces land | The reader's place and the article body stay exactly as they were |
-| `HX-Replace-Url` | Set to the form's return path | A boosted 200 would otherwise push the POST URL, which has no GET route, and a cached `v=` URL must not stay in the bar after the write |
+| `HX-Replace-Url` | Set to the form's return path | A boosted 200 would otherwise push the POST URL, which has no GET route |
 | Out-of-band pieces | The tag row, the picker slot, the mark-status popover when its confirmation is still asked, and the toast mount | Each is what a GET of the reader would render for that article, so every piece renders through the same component as the page. An empty tag row and a hidden slot still render, so a later swap has its target |
 | Reads | One consistent multi-URL saves read, after the write | The answer must show the write it just made, and a second filing must show the first |
 | Polls | The reader's and the summary's polls swap only the title, the meta row and the document title, never the tags | A poll that started before the filing would otherwise put the old tags back |

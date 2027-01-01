@@ -63,14 +63,15 @@ export async function createReader(page: Page, stamp: string): Promise<Reader> {
 
 export async function seedArticle(
 	page: Page,
-	input: { reader: Reader; slug: string; title?: string },
+	input: { reader: Reader; slug: string; title?: string; content?: string; wordCount?: number },
 ): Promise<{ articleId: string; url: string }> {
 	const url = `https://example.com/${input.slug}`;
 	const seeded = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
 		data: {
 			url,
 			title: input.title ?? ARTICLE_TITLE,
-			content: LONG_BODY,
+			content: input.content ?? LONG_BODY,
+			wordCount: input.wordCount,
 			contentFetchedAt: CONTENT_FETCHED_AT,
 			savedByUserId: input.reader.userId,
 			generatedSummary: {

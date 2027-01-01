@@ -57,6 +57,7 @@ import { NO_ADD_LINK, renderReadlistAddLink, renderReadlistSaveFeedback } from "
 import { READER_PAGE_SCRIPTS, renderReaderSkeleton } from "./reader-skeleton/reader-skeleton.component";
 import type { ReadlistRailViewModel } from "./readlist-rail";
 import { DEFAULT_READLIST, UNREAD_CHECK_RULE, type UnreadCheckView } from "@packages/domain/readlist";
+import type { TextSize } from "@packages/domain/user";
 import { READLIST_SMART_UNREAD_SECTION_ID, readlistSmartUnreadPath } from "./readlist-smart-unread.component";
 import { type TabId, tabLabel, tabQuery } from "./readlist.tabs";
 import {
@@ -144,6 +145,7 @@ export interface ReadlistPageOptions {
 	unreadCheck: UnreadCheckView | undefined;
 	query: Record<string, unknown>;
 	minutesHtml: string;
+	textSize: TextSize | undefined;
 }
 
 interface EmptyActionField {
@@ -761,7 +763,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			)
 			.join("\n"),
 		filtersDrawerHtml: renderReadlistFiltersDrawer(discovery),
-		readerSkeletonHtml: renderReaderSkeleton({ cspNonce: options.cspNonce }),
+		readerSkeletonHtml: renderReaderSkeleton({ cspNonce: options.cspNonce, textSize: options.textSize }),
 	});
 
 	const scripts = [readlistPageScripts(options.cspNonce)];

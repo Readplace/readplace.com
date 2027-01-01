@@ -9,6 +9,7 @@ import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import {
 	type ReaderSectionInput,
 	WEB_BOOK_THRESHOLD_BYTES,
+	type ReaderSectionRequest,
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, standingOf, type UpgradeStanding, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
@@ -54,6 +55,7 @@ import {
 	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
+	initDeleteReadingPlaceUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
 	initSaveArticleAtReadlistTop, initSaveArticleFromUrl,
 } from "@packages/save-article";
@@ -125,7 +127,7 @@ import type {
 import type { InstallableClientOnboarding, OnboardingContext } from "../../onboarding/onboarding.types";
 import type { AdvertisedClientNameInCategory } from "@packages/supported-clients";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
+import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, ReadingPlace, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
 import { generatedContentOf } from "../../generated-content-of";
 import { offersEpubDownload, ownedEnclosuresByUrl, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
 import type { IssueLinksOnViewSurface } from "@packages/provider-contracts/events";
@@ -400,6 +402,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	const articleDeletion = {
 		publishLinkDequeued: initPublishLinkDequeuedUnlessSavedElsewhere(deps),
 		deleteArticleHighlights: initDeleteArticleHighlightsUnlessSavedElsewhere(deps),
+		deleteReadingPlace: initDeleteReadingPlaceUnlessSavedElsewhere(deps),
 	};
 
 	const deleteArticleFromAllReadlists = (readlist: ReadlistSlug) => initDeleteArticleFromAllReadlists({
@@ -455,9 +458,12 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		formatDocumentTitle: formatReaderDocumentTitle,
 		requestResolutionOnView: deps.requestResolutionOnView,
 	});
-	function pollUrlBuilderFor(req: Request, articleId: string): PollUrlBuilder {
+	function pollUrlBuilderFor(
+		req: Request,
+		articleId: string,
+		section: ReaderSectionRequest = requestedReaderSection(req.query.section),
+	): PollUrlBuilder {
 		const readlist = readlistReturnQuery(parseReadlistUrl(req.query)).slice(1);
-		const section = requestedReaderSection(req.query.section);
 		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(surfaceQuery(surfaceOf(req)))}${section === undefined ? "" : `&section=${section}`}`;
 		return {
 			summary: (n) => `${READLIST_PATH}/${articleId}/summary?poll=${n}${surface}`,
@@ -466,12 +472,17 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		};
 	}
 
-	const readOwnerBookSection = async (req: Request, article: SavedArticle): ReturnType<ReadBookSection> => {
+	const readOwnerBookSection = async (
+		req: Request,
+		article: SavedArticle,
+		place: ReadingPlace | undefined,
+	): ReturnType<ReadBookSection> => {
 		const request = { req, wordCount: article.metadata.wordCount };
 		if (!mayReadInSections(request)) return undefined;
 		const part = await deps.readBookSection({
 			url: article.url,
 			requested: requestedReaderSection(req.query.section),
+			place,
 			viewer: viewerFor(req.userId),
 		});
 		if (part === undefined || !readsInSections({ ...request, text: part.book.text })) return undefined;
@@ -514,13 +525,12 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const issue = parseEmailIssueArticleUrl(article.url);
 		if (issue === undefined) return undefined;
 		const key = { userId: article.userId, receivedAtMessageId: issue.receivedAtMessageId };
-		const [{ links, meta }, sweep, sweepAdmissible] = await Promise.all([
+		const [{ links, meta }, sweep] = await Promise.all([
 			deps.listIssueLinks(key),
 			deps.findIssueLinkSweep(key),
-			deps.canRecrawlIssueLinks(article.userId),
 		]);
 		const extraction = meta === undefined ? "pending" : meta.extractionFailed ? "failed" : "finished";
-		const activity = issueLinksActivity({ links, extraction, sweep: sweep?.sweep, sweepAdmissible, now: deps.now() });
+		const activity = issueLinksActivity({ links, extraction, sweep: sweep?.sweep, now: deps.now() });
 		const pollUrl = new URL(`${READLIST_PATH}/${article.id.value}/issue-links`, deps.appOrigin);
 		pollUrl.searchParams.set("poll", String(panel.pollCount + 1));
 		pollUrl.searchParams.set("returnTo", panel.returnTo);
@@ -896,7 +906,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	): Promise<void> => {
 		const effectiveAccessPromise = deps.getEffectiveAccess(input.userId);
 		const urls = input.result.articles.map((article) => article.url);
-		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer, minutesHtml] =
+		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer, minutesHtml, user] =
 			await Promise.all([
 				loadSummaries({
 					findGeneratedSummaries: deps.findGeneratedSummaries,
@@ -924,6 +934,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 				deps.resolveReaderProvenances(input.result.articles.map((article) => article.provenance)),
 				effectiveAccessPromise.then((access) => deps.keepOffer.eligibility(input.userId, access)),
 				minutesHtmlFor(req, { userId: input.userId, state: input.context.state, rowCount: input.result.articles.length }),
+				deps.findUserById(input.userId),
 			]);
 		const { crawlByUrl, summaryByUrl } = await resolveListedOnView(req, {
 			userId: input.userId,
@@ -982,7 +993,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
 		const allowance = takeDailySaveNotice(req, res, deps.now());
 		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, input.saveError ? "message" : "alert");
-		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query, minutesHtml });
+		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query, minutesHtml, textSize: user?.textSize });
 		if (keepOffer.shown) {
 			deps.recordAnalyticsEvent(
 				req,
@@ -998,7 +1009,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 			FreshForComponent(
 				Base(
 					page,
-					await deps.buildBannerState(req, { preFetchedAccess: effectiveAccess, upgradeSource: "queue-banner" }),
+					await deps.buildBannerState(req, { preFetchedAccess: effectiveAccess, preFetchedUser: user, upgradeSource: "queue-banner" }),
 				),
 				{ ifNoneMatch: req.get("If-None-Match"), cspNonce, cacheControl: "private, max-age=5" },
 			),

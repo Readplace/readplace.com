@@ -17,7 +17,7 @@ import {
 	EmailLinkOrdinalSchema,
 	parseEmailIssueArticleUrl,
 } from "@packages/domain/inbox";
-import type { UserId } from "@packages/domain/user";
+import { TextSizeSchema, type UserId } from "@packages/domain/user";
 import { newSaveAttemptId, offersEpubDownload, } from "@packages/domain/article";
 import { hashIp, } from "@packages/web-analytics";
 import { viewerOf } from "@packages/viewer-identity";
@@ -62,7 +62,8 @@ import {
 } from "../../onboarding/extension-install";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { initReaderHighlightOptions } from "./reader-highlight-options";
+import { highlightActionUrl } from "./highlight-surface";
+import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
 import { initRequestRelatedPasses } from "./request-related-passes";
 import { dailySaveLanding } from "./daily-save-notice";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
@@ -74,7 +75,7 @@ export function initReaderPanelRoutes(
 	deps: Pick<
 		ReadlistDependencies,
 		"secureCookies" |
-		"findArticleById" | "markArticleViewed" | "now" | "resolveReaderProvenance" | "findRelatedArticles" | "logError" | "markRelatedDismissed" | "findIssueLink" | "validateNewSaveUrl" | "requirePaidFeatures" | "claimDailySaves" | "refreshArticleIfStale" | "appOrigin" | "findPastReads" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "recordEngagementActivity" | "markSummaryToggled" | "recordAnalyticsEvent" | "salt" | "listArticleHighlights" | "readCanonicalSnapshot" | "getEffectiveAccess"
+		"findArticleById" | "markArticleViewed" | "now" | "resolveReaderProvenance" | "findRelatedArticles" | "logError" | "markRelatedDismissed" | "findIssueLink" | "validateNewSaveUrl" | "requirePaidFeatures" | "claimDailySaves" | "refreshArticleIfStale" | "appOrigin" | "findPastReads" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "recordEngagementActivity" | "markSummaryToggled" | "setUserTextSize" | "recordAnalyticsEvent" | "salt" | "listArticleHighlights" | "readCanonicalSnapshot" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -541,6 +542,32 @@ export function initReaderPanelRoutes(
 			visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
 		});
 		res.status(204).end();
+	});
+
+	router.post("/:id/text-size", async (req: Request<{ id: string }>, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const userId = req.userId;
+		const parsedId = ReaderArticleHashIdSchema.safeParse(req.params.id);
+		const article = parsedId.success
+			? await storeFor(requestReadlistContext(req).state.readlist).findArticleById(parsedId.data, userId)
+			: null;
+
+		if (!article) {
+			res.status(404).type("html").send("");
+			return;
+		}
+
+		const textSize = TextSizeSchema.safeParse(req.body?.textSize);
+		if (textSize.success) await deps.setUserTextSize({ userId, textSize: textSize.data });
+
+		if (req.get("HX-Request") === "true") {
+			res.status(204).end();
+			return;
+		}
+		res.redirect(303, highlightActionUrl({
+			path: `${READLIST_PATH}/${article.id.value}/view`,
+			...highlightFormScopeFor(req, article.id.value),
+		}));
 	});
 
 	return router;

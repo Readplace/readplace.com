@@ -1,7 +1,7 @@
 import { initMetaMeasurement, type MetaMeasurement } from "./web/pages/landing-pages/meta-measurement";
 import { READER_HOME_HREF } from "./web/pages/readlist/built-in-readlists";
 import type { RequestResolutionOnView } from "./domain/resolve-on-view/request-resolution-on-view";
-import type { CanRecrawlIssueLinks, RequestIssueLinksOnView } from "./domain/resolve-on-view/request-issue-links-on-view";
+import type { RequestIssueLinksOnView } from "./domain/resolve-on-view/request-issue-links-on-view";
 import { initKeepOffer } from "./domain/engagement/keep-offer";
 import { initRecordPersonalSaves } from "./domain/engagement/record-personal-saves";
 import type { ActivationThresholdReachedEvent } from "./domain/engagement/funnel-events";
@@ -55,6 +55,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
@@ -183,6 +184,7 @@ import type {
 	ListArticleHighlights,
 	UpdateHighlightNote,
 } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace, FindReadingPlace, SaveReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import { initCreateReaderHighlight } from "./web/shared/article-body/highlights/create-reader-highlight";
 import type { PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
@@ -497,6 +499,7 @@ export interface AppDependencies extends MetaMeasurement {
 	keepOfferEndsAt: Date;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;
@@ -555,6 +558,9 @@ export interface AppDependencies extends MetaMeasurement {
 	createHighlight: CreateHighlight;
 	deleteHighlight: DeleteHighlight;
 	updateHighlightNote: UpdateHighlightNote;
+	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
+	deleteReadingPlace: DeleteReadingPlace;
 	assignSavedArticleToReadlist: AssignSavedArticleToReadlist;
 	saveReadlistArticle: SaveReadlistArticle;
 	moveReadlistArticles: MoveReadlistArticles;
@@ -604,7 +610,6 @@ export interface AppDependencies extends MetaMeasurement {
 	requestResolutionOnView: RequestResolutionOnView;
 	requestIssueLinksOnView: RequestIssueLinksOnView;
 	findIssueLinkSweep: InboxEmailStore["findLinkSweep"];
-	canRecrawlIssueLinks: CanRecrawlIssueLinks;
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
 	findRelatedArticles: FindRelatedArticles;

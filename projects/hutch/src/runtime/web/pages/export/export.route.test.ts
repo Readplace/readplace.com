@@ -103,6 +103,17 @@ describe("Export routes", () => {
 			expect(doc.body.textContent).toContain("Highlights and notes are deleted with the article, and with your account. When you remove articles with Bulk Action, they are kept for 30 days so you can restore the articles, and are then deleted unless one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.");
 		});
 
+		it("lists the reading place in what's included", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			const response = await agent.get("/export");
+
+			const doc = new JSDOM(response.text).window.document;
+			const items = Array.from(doc.querySelectorAll(".export__list-item"), (item) => item.textContent);
+			expect(items.at(-1)).toBe("Your place in an article, as the first words of the paragraph");
+		});
+
 		it("renders a 'preparing' confirmation when ?status=preparing is present", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);

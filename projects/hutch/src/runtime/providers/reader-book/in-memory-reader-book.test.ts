@@ -3,7 +3,7 @@ import { ANONYMOUS_VIEWER } from "@packages/domain/article";
 import type { CanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import { initInMemoryReaderBook } from "./in-memory-reader-book";
 
-const input = { url: "https://example.com/long-read", viewer: ANONYMOUS_VIEWER, requested: undefined };
+const input = { url: "https://example.com/long-read", viewer: ANONYMOUS_VIEWER, requested: undefined, place: undefined };
 
 function readerBook(readContent: () => Promise<string | undefined>, snapshot: CanonicalSnapshot | undefined = undefined) {
 	return initInMemoryReaderBook({ readContent, readCanonicalSnapshot: async () => snapshot, appOrigin: "https://readplace.test" });

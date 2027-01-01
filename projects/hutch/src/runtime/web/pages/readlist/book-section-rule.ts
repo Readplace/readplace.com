@@ -35,9 +35,11 @@ export function asksForWholeBook(req: Request): boolean {
 	return isNativeSurface(req) && requestedReaderSection(req.query.section) === undefined;
 }
 
-export function appSectionAddress({ req, wordCount, appOrigin }: BookRequest & { appOrigin: string }): string | undefined {
+export function appSectionAddress({ req, wordCount, appOrigin }: BookRequest & { appOrigin: string }): ((section: number) => string) | undefined {
 	if (req.method !== "GET" || !mayReadInSections({ req, wordCount }) || !asksForWholeBook(req) || isPrefetchRequest(req)) return undefined;
-	const address = new URL(req.originalUrl, appOrigin);
-	address.searchParams.set("section", "1");
-	return `${address.pathname}${address.search}`;
+	return (section) => {
+		const address = new URL(req.originalUrl, appOrigin);
+		address.searchParams.set("section", String(section));
+		return `${address.pathname}${address.search}`;
+	};
 }

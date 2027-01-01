@@ -173,6 +173,36 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/shared/article-body/reading-place/reading-place.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "reading-place.client.js"),
+    globalName: "ReadingPlace",
+    footer: [
+      "ReadingPlace.initReadingPlace({",
+      "  document: window.document,",
+      "  address: function () { return window.location; },",
+      "  history: window.history,",
+      "  navigationType: function () { return performance.getEntriesByType('navigation')[0].type; },",
+      "  edge: function () { return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop); },",
+      "  scrollY: function () { return window.scrollY; },",
+      "  scrollBy: function (top) { window.scrollBy({ top: top, behavior: 'instant' }); },",
+      "  addScrollListener: function (listener) { window.addEventListener('scroll', listener, { passive: true }); },",
+      "  addSettleListener: function (listener) { window.document.body.addEventListener('htmx:afterSettle', listener); },",
+      "  addResizeListener: function (listener) { new ResizeObserver(listener).observe(window.document.body); },",
+      "  requestFrame: function (callback) { window.requestAnimationFrame(callback); },",
+      "  windowBottom: function () { return window.innerHeight; },",
+      "  setTimer: function (callback, delayMs) { return window.setTimeout(callback, delayMs); },",
+      "  clearTimer: function (timer) { window.clearTimeout(timer); },",
+      "  addHiddenListener: function (listener) { document.addEventListener('visibilitychange', function () { if (document.hidden) listener(); }); },",
+      "  addReaderInputListener: function (listener) { ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (type) { window.addEventListener(type, listener, { passive: true }); }); },",
+      "  send: function (form) { form.dispatchEvent(new CustomEvent('reading-place')); },",
+      "  announceAddress: function (path) { window.document.body.dispatchEvent(new CustomEvent('htmx:replacedInHistory', { detail: { path: path } })); }",
+      "});",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/article-body/highlights/highlight-toolbar.client.ts",
     ),
     outfile: path.join(OUT_DIR, "highlight-toolbar.client.js"),
@@ -436,6 +466,21 @@ const BUNDLES = [
       "ReadlistPicker.initReadlistPicker({",
       "  document: window.document",
       "}).attach();",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
+      "src/runtime/web/shared/article-body/reader-actions/text-size.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "text-size.client.js"),
+    globalName: "TextSize",
+    footer: [
+      "TextSize.initTextSize({",
+      "  document: window.document,",
+      "  edge: function () { return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop); },",
+      "  scrollBy: function (top) { window.scrollBy({ top: top, behavior: 'instant' }); }",
+      "});",
     ].join("\n"),
   },
   {

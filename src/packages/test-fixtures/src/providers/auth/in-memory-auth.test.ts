@@ -1320,6 +1320,7 @@ describe("initInMemoryAuth", () => {
 				emailVerified: false,
 				registeredAt: expect.any(String),
 				appearance: undefined,
+				textSize: undefined,
 				locale: undefined,
 				displayName: undefined,
 				deletedAt: undefined,
@@ -1349,6 +1350,7 @@ describe("initInMemoryAuth", () => {
 				emailVerified: false,
 				registeredAt: expect.any(String),
 				appearance: undefined,
+				textSize: undefined,
 				locale: undefined,
 				displayName: undefined,
 				deletedAt: undefined,
@@ -1359,6 +1361,21 @@ describe("initInMemoryAuth", () => {
 				kindleAddress: undefined,
 				earlyIntentionalSaves: 0,
 			});
+		});
+	});
+
+	describe("setUserTextSize", () => {
+		it("stores the size on that reader alone, and does nothing for an unknown user", async () => {
+			const auth = makeAuth();
+			const reader = await auth.createUser({ email: "reader@example.com", password: "password123" });
+			const other = await auth.createUser({ email: "other@example.com", password: "password123" });
+			assert(reader.ok && other.ok, "User creation failed");
+
+			await auth.setUserTextSize({ userId: other.userId, textSize: "large" });
+			await auth.setUserTextSize({ userId: UserIdSchema.parse("nobody"), textSize: "largest" });
+
+			expect((await auth.findUserById(reader.userId))?.textSize).toBe(undefined);
+			expect((await auth.findUserById(other.userId))?.textSize).toBe("large");
 		});
 	});
 

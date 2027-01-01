@@ -1,7 +1,7 @@
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
-import type { AccountEmail, AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
+import type { AccountEmail, AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, TextSize, UserId } from "@packages/domain/user";
 import type { SupportedLocale } from "@packages/translations/locale";
 
 export type CreateUserResult =
@@ -128,6 +128,7 @@ export type FindUserByIdResult =
 			emailVerified: boolean;
 			registeredAt?: string;
 			appearance?: AppearancePreference;
+			textSize?: TextSize;
 			locale?: SupportedLocale;
 			displayName: DisplayName | undefined;
 			signupOAuthClientId: OAuthClientId | null;
@@ -164,6 +165,11 @@ export type SetHomeReadlist = (input: {
 export type SetUserAppearance = (input: {
 	userId: UserId;
 	appearance: AppearancePreference;
+}) => Promise<void>;
+
+export type SetUserTextSize = (input: {
+	userId: UserId;
+	textSize: TextSize;
 }) => Promise<void>;
 
 export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale | undefined }) => Promise<boolean>;

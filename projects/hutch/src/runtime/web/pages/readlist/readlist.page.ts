@@ -1,8 +1,9 @@
 import { bulkArticleRoutes } from "./bulk-articles.page";
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
+import type { ReaderArticleHashId } from "@packages/domain/article";
 import { UnreadCheckRunIdSchema } from "@packages/domain/readlist";
-import type { Router } from "express";
+import type { Request, Router } from "express";
 import express from "express";
 import { keepAppSurface } from "@packages/web-shell";
 import { initMapSenderToReadlist } from "../../../domain/gmail/resolve-readlist-mapping";
@@ -22,6 +23,7 @@ import { initReaderPanelRoutes } from "./reader-panels.page";
 import { initHighlightLanding } from "./highlight-landing";
 import { initHighlightNoteRoutes } from "./highlight-note.page";
 import { initHighlightRoutes } from "./highlights.page";
+import { initReadingPlaceRoutes } from "./reading-place.page";
 import { initReadlistCardRoutes } from "./readlist-card.page";
 import { initBuildArticleEpub } from "../../shared/epub/article-epub";
 
@@ -70,6 +72,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			requestIssueLinksOnView: deps.requestIssueLinksOnView,
 			findIssueLinkSweep: deps.findIssueLinkSweep,
 			listArticleHighlights: deps.listArticleHighlights,
+			findReadingPlace: deps.findReadingPlace,
 			readCanonicalSnapshot: deps.readCanonicalSnapshot,
 			getEffectiveAccess: deps.getEffectiveAccess,
 			buildArticleEpub,
@@ -89,6 +92,10 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 	router.use(deps.dualAuth);
 	router.use(deps.resolveVerificationStatus);
 	router.use(bulkArticleRoutes(deps, shared, deps.bulkArticles));
+	const findOwnedArticle = (req: Request, id: ReaderArticleHashId) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		return shared.storeFor(shared.requestReadlistContext(req).state.readlist).findArticleById(id, req.userId);
+	};
 	router.use(
 		initHighlightRoutes(
 			{
@@ -103,10 +110,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				appOrigin: deps.appOrigin,
 			},
 			{
-				findOwnedArticle: (req, id) => {
-					assert(req.userId, "userId required - route must be protected by requireAuth");
-					return shared.storeFor(shared.requestReadlistContext(req).state.readlist).findArticleById(id, req.userId);
-				},
+				findOwnedArticle,
 				renderOwnerReader: readerPage.renderOwnerReader,
 				readerSectionFor: shared.ownerReaderSection,
 				highlightLandingFor,
@@ -122,12 +126,15 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				now: deps.now,
 			},
 			{
-				findOwnedArticle: (req, id) => {
-					assert(req.userId, "userId required - route must be protected by requireAuth");
-					return shared.storeFor(shared.requestReadlistContext(req).state.readlist).findArticleById(id, req.userId);
-				},
+				findOwnedArticle,
 				highlightLandingFor,
 			},
+		),
+	);
+	router.use(
+		initReadingPlaceRoutes(
+			{ saveReadingPlace: deps.saveReadingPlace, deleteReadingPlace: deps.deleteReadingPlace },
+			{ findOwnedArticle },
 		),
 	);
 
@@ -307,6 +314,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				markRelatedPassesRequested: deps.markRelatedPassesRequested,
 				recordEngagementActivity: deps.recordEngagementActivity,
 				markSummaryToggled: deps.markSummaryToggled,
+				setUserTextSize: deps.setUserTextSize,
 				recordAnalyticsEvent: deps.recordAnalyticsEvent,
 				salt: deps.salt,
 				listArticleHighlights: deps.listArticleHighlights,

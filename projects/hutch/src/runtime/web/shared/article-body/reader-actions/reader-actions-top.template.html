@@ -35,6 +35,7 @@
         {{#if menu.listen}}
         <div class="article-body__listen-slot"><button class="menu__item" type="button" data-reader-listen data-article-id="{{menu.listen.articleId}}" data-test-action="menu-listen">{{icon "speaker"}}<span>{{t "articleBody.actions.listen"}}</span></button></div>
         {{/if}}
+        {{{menu.textSizeHtml}}}
         {{{menu.shareHtml}}}
         {{{menu.downloadsHtml}}}
         {{{menu.deleteItemsHtml}}}

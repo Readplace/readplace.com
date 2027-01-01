@@ -2262,6 +2262,41 @@ describe("initDynamoDbAuth", () => {
 		});
 	});
 
+	describe("setUserTextSize", () => {
+		it("writes nothing when no user has the id", async () => {
+			const { client, commands } = createQueryFakeClient({});
+
+			await initAuth(client).setUserTextSize({ userId: USER, textSize: "large" });
+
+			expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+		});
+
+		it("sets the size conditionally on the user's row, so a deleted account cannot be resurrected", async () => {
+			const { client, commands } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123" },
+			});
+
+			await initAuth(client).setUserTextSize({ userId: USER, textSize: "large" });
+
+			const update = commands.find((c) => c.name === "UpdateCommand");
+			expect(update?.input).toStrictEqual({
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "SET textSize = :textSize",
+				ConditionExpression: "attribute_exists(email)",
+				ExpressionAttributeValues: { ":textSize": "large" },
+			});
+		});
+
+		it("is read back with the user", async () => {
+			const { client } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123", textSize: "largest" },
+			});
+
+			expect((await initAuth(client).findUserById(USER))?.textSize).toBe("largest");
+		});
+	});
+
 	describe("setUserAppearance", () => {
 		it("writes nothing when no user has the id", async () => {
 			const { client, commands } = createQueryFakeClient({});

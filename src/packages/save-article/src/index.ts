@@ -44,6 +44,7 @@ export { rankNewLinksAbove } from "./rank-new-links-above";
 export {
 	bindArticleStoreToReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
+	initDeleteReadingPlaceUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
 	type ReadlistBoundArticleStoreDependencies,
 } from "./readlist-bound-article-store";

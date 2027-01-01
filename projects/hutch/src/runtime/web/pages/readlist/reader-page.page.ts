@@ -53,7 +53,6 @@ import type {
 	ReaderReadlistFiling,
 } from "./reader-readlist-filing";
 import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion } from "../../shared/article-content-version";
-import { readerCachePolicy } from "./reader-cache-policy";
 import { appSectionAddress, opensOnSmallSection } from "./book-section-rule";
 import { viewBackLink } from "./reader-skeleton/reader-skeleton.component";
 import type { PageBody } from "@packages/web-shell";
@@ -67,7 +66,8 @@ import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
 import { renderBookContinuation } from "../../shared/article-body/reader-slot/reader-ready.component";
 import { bookSectionHighlights } from "../../shared/article-body/reader-slot/section-highlights";
 import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
-import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
+import { prepareReaderContent } from "../../shared/article-body/reader-slot/reader-content";
+import { pageOfPlace, type ReaderSectionInput, requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { ARTICLE_VERSION_HEADER, OFFLINE_REQUEST_HEADER, READER_SECTION_HEADER } from "../../shared/offline-reader/offline-cache";
 import { offlineCopyRowScript } from "../../shared/article-body/article-history/offline-copy-row-script";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
@@ -82,7 +82,7 @@ import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
 import { LISTEN_MESSAGE_EVENT } from "../../shared/article-body/listen/reader-listen.client";
 import { READER_LISTEN_SCRIPT } from "../../shared/article-body/listen/reader-listen-script";
 import { appBackLink } from "../../shared/native-app-links";
-import type { SavedArticle } from "@packages/domain/article";
+import type { Highlight, ReadingPlace, SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { highlightActionUrl, JUMP_HIGHLIGHT_PARAM } from "./highlight-surface";
@@ -241,9 +241,13 @@ function untrackedLocation(input: { href: string; appOrigin: string }): string {
 	return `${url.pathname}${url.search}${url.hash}`;
 }
 
+function addressNamesTarget(req: Request): boolean {
+	return req.query.note !== undefined || req.query.t !== undefined;
+}
+
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "findReadingPlace" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
@@ -339,6 +343,7 @@ export function initReaderPageRoutes(deps: Pick<
 				state: ResolvedReaderState;
 				section: ReaderSectionInput;
 				highlightRows: ReaderPageHighlights["rows"];
+				readingPlace: ReadingPlace | undefined;
 				related: RelatedArticles;
 				relatedPollUrl: string | undefined;
 				previouslyRead: PastReads;
@@ -358,13 +363,13 @@ export function initReaderPageRoutes(deps: Pick<
 	const readerStateOnOpen = async (
 		req: Request<{ id: string }>,
 		ownedArticle: SavedArticle,
-		preloadedSection: ResolvedReaderState["content"],
+		opened: { content: ResolvedReaderState["content"]; section: ReaderSectionInput },
 	): Promise<ResolvedReaderState> => {
 		if (ownedArticle.bookmark !== undefined) {
 			return bookmarkReaderState(ownedArticle.bookmark, pollUrlBuilderFor(req, ownedArticle.id.value), 0);
 		}
 		const params = {
-			preloadedSection,
+			preloadedSection: opened.content,
 			viewer: viewerFor(req.userId),
 			generatedContent: generatedContentOf(req),
 			article: {
@@ -372,7 +377,7 @@ export function initReaderPageRoutes(deps: Pick<
 				metadata: ownedArticle.metadata,
 				estimatedReadTime: ownedArticle.estimatedReadTime,
 			},
-			pollUrlBuilder: pollUrlBuilderFor(req, ownedArticle.id.value),
+			pollUrlBuilder: pollUrlBuilderFor(req, ownedArticle.id.value, opened.section.requested),
 			historyOwnerId: isNativeSurface(req) ? undefined : ownedArticle.userId,
 		};
 		if (!isDeliberateReaderRequest(req) || isBotUserAgent(req.get("user-agent"))) {
@@ -396,16 +401,49 @@ export function initReaderPageRoutes(deps: Pick<
 		return reader.resolveReaderStateFrom(params, resolved.get(url) ?? { crawl, summary });
 	};
 
+	const findPlaceIn = async (article: SavedArticle) =>
+		article.bookmark !== undefined ? undefined : deps.findReadingPlace({ userId: article.userId, url: article.url });
+
+	const openWithoutBook = async (input: {
+		req: Request;
+		article: SavedArticle;
+		section: ReaderSectionInput;
+		place: ReadingPlace | undefined;
+		highlightRows: readonly Highlight[];
+	}) => {
+		const { req, article, section, place, highlightRows } = input;
+		if (place === undefined) return { section, content: undefined };
+		const [stored, highlights] = await Promise.all([
+			deps.readArticleContent({ url: article.url, viewer: viewerFor(req.userId) }),
+			readerHighlightOptions(req, { article, rows: highlightRows }),
+		]);
+		if (stored.kind !== "article") return { section, content: undefined };
+		const prepared = prepareReaderContent({
+			content: stored.body,
+			appOrigin: deps.appOrigin,
+			url: article.url,
+			section,
+			presentation: readerPresentationFor(article.url),
+			highlights,
+		});
+		if (prepared.kind === "whole") return { section, content: stored.body };
+		const requested = pageOfPlace({ place, total: prepared.pager.total, pageOfAnchor: prepared.pageOfAnchor });
+		return { section: { ...section, requested }, content: stored.body };
+	};
+
 	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
-		const [highlightRows, part] = await Promise.all([
+		const [highlightRows, readingPlace] = await Promise.all([
 			article.bookmark !== undefined ? [] : deps.listArticleHighlights({
 				userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
 			}),
-			readOwnerBookSection(req, article),
+			findPlaceIn(article),
 		]);
-		const section = ownerReaderSection(req, article, part?.book.text);
-		if (part === undefined) return { highlightRows, section, content: undefined };
-		if (highlightRows.length === 0) return { highlightRows, section: { ...section, book: part.book }, content: part.content };
+		const place = addressNamesTarget(req) || req.query.section !== undefined || req.get(CONTINUE_BOOK_HEADER) !== undefined ? undefined : readingPlace;
+		const part = await readOwnerBookSection(req, article, place);
+		const asked = ownerReaderSection(req, article, part?.book.text);
+		if (part === undefined) return { highlightRows, readingPlace, ...(await openWithoutBook({ req, article, section: asked, place, highlightRows })) };
+		const section = { ...asked, requested: part.book.current };
+		if (highlightRows.length === 0) return { highlightRows, readingPlace, section: { ...section, book: part.book }, content: part.content };
 		const highlights = bookSectionHighlights({
 			url: article.url,
 			appOrigin: deps.appOrigin,
@@ -415,9 +453,9 @@ export function initReaderPageRoutes(deps: Pick<
 			snapshot: await deps.readCanonicalSnapshot(article.url),
 			readerPath: section.readerPath,
 		});
-		if (highlights === undefined) return { highlightRows, section, content: undefined };
+		if (highlights === undefined) return { highlightRows, readingPlace, ...(await openWithoutBook({ req, article, section: asked, place, highlightRows })) };
 		const revision = withHighlightsVersion({ contentVersion: part.book.revision, highlights: highlightRows });
-		return { highlightRows, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
+		return { highlightRows, readingPlace, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
 	};
 
 	const openBody = async (
@@ -425,9 +463,9 @@ export function initReaderPageRoutes(deps: Pick<
 		article: SavedArticle,
 		loaded: Awaited<ReturnType<typeof loadSection>> | undefined,
 	) => {
-		const { section, highlightRows, content } = loaded ?? (await loadSection(req, article));
-		const state = await readerStateOnOpen(req, article, content);
-		return { state, highlightRows, section };
+		const { section, highlightRows, readingPlace, content } = loaded ?? (await loadSection(req, article));
+		const state = await readerStateOnOpen(req, article, { content, section });
+		return { state, highlightRows, readingPlace, section };
 	};
 
 	const resolveOwnerReader = async (
@@ -447,7 +485,7 @@ export function initReaderPageRoutes(deps: Pick<
 		if (revision !== undefined && req.method === "GET" && req.get("HX-Request") === "true") {
 			if (result.kind !== "article") return { kind: "continuation", html: undefined };
 			const { section, content, highlightRows } = await loadSection(req, result.article);
-			if (!content || section.book?.revision !== revision || section.book.current !== section.requested) {
+			if (!content || section.book?.revision !== revision || section.book.current !== requestedReaderSection(req.query.section)) {
 				return { kind: "continuation", html: undefined };
 			}
 			const { url } = result.article;
@@ -469,8 +507,11 @@ export function initReaderPageRoutes(deps: Pick<
 
 		const sectionAddress = appSectionAddress({ req, wordCount: ownedArticle.metadata.wordCount, appOrigin: deps.appOrigin });
 		if (sectionAddress !== undefined) {
-			const opening = await deps.readBookSection({ url: ownedArticle.url, requested: 1, viewer: viewerFor(req.userId) });
-			if (opensOnSmallSection(opening?.book.text)) return { kind: "redirect", redirect: { statusCode: 302, location: sectionAddress } };
+			const place = addressNamesTarget(req) ? undefined : await findPlaceIn(ownedArticle);
+			const opening = await deps.readBookSection({ url: ownedArticle.url, requested: undefined, place, viewer: viewerFor(req.userId) });
+			if (opening !== undefined && opensOnSmallSection(opening.book.text)) {
+				return { kind: "redirect", redirect: { statusCode: 302, location: sectionAddress(opening.book.current) } };
+			}
 		}
 
 		const jumpTarget = HighlightIdSchema.safeParse(req.query[JUMP_HIGHLIGHT_PARAM]).data;
@@ -652,7 +693,7 @@ export function initReaderPageRoutes(deps: Pick<
 			deletion,
 			provenance,
 		} = resolved;
-		const { highlightRows, section } = resolved;
+		const { highlightRows, readingPlace, section } = resolved;
 		const bodyBytes = Buffer.byteLength(state.content ?? "");
 		const isBook = ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS;
 		if (!isNativeSurface(req) && isBook) {
@@ -678,18 +719,22 @@ export function initReaderPageRoutes(deps: Pick<
 			...(await readerHighlightOptions(req, {
 				article: ownedArticle,
 				rows: highlightRows,
+				section: section.requested,
 			})),
 			openNote: HighlightIdSchema.safeParse(req.query[OPEN_NOTE_PARAM]).data,
 		};
-		const settle = (component: Component, cacheControl: string): Component =>
+		const settle = (component: Component): Component =>
 			options.statusCode === 200
 				? FreshForComponent(component, {
 						ifNoneMatch: req.get("If-None-Match"),
 						cspNonce,
-						cacheControl,
+						cacheControl: "private, no-cache",
 					})
 				: withStatusCode(component, options.statusCode);
-		const access = await deps.getEffectiveAccess(ownedArticle.userId);
+		const [access, user] = await Promise.all([
+			deps.getEffectiveAccess(ownedArticle.userId),
+			deps.findUserById(ownedArticle.userId),
+		]);
 		const paidFeaturesLocked = !hasPaidFeatures(access);
 		const nextReadLocks = paidFeaturesLocked && requestReadlistContext(req).state.readlist !== HAND_PICKED_SCOPE ? nextReadLocksFor({ req, access }) : undefined;
 		const pastReadsOptions = {
@@ -711,20 +756,17 @@ export function initReaderPageRoutes(deps: Pick<
 				? withoutOneShotParams(req.originalUrl)
 				: highlightActionUrl({
 						path: `${READLIST_PATH}/${ownedArticle.id.value}/view`,
-						...highlightFormScopeFor(req, ownedArticle.id.value),
+						...highlightFormScopeFor(req, ownedArticle.id.value, section.requested),
 					});
-		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
-		const readerSettled =
-			ownedArticle.bookmark === undefined &&
-			state.readerPollUrl === undefined &&
-			state.summaryPollUrl === undefined &&
-			related.status !== "pending" &&
-			(issuePanel === undefined || issuePanel.activity.settled);
-		const readerCacheControl = readerCachePolicy({
-			requestedVersion: req.query.v,
-			currentVersion: contentVersion,
-			settled: readerSettled,
+		const textSizeAction = highlightActionUrl({
+			path: `${READLIST_PATH}/${ownedArticle.id.value}/text-size`,
+			...highlightFormScopeFor(req, ownedArticle.id.value, section.requested),
 		});
+		const readingPlaceAction = highlightActionUrl({
+			path: `${READLIST_PATH}/${ownedArticle.id.value}/place`,
+			...highlightFormScopeFor(req, ownedArticle.id.value, section.requested),
+		});
+		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
 
@@ -734,7 +776,6 @@ export function initReaderPageRoutes(deps: Pick<
 			(issueLinks ? "" : dailySaveNoticeHtml);
 
 		if (isNativeSurface(req)) {
-			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
 			const offersListen = generatedContentOf(req) !== "withheld";
 			const readerBody = ReaderPage(ownedArticle, {
 				appOrigin: deps.appOrigin,
@@ -771,6 +812,10 @@ export function initReaderPageRoutes(deps: Pick<
 				highlights,
 				highlightRefusal: options.highlightRefusal,
 				offersListen,
+				textSize: user?.textSize,
+				textSizeAction,
+				readingPlace,
+				readingPlaceAction,
 			});
 			assert(readerBody.scripts, "the reader page always sets its scripts");
 			sendComponent(
@@ -794,10 +839,9 @@ export function initReaderPageRoutes(deps: Pick<
 							// the chromeless shell rather than the full web one.
 							currentPath,
 							cspNonce,
-							appearance,
+							appearance: user?.appearance ?? "system",
 						},
 					),
-					readerCacheControl,
 				),
 			);
 			return;
@@ -860,13 +904,16 @@ export function initReaderPageRoutes(deps: Pick<
 					deletion,
 					highlights,
 					highlightRefusal: options.highlightRefusal,
+					textSize: user?.textSize,
+					textSizeAction,
+					readingPlace,
+					readingPlaceAction,
 				}), cspNonce), {
-					...(await deps.buildBannerState(req, { preFetchedAccess: access })),
+					...(await deps.buildBannerState(req, { preFetchedAccess: access, preFetchedUser: user })),
 					currentPath,
 					showExtensionSuggestionBanner,
 					extensionInstalled: isExtensionInstalled(req),
 				}),
-				readerCacheControl,
 			),
 		);
 	};

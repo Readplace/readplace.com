@@ -10,6 +10,7 @@ import type {
 } from "@packages/provider-contracts/article-store";
 import type { PublishLinkDequeued } from "@packages/provider-contracts/events";
 import type { DeleteArticleHighlights } from "@packages/provider-contracts/highlights";
+import type { DeleteReadingPlace } from "@packages/provider-contracts/reading-places";
 import type { UserId } from "@packages/domain/user";
 
 export interface ReadlistBoundArticleStoreDependencies {
@@ -58,5 +59,15 @@ export function initDeleteArticleHighlightsUnlessSavedElsewhere(deps: {
 	return async ({ url, userId }) => {
 		if (await isSavedElsewhere(deps, { userId, url })) return;
 		await deps.deleteArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(url).value });
+	};
+}
+
+export function initDeleteReadingPlaceUnlessSavedElsewhere(deps: {
+	listUserSavesForUrl: ListUserSavesForUrl;
+	deleteReadingPlace: DeleteReadingPlace;
+}): DeleteReadingPlace {
+	return async ({ url, userId }) => {
+		if (await isSavedElsewhere(deps, { userId, url })) return;
+		await deps.deleteReadingPlace({ userId, url });
 	};
 }

@@ -3107,7 +3107,7 @@ describe("MCP highlight tools", () => {
 				structuredContent: {
 					articleId,
 					highlights: [
-						{ ...anchored, url: `${readerUrl}#highlight-${anchored.id}` },
+						{ ...anchored, url: `${readerUrl}&section=1#highlight-${anchored.id}` },
 						{ ...orphaned, note: "Kept anyway.", url: readerUrl },
 					],
 				},
@@ -3201,7 +3201,7 @@ describe("MCP highlight tools", () => {
 			highlight: anchored,
 		}));
 		const server = initMcpServer(fakeDeps({ createHighlight }));
-		const url = `${readerUrl}#highlight-${anchored.id}`;
+		const url = `${readerUrl}&section=1#highlight-${anchored.id}`;
 		expect(
 			await call(server, 1, "create_highlight", {
 				id: articleId,
@@ -3240,7 +3240,7 @@ describe("MCP highlight tools", () => {
 			highlight: merged,
 		}));
 		const server = initMcpServer(fakeDeps({ createHighlight }));
-		const url = `${readerUrl}&queue=work#highlight-${merged.id}`;
+		const url = `${readerUrl}&queue=work&section=1#highlight-${merged.id}`;
 		expect(await call(server, 1, "create_highlight", { id: articleId, quote: "One passage." })).toMatchObject({
 			result: {
 				content: [
