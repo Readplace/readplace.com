@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
-import { emailLocaleOf } from "@packages/translations/locale";
+import { SUPPORTED_LOCALES, emailLocaleOf } from "@packages/translations/locale";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import {
@@ -42,6 +42,11 @@ function headLinks(html: string) {
 
 function documentLanguage(html: string): string | null {
 	return new JSDOM(html).window.document.documentElement.getAttribute("lang");
+}
+
+function footerLocales(html: string): (string | null)[] {
+	const links = new JSDOM(html).window.document.querySelectorAll("[data-test-footer-locales] a");
+	return Array.from(links, (link) => link.getAttribute("hreflang"));
 }
 
 async function signedInReader(harness: ReturnType<ReturnType<typeof useTestServer>>, email: string) {
@@ -133,6 +138,37 @@ describe("the reader's language on hutch", () => {
 
 			expect(response.headers["content-language"]).toBe("en-AU");
 			expect(response.text).toContain(AU_SPELLING);
+		});
+	});
+
+	describe("the footer's language links", () => {
+		it("offers a signed-out reader one link per language", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server).get("/install?client=chrome").set("Accept", HTML);
+
+			expect(footerLocales(response.text)).toEqual([...SUPPORTED_LOCALES]);
+		});
+
+		it("lets a pressed link replace the language the cookie holds", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server)
+				.get("/install?client=chrome&locale=en-US")
+				.set("Accept", HTML)
+				.set("Cookie", "readplace_locale=en-AU");
+
+			expect(response.headers["content-language"]).toBe("en-US");
+		});
+
+		it("leaves a signed-in reader to the Account page's language list", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "footer-locales@example.com");
+
+			const response = await request(harness.server).get("/account").set("Accept", HTML).set("Cookie", reader.firstCookie);
+
+			expect(response.status).toBe(200);
+			expect(footerLocales(response.text)).toEqual([]);
 		});
 	});
 

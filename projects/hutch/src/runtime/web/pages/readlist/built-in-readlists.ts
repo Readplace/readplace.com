@@ -9,6 +9,9 @@ export { HandPickedScopeSchema, HAND_PICKED_SCOPE } from "@packages/domain/readl
 export function handPicked(): ReaderReadlist {
 	return { slug: HAND_PICKED_SCOPE, label: t("handPicked.label"), closing: false };
 }
+export function shownReadlistName(readlist: { slug: string; label: string }): string {
+	return readlist.slug === DEFAULT_READLIST_SLUG ? t("defaultReadlist.name") : readlist.label;
+}
 export const HAND_PICKED_HREF = "/queue?scope=hand-picked";
 export const READER_HOME_HREF = "/queue?scope=home";
 

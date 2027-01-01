@@ -1,11 +1,11 @@
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
 import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
-import { DEFAULT_READLIST_LABEL } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { selectedSenders, type BulkSelection } from "../../../bulk-articles/selection";
 import { senderSourceLabel } from "./readlist-discovery.component";
 import { tabLabel } from "./readlist.tabs";
+import { shownReadlistName } from "./built-in-readlists";
 
 const { t } = readerTranslator(hutchReadlist);
 
@@ -90,7 +90,7 @@ function actionLabel(job: BulkSelection, list: string): string {
 }
 
 export function buildBulkStatus(job: BulkSelection) {
-	const list = job.spec.origin?.label ?? DEFAULT_READLIST_LABEL;
+	const list = job.spec.origin ? shownReadlistName(job.spec.origin) : t("defaultReadlist.name");
 	const action = actionLabel(job, list);
 	const operation = availableOperation(job);
 	const unfinished = job.spec.action.kind === "read-everywhere" && job.state === "failed" && job.failedState === "running";

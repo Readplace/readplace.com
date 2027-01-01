@@ -7,6 +7,7 @@ import {
 	toRelativeOrDate,
 	toRelativePhrase,
 } from "./local-time.format";
+import { relativeLabel } from "./local-time.instant";
 
 const ISO = "2026-06-24T09:00:00.000Z";
 
@@ -231,5 +232,22 @@ describe("formatting in en-AU", () => {
 	it("falls back to a day-first date past the relative cutoff", () => {
 		const now = new Date("2026-07-30T09:00:00.000Z");
 		expect(toRelativeOrDate({ iso: ISO, now, locale: "en-AU" }).label).toBe("24 June 2026");
+	});
+
+	it.each([
+		{ elapsedMs: 30_000, label: "just now" },
+		{ elapsedMs: 5 * 60_000, label: "5m ago" },
+		{ elapsedMs: 3 * 3_600_000, label: "3h ago" },
+		{ elapsedMs: 2 * 86_400_000, label: "2d ago" },
+	])("writes a recent instant as in en-US: $label", ({ elapsedMs, label }) => {
+		const now = new Date(new Date(ISO).getTime() + elapsedMs);
+		expect(toRelativeOrDate({ iso: ISO, now, locale: "en-AU" }).label).toBe(label);
+	});
+});
+
+describe("relativeLabel", () => {
+	it("words a recent instant in the language of the tag", () => {
+		expect(relativeLabel({ tag: "te", ago: 0, unit: "second" })).toBe("ప్రస్తుతం");
+		expect(relativeLabel({ tag: "te", ago: 5, unit: "minute" })).toBe("5 నిమి. క్రితం");
 	});
 });

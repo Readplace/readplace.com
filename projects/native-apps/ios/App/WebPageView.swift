@@ -37,7 +37,7 @@ struct WebPageView: UIViewControllerRepresentable {
 		webView.isOpaque = false
 		webView.backgroundColor = .brandSurface
 		controller.view = webView
-		webView.load(URLRequest(url: url))
+		webView.load(AppLanguage.page(url))
 		return controller
 	}
 

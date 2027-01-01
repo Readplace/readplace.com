@@ -92,14 +92,15 @@ class ReadplaceApiTest {
 		ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler),
 		maxExternalContentBytes: Long? = null,
 		cache: Cache? = null,
+		requestLanguage: () -> String = { "en-US" },
 	): ReadplaceApi {
 		val client = OkHttpClient.Builder().cookieJar(jar).followRedirects(false)
 			.apply { if (cache != null) cache(cache) }
 			.build()
 		if (maxExternalContentBytes == null) {
-			return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, ioDispatcher)
+			return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, requestLanguage, ioDispatcher)
 		}
-		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, ioDispatcher, maxExternalContentBytes)
+		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, requestLanguage, ioDispatcher, maxExternalContentBytes)
 	}
 
 	private fun saveArticleAction(fields: List<SirenField>? = null): SirenAction =
@@ -222,6 +223,17 @@ class ReadplaceApiTest {
 			USER_AGENT,
 			hop.header("User-Agent"),
 		)
+	}
+
+	@Test
+	fun `loadReadlist asks for the app's language on the request and on the redirected hop`() = runTest {
+		server.handle { record ->
+			if (record.path == "/") Stub.redirect(to = "/queue") else Stub.json(200, Fixtures.collection(listOf(Fixtures.article("a1")), total = 1))
+		}
+
+		api(requestLanguage = { "te" }).loadReadlist()
+
+		assertEquals(listOf("/" to "te", "/queue" to "te"), server.records.map { it.path to it.header("Accept-Language") })
 	}
 
 	@Test
@@ -694,6 +706,15 @@ class ReadplaceApiTest {
 	}
 
 	@Test
+	fun `a reader page is fetched in the app's language`() = runTest {
+		server.handle { readerPageStub() }
+
+		api(requestLanguage = { "te" }).fetchReaderPage("${server.baseUrl}/queue/a1/view", listOf(sessionCookie("minted")))
+
+		assertEquals("te", server.records.single().header("Accept-Language"))
+	}
+
+	@Test
 	fun `a reader page fetch sends only the minted cookies that belong to its URL`() = runTest {
 		server.handle { readerPageStub() }
 		val elsewhere = Cookie.Builder().name("hutch_sid").value("for-another-host").domain("other.example").path("/").build()
@@ -744,6 +765,15 @@ class ReadplaceApiTest {
 		val record = server.records.single()
 		assertEquals("GET", record.method)
 		assertNoReadplaceIdentity(record)
+	}
+
+	@Test
+	fun `fetchExternalContent leaves the app's language out of a fetch from someone else's site`() = runTest {
+		server.handle { Stub(200, headers = mapOf("Content-Type" to "application/pdf"), body = "%PDF-1.7".toByteArray()) }
+
+		api(requestLanguage = { "te" }).fetchExternalContent("${server.baseUrl}/pdf/1706.03762")
+
+		assertNull(server.records.single().header("Accept-Language"))
 	}
 
 	@Test
@@ -1610,7 +1640,7 @@ class ReadplaceApiTest {
 			.addNetworkInterceptor(policy)
 			.build()
 		val oauth = OAuth(endpoints = ServerEndpoints(baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = USER_AGENT)
-		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, StandardTestDispatcher(testScheduler))
+		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, { "en-US" }, StandardTestDispatcher(testScheduler))
 	}
 
 	@Test
@@ -1669,6 +1699,7 @@ class ReadplaceApiTest {
 				client,
 				OAuth(endpoints = ServerEndpoints(baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = USER_AGENT),
 				USER_AGENT,
+				{ "en-US" },
 				StandardTestDispatcher(testScheduler),
 			)
 
@@ -1819,6 +1850,19 @@ class ReadplaceApiTest {
 		assertEquals("2", request.request.url.queryParameter("poll"))
 		assertEquals(AppConfig.SIREN_MEDIA_TYPE, request.header("Accept"))
 		assertEquals("Bearer access-1", request.header("Authorization"))
+	}
+
+	@Test
+	fun `loadArticle follows a language changed while the app runs`() = runTest {
+		server.handle { Stub.json(200, Fixtures.article("a1")) }
+		var language = "en-US"
+		val api = api(requestLanguage = { language })
+
+		api.loadArticle("/queue/a1/card")
+		language = "te"
+		api.loadArticle("/queue/a1/card")
+
+		assertEquals(listOf("en-US", "te"), server.records.map { it.header("Accept-Language") })
 	}
 
 	@Test

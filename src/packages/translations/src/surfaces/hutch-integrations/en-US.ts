@@ -829,6 +829,11 @@ export const enUS = {
 		primary: "Choose a file or drag it here",
 		upload: "Upload",
 		preparing: "Preparing upload…",
+		progress: {
+			uploading: "Uploading {loaded} of {total} ({percent})",
+			kilobytes: "{size} KB",
+			megabytes: "{size} MB",
+		},
 		bookFallback: {
 			before: "Reading a book? Use the",
 			link: "book upload page",

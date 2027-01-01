@@ -1,5 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import { extensionCopy } from "./extension-locale";
 import {
 	MENU_ITEM_SAVE_ALL_TABS,
 	MENU_ITEM_SAVE_LINK,
@@ -11,7 +10,7 @@ export type ContextMenuItemId =
 
 export type ContextMenuItem = { id: ContextMenuItemId; title: string };
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 const BULK_SAVE_CAPABILITY = "save-articles";
 

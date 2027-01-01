@@ -4,6 +4,7 @@ import {
 	combineSurfaces,
 	defineSurface,
 	fill,
+	localeMessages,
 	lookupMessage,
 	placeholdersOf,
 	translator,
@@ -218,6 +219,44 @@ describe("bindTranslator", () => {
 		const { t, tPlural } = bindTranslator({ surface: { ...regional, locales: {} }, localeOf: () => "en-AU" });
 		assert.throws(() => t("page.heading"), /has no messages for en-AU/);
 		assert.throws(() => tPlural("page.items", { count: 1 }), /has no messages for en-AU/);
+	});
+});
+
+describe("a full translation", () => {
+	const defaultMessages = { page: { greeting: "Hello, {name}", title: "Title" } } as const;
+	const complete = { page: { greeting: "X {name}", title: "Y" } } as const;
+	const full = (tree: object) => localeMessages({ locale: "te", kind: "full", defaultTree: defaultMessages, tree });
+
+	it("is kept as written when it holds every key", () => {
+		assert.deepEqual(full(complete), complete);
+	});
+
+	it("is refused when it misses or adds a key", () => {
+		const keys = /te "page" must have exactly the keys greeting, title/;
+		assert.throws(() => full({ page: { greeting: "X {name}" } }), keys);
+		assert.throws(() => full({ page: { ...complete.page, extra: "Z" } }), keys);
+		assert.throws(() => full({}), /te "\(root\)" must have exactly the keys page/);
+	});
+
+	it("is refused when it renames a placeholder", () => {
+		assert.throws(
+			() => full({ page: { greeting: "X {nme}", title: "Y" } }),
+			/te "page.greeting" must use the placeholders \{name\}/,
+		);
+	});
+
+	it("differs from a spelling variant, which inherits what it does not respell", () => {
+		assert.deepEqual(
+			localeMessages({ locale: "te", kind: "spelling", defaultTree: defaultMessages, tree: {} }),
+			defaultMessages,
+		);
+	});
+
+	it("is what a surface holds for a locale that is no spelling variant", () => {
+		const otherLocales = { "en-AU": {}, "te": complete } as const;
+		const surface = defineSurface({ purpose: "Full translation", defaultMessages, otherLocales });
+		const { t } = bindTranslator({ surface, localeOf: () => "te" });
+		assert.equal(t("page.greeting", { name: "Ada" }), "X Ada");
 	});
 });
 

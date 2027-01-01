@@ -9,9 +9,8 @@ import type {
 	InboxReadlistOutcome,
 } from "@packages/domain/inbox";
 import { INBOX_PATH, isExcludedLink } from "@packages/domain/inbox";
-import {
-	DEFAULT_READLIST_LABEL,
-	type ReadlistSlug,
+import type {
+	ReadlistSlug,
 } from "@packages/domain/readlist";
 import {
 	type LocalTime,
@@ -48,6 +47,7 @@ import {
 	type ReadlistFitOverridesByReadlist,
 } from "./inbox-readlist-fit";
 import { buildMailTabs, type MailTab } from "./mail-tabs";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
@@ -56,6 +56,7 @@ import { inbox } from "@packages/translations/inbox";
 const INITIAL_POLL_COUNT = 1;
 
 const { t, tPlural } = readerTranslator(inbox);
+const { t: tReadlist } = readerTranslator(hutchReadlist);
 
 export interface AlertCopy {
 	title: string;
@@ -376,7 +377,7 @@ function issueSaveNotice(
 			? t("emailDetail.savesHeld.issue")
 			: t("emailDetail.issueSaved", {
 					readlists: new Intl.ListFormat(currentReaderLocale(), { type: "conjunction" }).format([
-						DEFAULT_READLIST_LABEL,
+						tReadlist("defaultReadlist.name"),
 						...issueSave.readlists.map(({ label }) => label),
 					]),
 				}),

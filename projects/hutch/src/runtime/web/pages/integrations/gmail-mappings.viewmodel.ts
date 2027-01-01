@@ -39,6 +39,7 @@ import {
 	GMAIL_SENDER_REMOVE_PATH,
 	type GmailPickerState,
 } from "./gmail.url";
+import { shownReadlistName } from "../readlist/built-in-readlists";
 
 const { t, tPlural } = readerTranslator(hutchIntegrations);
 
@@ -332,7 +333,7 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 		newsletterName: input.candidates.get(input.sender.senderEmail)?.newsletterName,
 		destinationKind: destination.kind,
 		destinationLabel: destination.kind === "readlist" ? undefined : t("gmailMappings.chooseReadlist"),
-		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: readlist.label, href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
+		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: shownReadlistName(readlist), href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
 		destinationNote: destination.kind === "readlist" ? undefined : unresolvedNote({ reason: destination.reason, readlistChoiceShown: input.readlistChoiceShown }),
 		deliveryMode,
 		deliveryLabel: gmailDeliveryCopy()[deliveryMode].row,
@@ -408,7 +409,7 @@ function filterTargetLabel(input: {
 	if (input.error.forwardTo === input.connection.gatewayAddress) return t("gmailMappings.filter.sendersWithoutReadlist");
 	const entry = input.destinations.get(input.error.forwardTo);
 	assert(entry, "a readlist filter error must target a known address");
-	return resolveEntry(entry, input.readlists).label;
+	return shownReadlistName(resolveEntry(entry, input.readlists));
 }
 
 export function gmailFilterErrorMessage(input: {

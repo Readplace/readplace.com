@@ -51,6 +51,15 @@ final class SloganSourceTests: XCTestCase {
 		XCTAssertEqual(record?.request.value(forHTTPHeaderField: AppConfig.clientHeader), AppConfig.clientIos)
 	}
 
+	func testItAsksForTheSlogansInTheAppsLanguage() async {
+		stub(status: 200, body: #"{"slogans":["Paste a link. Read it clean."]}"#)
+
+		_ = await makeSource().load()
+
+		let record = StubURLProtocol.records(path: AppConfig.slogansPath).first
+		XCTAssertEqual(record?.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testItNamesTheBuildInTheSloganRequest() async {
 		stub(status: 200, body: #"{"slogans":["Your #1 AI-Powered Reading List."]}"#)
 

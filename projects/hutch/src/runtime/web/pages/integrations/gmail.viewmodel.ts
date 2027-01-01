@@ -56,6 +56,7 @@ import {
 	type GmailPickerState,
 	type GmailPollState,
 } from "./gmail.url";
+import { shownReadlistName } from "../readlist/built-in-readlists";
 
 const { t } = readerTranslator(hutchIntegrations);
 
@@ -395,10 +396,10 @@ function readlistPicker(input: {
 	return {
 		open: input.page.error !== undefined && READLIST_PICKER_ERRORS.has(input.page.error),
 		showSmartMatchingHint: !input.page.paidFeaturesLocked && input.page.readlists.some((readlist) => readlist.smart),
-		choiceLabel: input.selected.map((readlist) => readlist.label).join(", "),
+		choiceLabel: input.selected.map(shownReadlistName).join(", "),
 		options: [DEFAULT_READLIST, ...input.page.readlists.filter((readlist) => readlist.slug !== DEFAULT_READLIST_SLUG)].map((readlist) => ({
 			slug: readlist.slug,
-			label: readlist.label,
+			label: shownReadlistName(readlist),
 			selected: input.selected.some((selected) => selected.slug === readlist.slug),
 			locked: readlist.slug === DEFAULT_READLIST_SLUG,
 		})),

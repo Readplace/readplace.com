@@ -59,8 +59,8 @@ describe("the Account page's Language section", () => {
 			expect(section.querySelector("#account-section-language")?.textContent).toBe("Language");
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.textContent)).toEqual([
 				"System Settings",
-				"🇺🇸 United States (en-US)",
-				"🇦🇺 Australia (en-AU)",
+				"English (United States)",
+				"English (Australia)",
 			]);
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.getAttribute("value"))).toEqual([
 				"system",

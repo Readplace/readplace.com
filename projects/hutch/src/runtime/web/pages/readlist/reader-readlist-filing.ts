@@ -17,6 +17,7 @@ import { renderReadlistFilter } from "../../shared/readlist-filter/readlist-filt
 import { readlistNameLabel, readlistNamePlaceholder } from "./readlist-name-form.component";
 import type { FilingToast } from "./readlist-mutation-fragments";
 import { READLIST_PATH } from "./readlist.url";
+import { shownReadlistName } from "./built-in-readlists";
 
 const FILING_SOURCE = "reader-readlists";
 
@@ -98,7 +99,7 @@ export function buildReaderReadlistFiling(input: {
 							{ source: FILING_SOURCE, content: "unassign" },
 						),
 						returnTo: input.returnTo,
-						tags: assigned.map(({ slug, label }) => ({ slug, label })),
+						tags: assigned.map((readlist) => ({ slug: readlist.slug, label: shownReadlistName(readlist) })),
 					},
 		picker: buildPicker(),
 		toast:

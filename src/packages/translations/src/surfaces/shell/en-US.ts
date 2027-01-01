@@ -59,6 +59,10 @@ export const enUS = {
 		terms: "Terms",
 		copyright: "© {year} Readplace. Made in Australia.",
 	},
+	localeChoice: {
+		ownName: "English (United States)",
+		label: "Language",
+	},
 	offlineBanner: {
 		message: "Your internet is not working, your reading is offline. Readplace is read-only until you're back online.",
 		backOnline: "Back online",

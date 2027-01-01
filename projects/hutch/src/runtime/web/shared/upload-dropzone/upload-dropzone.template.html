@@ -3,6 +3,7 @@
   hx-post="{{importAction}}" hx-trigger="upload-links" hx-target="next [data-upload-dropzone-staging]" hx-swap="innerHTML"
   data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
   data-import-max-bytes="{{importMaxBytes}}"
+  data-copy="{{copy}}"
   data-upload-on-choose="{{uploadOnChoose}}"
   {{#if signInHref}}data-sign-in-href="{{signInHref}}"{{/if}}
   data-message-unsupported="{{messages.unsupported}}"

@@ -363,4 +363,17 @@ extension OAuthServiceTests {
 			XCTAssertNil(external.value(forHTTPHeaderField: "X-Readplace-Refresh-Recovery"))
 		}
 	}
+
+	func testExchangeCodeAndRevokeAskForTheAppsLanguage() async throws {
+		let store = TestSupport.loggedInStore(access: "a1", refresh: "r1")
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.tokenResponse(access: "a2", refresh: "r2")) }
+
+		try await makeService(store: store).exchangeCode("c", verifier: "v", redirectURI: AppConfig.nativeCallbackURL)
+		await makeService(store: store).revoke()
+
+		let exchange = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/token").first)
+		let revocation = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/revoke").first)
+		XCTAssertEqual(exchange.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+		XCTAssertEqual(revocation.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
 }

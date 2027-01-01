@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brandMarkSvg } from "@packages/web-shell";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { renderPopupTemplate } from "../build/popup-template";
 
 const template = readFileSync(
 	join(__dirname, "..", "..", "src", "popup", "popup-views.template.html"),
 	"utf-8",
 );
-const built = renderPopupTemplate({ template, utmSource: "chrome-extension" });
+const built = renderPopupTemplate({ template, utmSource: "chrome-extension", locale: DEFAULT_LOCALE });
 
 describe("popup brand mark", () => {
 	it("login view carries the exact brandMarkSvg output", () => {
@@ -46,6 +47,7 @@ describe("sign in", () => {
 					"      </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -87,6 +89,7 @@ describe("save all tabs progress", () => {
 					"    </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -110,6 +113,7 @@ describe("save all tabs progress", () => {
 					'    <a id="save-all-view-readlist" class="btn btn--neutral" href="{{allReadlistHref}}" target="_blank" rel="noopener" hidden>View All</a>',
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -202,6 +206,7 @@ describe("shortcut hints", () => {
 					"  </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -247,6 +252,7 @@ describe("saving view", () => {
 					"    </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -268,6 +274,7 @@ describe("list states", () => {
 					"        </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});
@@ -292,6 +299,7 @@ describe("list states", () => {
 					"      </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",
+				locale: DEFAULT_LOCALE,
 			}),
 		);
 	});

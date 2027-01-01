@@ -265,6 +265,14 @@ final class ReadplaceAPITests: XCTestCase {
 		XCTAssertEqual(StubURLProtocol.records.map { $0.request.timeoutInterval }, [10.0])
 	}
 
+	func testLoadReadlistAsksForTheAppsLanguage() async throws {
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.collection(entitiesJSON: [])) }
+
+		_ = try await makeAPI(store: TestSupport.loggedInStore()).loadReadlist(path: "/queue")
+
+		XCTAssertEqual(StubURLProtocol.records.map { $0.request.value(forHTTPHeaderField: "Accept-Language") }, [AppLanguage.code])
+	}
+
 	func testLoadReadlistDoesNotSayTheListReadIsAPrefetch() async throws {
 		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.collection(entitiesJSON: [])) }
 

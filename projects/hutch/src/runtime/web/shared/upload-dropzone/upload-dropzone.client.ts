@@ -1,3 +1,5 @@
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
+
 export type FileKind = "upload" | "links" | "unsupported";
 
 export function acceptsFile(file: { name: string; type: string }, accept: string): boolean {
@@ -18,15 +20,30 @@ export function classifyFile(file: { name: string; type: string }, accepts: read
 	return "unsupported";
 }
 
-export function formatBytes(bytes: number): string {
+export interface UploadCopy {
+	uploading: string;
+	kilobytes: string;
+	megabytes: string;
+}
+
+function fill(message: string, values: Record<string, string>): string {
+	return Object.entries(values).reduce((filled, [name, value]) => filled.split(`{${name}}`).join(value), message);
+}
+
+export function formatBytes(bytes: number, text: { copy: UploadCopy; locale: string }): string {
 	const clamped = bytes > 0 ? bytes : 0;
 	const mb = clamped / (1024 * 1024);
 	if (mb < 0.1) {
 		const kb = Math.round(clamped / 1024);
-		return `${kb} KB`;
+		return fill(text.copy.kilobytes, { size: new Intl.NumberFormat(text.locale, { useGrouping: false }).format(kb) });
 	}
 	const rounded = Math.round(mb * 10) / 10;
-	return `${rounded.toFixed(1)} MB`;
+	const oneDecimal = new Intl.NumberFormat(text.locale, {
+		useGrouping: false,
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	});
+	return fill(text.copy.megabytes, { size: oneDecimal.format(rounded) });
 }
 
 export interface UploadProgress {
@@ -147,7 +164,13 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		if (!progress.lengthComputable || progress.total <= 0) return;
 		const pct = Math.min(100, Math.max(0, Math.round((progress.loaded / progress.total) * 100)));
 		widget.fill.style.width = `${pct}%`;
-		widget.label.textContent = `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)} (${pct}%)`;
+		const copy: UploadCopy = JSON.parse(requiredAttribute(widget.form, "data-copy"));
+		const text = { copy, locale: supportedLocaleOrDefault(doc.documentElement.lang) };
+		widget.label.textContent = fill(copy.uploading, {
+			loaded: formatBytes(progress.loaded, text),
+			total: formatBytes(progress.total, text),
+			percent: new Intl.NumberFormat(text.locale, { style: "percent" }).format(pct / 100),
+		});
 	}
 
 	function chosenFile(widget: Widget): File | undefined {

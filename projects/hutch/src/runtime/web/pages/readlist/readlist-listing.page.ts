@@ -44,7 +44,7 @@ import { readlistTotalLabel } from "./readlist-tab-total.component";
 import { READLIST_PAGE_SIZE, readlistPageSizeForClient } from "./readlist-page-size";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
 import { READLIST_ERROR_UNKNOWN_READLIST, collectStatusFlashParams, httpErrorMessageMapping, importFlashMapping, moveFlashMapping, saveFormRejectionMessage, saveableUrlErrorCodeMapping, skippedLinkReasonLabel, statusFlashMapping, } from "./readlist.error";
-import { HAND_PICKED_SCOPE, withHandPicked } from "./built-in-readlists";
+import { HAND_PICKED_SCOPE, withHandPicked, shownReadlistName } from "./built-in-readlists";
 import { initRequireGmailConnectionAccess } from "../integrations/require-gmail-connection-access";
 import {
 	hasInstallableClient,
@@ -224,7 +224,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						readlists: context.readlists,
 						pinnedReadlists: context.pinnedReadlists,
 						homeHref: homeRequested ? readlistHref({ readlist: context.home?.slug ?? HAND_PICKED_SCOPE, readlistKey }) : undefined,
-						setHome: setHomeTarget && { target: setHomeTarget, label: context.activeReadlist.label },
+						setHome: setHomeTarget && { target: setHomeTarget, label: shownReadlistName(context.activeReadlist) },
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
 						surfacePlatform: nativeSurfaceOf(req),

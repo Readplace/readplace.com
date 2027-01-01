@@ -3,7 +3,7 @@
 Every user-facing string Readplace shows, one module per surface and locale. The en-US tree of a surface defines its shape; every other locale in `SUPPORTED_LOCALES` must carry the same keys and the same `{name}` placeholders, or the package does not compile.
 
 - Web templates: `{{t "page.component.element" name=value}}` (registered by `@packages/web-shell`).
-- TypeScript: `const { t, tPlural } = readerTranslator(surface)` from `@packages/translations/reader-locale`. It reads the reader's locale on every call, so it may be bound at module scope, but a module-level constant that calls `t()` runs once at load and freezes en-US: compute copy in a function. `translator(surface, DEFAULT_LOCALE)` is kept only for text stored and matched later (`hutch-stored`), the browser extension, tests and e2e expectations.
+- TypeScript: `const { t, tPlural } = readerTranslator(surface)` from `@packages/translations/reader-locale`. It reads the reader's locale on every call, so it may be bound at module scope, but a module-level constant that calls `t()` runs once at load and freezes en-US: compute copy in a function. `translator(surface, DEFAULT_LOCALE)` is kept only for text stored and matched later (`hutch-stored`), tests and e2e expectations. The browser extension uses `extensionCopy`, which reads `navigator.languages`.
 - Plurals are `{ one, other }` sub-keys chosen with `Intl.PluralRules`; values never contain HTML.
 - `@packages/translations/copy-checker` reports literal copy left in a template; each web deployable's `copy.test.ts` runs it over the directories listed in its `MIGRATED_DIRECTORIES`.
 
@@ -16,9 +16,9 @@ Every user-facing string Readplace shows, one module per surface and locale. The
 ## Adding a locale
 
 1. Add its tag to `SUPPORTED_LOCALES`, after `DEFAULT_LOCALE`, which stays first.
-2. Give every surface's `otherLocales` an entry for it: an `{locale}.ts` file of `LocaleOverrides` beside `en-US.ts` where any key differs, or `{}`. Overrides merge over en-US, and `defineSurface` rejects an unknown key or a changed `{name}` placeholder at load. en-AU overrides only keys whose en-US value holds a US spelling.
-3. A locale that must not inherit US spelling gets a test like `en-au-spelling.test.ts`, which walks every reader-facing surface's tree for that locale.
-4. Give the Account page's Language dropdown map its entry (grep hutch for `satisfies Record<SupportedLocale`); the compile fails until it has one. Add the country name key to every locale.
+2. A spelling variant of English goes in `SPELLING_VARIANTS`. Each surface's `otherLocales` gets an `{locale}.ts` of `LocaleOverrides` where a key differs, or `{}`; overrides merge over en-US. It gets a test like `en-au-spelling.test.ts`.
+3. Any other locale is a full translation: an `{locale}.ts` of `FullTranslation` beside every `en-US.ts`, holding every key and the same `{name}` placeholders. Record each surface's English hash in `translated-from.test.ts`. When that test fails, read `git log --patch` for the `en-US.ts` it names, retranslate what changed, then record the new hash.
+4. Set `localeChoice.ownName` in its shell file to the language's own name: the language lists show it.
 5. Add the locale to the iOS String Catalog and the Android `values-<lang>-r<REGION>/` resources where a native string differs.
 
 ## Surfaces

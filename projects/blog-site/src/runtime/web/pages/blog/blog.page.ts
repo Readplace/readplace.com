@@ -13,6 +13,7 @@ import {
 	sendComponent,
 	wantsMarkdown,
 } from "@packages/web-shell";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import { readCookie, type ResolveLogin } from "@packages/web-session";
 import { isInternalClick, META_EPUB_GUIDE_PATH, prepareMetaEpubGuide } from "@packages/web-analytics";
 import { BlogIndexPage } from "./blog-index.component";
@@ -143,6 +144,7 @@ export function initBlogRoutes(deps: {
 		const { returnTo, surface } = ChangelogBannerQuery.parse(req.query);
 		res.type("html").send(
 			renderChangelogBannerShell({
+				locale: currentReaderLocale(),
 				banner,
 				returnTo,
 				clickSurface: surface,

@@ -524,6 +524,10 @@ export const enUS = {
 				readerView: "Copy reader view link",
 				original: "Copy original link",
 			},
+			status: {
+				copied: "Link copied to clipboard",
+				pressCtrlC: "Press Ctrl+C",
+			},
 			choice: {
 				legend: "Send to an app",
 			},

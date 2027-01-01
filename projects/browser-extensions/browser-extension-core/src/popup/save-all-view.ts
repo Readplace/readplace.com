@@ -1,5 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import { extensionCopy } from "../extension-locale";
 import {
 	type BulkSaveRun,
 	type RunViewKind,
@@ -28,7 +27,7 @@ export type SaveAllView = {
 
 const ANSWERED = new Set(["saved", "already-saved", "queued", "skipped", "retrying", "failed"]);
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 function countLineOf(run: BulkSaveRun | null): string {
 	if (run === null) return "";

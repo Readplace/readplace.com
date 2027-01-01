@@ -1827,6 +1827,21 @@ describe("initBase config", () => {
 		expect(url.searchParams.get("utm_content")).toBe("upload");
 	});
 
+	it("offers a guest every language on the page they are on, keeping its other parameters", () => {
+		const html = Base(createTestPageBody(), { ...GUEST_STATE, currentPath: "/install?client=chrome" }).to("text/html").body;
+		const links = new JSDOM(html).window.document.querySelectorAll("[data-test-footer-locales] a");
+
+		expect(Array.from(links, (link) => [link.getAttribute("href"), link.textContent, link.getAttribute("aria-current")])).toEqual([
+			["?client=chrome&locale=en-US", "English (United States)", "true"],
+			["?client=chrome&locale=en-AU", "English (Australia)", null],
+		]);
+	});
+
+	it("offers no languages on a page that does not say where it is", () => {
+		const doc = new JSDOM(Base(createTestPageBody(), GUEST_STATE).to("text/html").body).window.document;
+		expect(doc.querySelector("[data-test-footer-locales]")).toBeNull();
+	});
+
 	it("leaves the footer links untagged by a surface when the page body sets none", () => {
 		const doc = new JSDOM(Base(createTestPageBody(), GUEST_STATE).to("text/html").body).window.document;
 		const blog = doc.querySelector(".footer__link");
