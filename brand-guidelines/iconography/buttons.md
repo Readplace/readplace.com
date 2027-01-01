@@ -35,7 +35,7 @@ An *alternative path* is still a `secondary` button; a link in prose is still `-
 
 **In the filter drawer's footer**, Clear all (`neutral`) and Apply filters (`primary`) pair the same way, 16px apart, with 24px inline padding; when they cannot share a line, Apply wraps above Clear all.
 
-**In the public reader's sticky action bar**, Paste another link (`neutral`) and Save to My Readlist (`primary`) pair the same way as XL buttons. They sit 8px apart, at most 400px each, and share the row equally when it is narrower. DOM order is visual order.
+**In the public reader's sticky action bar**, New link (`neutral`) and Save to My Readlist (`primary`) pair the same way as XL buttons. They sit 8px apart, at most 400px each, and share the row equally when it is narrower. DOM order is visual order.
 
 **On the OAuth consent card**, Cancel (`neutral`) and Allow access (`primary`) pair the same way as L buttons with 24px inline padding, 8px apart, left-aligned at their content width. When they cannot share a line, Allow access wraps below Cancel at the same left edge, so DOM order stays visual order.
 

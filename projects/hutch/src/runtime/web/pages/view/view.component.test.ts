@@ -216,8 +216,8 @@ describe("ViewPage", () => {
 			actions: [
 				{
 					key: "paste-another-link",
-					name: "Paste another link",
-					shortName: "Paste",
+					name: "New link",
+					shortName: "New",
 					href: "/?utm_source=view-article",
 					variant: "neutral",
 				},

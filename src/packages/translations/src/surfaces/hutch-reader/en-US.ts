@@ -414,7 +414,7 @@ export const enUS = {
 		},
 		actions: {
 			save: { name: "Save to My Readlist", shortName: "Save" },
-			pasteAnother: { name: "Paste another link", shortName: "Paste" },
+			pasteAnother: { name: "New link", shortName: "New" },
 			backToReadlist: "Back to readlist",
 		},
 		error: {
