@@ -58,6 +58,10 @@ export function savedLinksJobKey(userId: UserId): string {
 	return `readplace:saved-links-job/${userId}`;
 }
 
+export function unreadCheckKey(userId: UserId): string {
+	return `readplace:unread-check/${userId}`;
+}
+
 export function readlistPartitionValue(params: { userId: UserId; readlist: ReadlistSlug }): string {
 	return `${params.userId}${READLIST_PARTITION_INFIX}${params.readlist}`;
 }

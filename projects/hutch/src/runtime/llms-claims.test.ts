@@ -78,6 +78,12 @@ describe("llms files", () => {
 		expect(FILES["llms-full.txt"].split(sentence).length - 1).toBe(2);
 	});
 
+	it("llms-full.txt says what a Smart Readlist sends to an AI provider in both privacy passages", () => {
+		const sentence = "For a Smart Readlist, what you wrote, the articles you kept in it or took out of it, and the address, title and excerpt of each article checked, with the sender of a saved newsletter issue, are sent to an AI provider to choose which fit.";
+
+		expect(FILES["llms-full.txt"].split(sentence).length - 1).toBe(2);
+	});
+
 	it("llms-full.txt says what Next read and Already read send to an AI provider in both privacy passages", () => {
 		const sentence = "To suggest what to read next and what you have already read on the same subject, the title, site and description of an article you save and of your earlier saves, read and unread, are sent to an AI provider to choose which relate and say why.";
 

@@ -1,5 +1,5 @@
 /* c8 ignore start -- composition root, no logic to test */
-import { RunBulkArticlesCommand, CancelSubscriptionCommand, ComputeRelatedPassesCommand, ComputeRelatedPastReadsCommand, DeleteAccountCommand, ExportUserDataCommand, LinkDequeuedEvent, LinkQueuedEvent, SaveLinkCommand, MediaUploadCommittedEvent, MediaUploadStagedEvent, QueueEntryCreatedEvent, RecrawlLinkInitiatedEvent, RemoveMyContentCommand, RecrawlEmailIssueLinksCommand, ResolveArticleOnViewCommand, SaveAnonymousLinkCommand, SaveLinkRawHtmlCommand, SaveLinkRawPdfCommand, StaleCheckRequestedEvent, SubmitLinkCommand, UpdateFetchTimestampCommand } from "@packages/infra-components";
+import { RunBulkArticlesCommand, CancelSubscriptionCommand, CheckUnreadSavesCommand, ComputeRelatedPassesCommand, ComputeRelatedPastReadsCommand, DeleteAccountCommand, ExportUserDataCommand, LinkDequeuedEvent, LinkQueuedEvent, SaveLinkCommand, MediaUploadCommittedEvent, MediaUploadStagedEvent, QueueEntryCreatedEvent, RecrawlLinkInitiatedEvent, RemoveMyContentCommand, RecrawlEmailIssueLinksCommand, ResolveArticleOnViewCommand, SaveAnonymousLinkCommand, SaveLinkRawHtmlCommand, SaveLinkRawPdfCommand, StaleCheckRequestedEvent, SubmitLinkCommand, UpdateFetchTimestampCommand } from "@packages/infra-components";
 import { initDynamoBulkSelections } from "../bulk-articles/selection-store";
 import { SSMClient } from "@aws-sdk/client-ssm";
 import { initSendMetaConversion } from "../meta-conversions";
@@ -30,6 +30,7 @@ import {
 	initDynamoDbReadlistDefinitions,
 	initDynamoDbReadlistFitOverrides,
 	initDynamoDbSavedArticleStore,
+	initDynamoDbUnreadCheck,
 	initDynamoDbHighlights,
 } from "@packages/article-store";
 import { CRAWL_PERSONAS, DEFAULT_CRAWL_HEADERS, fallbackLinkTarget, initCrawlFetch, initFetchRedirectHop, initFetchTrackerHop, initResolveAppleNewsStoryUrl } from "@packages/crawl-article";
@@ -145,7 +146,7 @@ import type { ReadlistSlug } from "@packages/domain/readlist";
 import { initReportReadlistCap } from "../observability/readlist-cap";
 import type { ReadlistCapApproachedLine } from "../observability/events";
 import { initDynamoDbPendingViewHighlights } from "./pending-view-highlights/dynamodb-pending-view-highlights";
-import type { PublishCancelSubscriptionCommand, PublishComputeRelatedPasses, PublishComputeRelatedPastReads, PublishDeleteAccountCommand, PublishExportUserDataCommand, PublishLinkDequeued, PublishLinkQueued, PublishLinkSaved, PublishQueueEntryCreated, PublishRecrawlLinkInitiated, PublishRemoveMyContent, PublishResolveArticleOnView, PublishSaveAnonymousLink, PublishSaveLinkRawHtmlCommand, PublishSaveLinkRawPdfCommand, PublishStaleCheckRequested, PublishSubmitLink, PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
+import type { PublishCancelSubscriptionCommand, PublishCheckUnreadSaves, PublishComputeRelatedPasses, PublishComputeRelatedPastReads, PublishDeleteAccountCommand, PublishExportUserDataCommand, PublishLinkDequeued, PublishLinkQueued, PublishLinkSaved, PublishQueueEntryCreated, PublishRecrawlLinkInitiated, PublishRemoveMyContent, PublishResolveArticleOnView, PublishSaveAnonymousLink, PublishSaveLinkRawHtmlCommand, PublishSaveLinkRawPdfCommand, PublishStaleCheckRequested, PublishSubmitLink, PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
 import type { PublishMediaUploadCommitted, PublishMediaUploadStaged } from "@packages/domain";
 
 /** `appOrigin` is threaded in rather than read from the environment because the
@@ -321,6 +322,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 	const publishRecrawlLinkInitiated: PublishRecrawlLinkInitiated = (params) => publishEvent(RecrawlLinkInitiatedEvent, params);
 	const publishRemoveMyContent: PublishRemoveMyContent = (params) => publishEvent(RemoveMyContentCommand, params);
 	const publishSaveAnonymousLink: PublishSaveAnonymousLink = (params) => publishEvent(SaveAnonymousLinkCommand, params);
+	const publishCheckUnreadSaves: PublishCheckUnreadSaves = (params) => publishEvent(CheckUnreadSavesCommand, params);
 	const publishSubmitLink: PublishSubmitLink = (params) => publishEvent(SubmitLinkCommand, params);
 	const publishStaleCheckRequested: PublishStaleCheckRequested = (params) => publishEvent(StaleCheckRequestedEvent, params);
 	const publishSaveLinkRawHtmlCommand: PublishSaveLinkRawHtmlCommand = (params) => publishEvent(SaveLinkRawHtmlCommand, params);
@@ -596,6 +598,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		}),
 		...auth,
 		...articleStore,
+		...initDynamoDbUnreadCheck({ client, userArticlesTableName: userArticlesTable }),
 		...initRecoverPendingBookmarks({
 			store: articleStore, client, tableName: userArticlesTable, publishEvent, logger, now: () => new Date(),
 			claimBookmarkRecovery: initClaimSavedBookmarkRecovery({ client, userArticlesTableName: userArticlesTable }),
@@ -730,6 +733,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		publishExportUserDataCommand,
 		publishDeleteAccountCommand,
 		publishCancelSubscriptionCommand,
+		publishCheckUnreadSaves,
 		putPendingHtml,
 		putPendingPdf,
 		createUploadSlot,

@@ -122,6 +122,7 @@ describe("a refused form in the app lands on the not-included page", () => {
 		const posts = [
 			{ path: `/queue/queues/${slug}/preferences?${APP}`, body: { purpose: "Essays on how teams ship." } },
 			{ path: `/queue/queues/${slug}/preferences/smart?${APP}`, body: { purpose: "Essays on how teams ship." } },
+			{ path: `/queue/queues/${slug}/preferences/smart/unread?${APP}`, body: {} },
 			{ path: `/queue/queues/${slug}/preferences/gmail/discovery?${APP}`, body: {} },
 			{ path: `/queue/queues?${APP}`, body: { label: "Work", smart: "1", purpose: "Essays on how teams ship." } },
 		];

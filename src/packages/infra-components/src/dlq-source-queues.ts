@@ -16,6 +16,7 @@ export const SAVE_LINK_DLQ_SOURCES = {
 	recrawlContentExtracted: "recrawl-content-extracted",
 	filterEmailLinks: SAVE_LINK_LAMBDA_NAMES.filterEmailLinks,
 	matchSmartReadlists: SAVE_LINK_LAMBDA_NAMES.matchSmartReadlists,
+	checkUnreadSaves: SAVE_LINK_LAMBDA_NAMES.checkUnreadSaves,
 } as const;
 
 export const INBOX_DLQ_SOURCES = {
@@ -66,6 +67,7 @@ export const SAVE_LINK_DLQ_SOURCE_QUEUES = {
 	recrawlContentExtracted: `${SAVE_LINK_DLQ_SOURCES.recrawlContentExtracted}-q`,
 	filterEmailLinks: `${SAVE_LINK_DLQ_SOURCES.filterEmailLinks}-q`,
 	matchSmartReadlists: `${SAVE_LINK_DLQ_SOURCES.matchSmartReadlists}-q`,
+	checkUnreadSaves: `${SAVE_LINK_DLQ_SOURCES.checkUnreadSaves}-q`,
 } as const satisfies QueueNamesFor<typeof SAVE_LINK_DLQ_SOURCES>;
 
 export const INBOX_DLQ_SOURCE_QUEUES = {

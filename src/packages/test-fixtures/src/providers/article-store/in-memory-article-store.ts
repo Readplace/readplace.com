@@ -35,14 +35,18 @@ import type {
 	HeldLinkIdentity,
 	FindKeysInAll,
 	FindUnrestorableArticles,
+	FindUnreadCheck,
 	FinishSavedLinksJob,
 	ForEachHeldLinkPage,
 	HasHeldLinks,
 	MoveNewsletterLinkToHold,
 	RecordCountedNewsletterLinks,
 	RecordSavedLinksJobProgress,
+	RecordUnreadCheckStep,
 	RequestSavedLinksJob,
 	RestoreHeldLink,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	WithdrawSavedLinksJob,
 } from "@packages/provider-contracts/article-store";
 import { type EventInstant, toEventInstant } from "@packages/domain/event-envelope";
@@ -70,6 +74,10 @@ import {
 	type ReadlistFitOverrideId,
 	type ReadlistSlug,
 	readlistFitOverrideId,
+	type UnreadCheck,
+	unreadCheckDay,
+	unreadCheckLeaseUntil,
+	type UnreadSavesCursor,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { MEDIA_KINDS } from "@packages/media-contracts";
@@ -112,6 +120,8 @@ import type {
 	ReadlistFiling,
 	FindSmartMatchRevisions,
 	RecordSmartMatchRevision,
+	FindReadlistStandings,
+	FindUnreadSaves,
 	UnpinReadlistDefinition,
 	ListUserArticleUrls,
 	ListUserSavesForUrl,
@@ -321,6 +331,10 @@ export function initInMemoryArticleStore(options: {
 	finishSavedLinksJob: FinishSavedLinksJob;
 	findSavedLinksJob: FindSavedLinksJob;
 	withdrawSavedLinksJob: WithdrawSavedLinksJob;
+	startUnreadCheck: StartUnreadCheck;
+	recordUnreadCheckStep: RecordUnreadCheckStep;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;
 	readPersonalDecision: ReadPersonalDecision;
@@ -376,6 +390,8 @@ export function initInMemoryArticleStore(options: {
 	findReadlistRemoval: FindReadlistRemoval;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
+	findUnreadSaves: FindUnreadSaves;
+	findReadlistStandings: FindReadlistStandings;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
 	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
@@ -467,6 +483,7 @@ export function initInMemoryArticleStore(options: {
 		{ userId: UserId; row: UserArticle; readlistRows: { readlist: ReadlistSlug; row: UserArticle }[]; link: HeldLink }
 	>();
 	const savedLinksJobs = new Map<UserId, SavedLinksJob>();
+	const unreadChecks = new Map<UserId, UnreadCheck>();
 	const readlistDefinitions = new Map<
 		string,
 		{
@@ -492,8 +509,14 @@ export function initInMemoryArticleStore(options: {
 	const readlistRemovalKey = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) =>
 		`${userArticleKey(removal.userId, ownedKey(removal.userId, removal.url))}|${removal.readlist}`;
 	const recordReadlistRemoval = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) => {
-		if (!userArticles.has(userArticleKey(removal.userId, ownedKey(removal.userId, removal.url)))) return;
-		readlistRemovals.set(readlistRemovalKey(removal), { userId: removal.userId, removedAt: toEventInstant(new Date()) });
+		const { userId, readlist, url } = removal;
+		const at = new Date();
+		const storedKey = ownedKey(userId, url);
+		const copyKey = userArticleKey(userId, storedKey, readlist);
+		const earlier = removalTimes.get(copyKey);
+		if (earlier === undefined || earlier.at <= at) removalTimes.set(copyKey, { userId, at });
+		if (!userArticles.has(userArticleKey(userId, storedKey))) return;
+		readlistRemovals.set(readlistRemovalKey(removal), { userId, removedAt: toEventInstant(at) });
 	};
 	const smartMatchRevisions = new Map<string, { userId: UserId; readlist: ReadlistSlug; revision: number }>();
 	const smartFilings = new Map<string, { userId: UserId; readlist: ReadlistSlug; filing: AcceptedSmartFiling }>();
@@ -1300,10 +1323,7 @@ export function initInMemoryArticleStore(options: {
 	const findReadlistRemoval: FindReadlistRemoval = async (params) =>
 		readlistRemovals.get(readlistRemovalKey(params))?.removedAt;
 
-	const findSmartMatchRevisions: FindSmartMatchRevisions = async ({ userId, storedKey }) => {
-		const allKey = userArticleKey(userId, storedKey);
-		const row = userArticles.get(allKey);
-		if (row === undefined) return { kind: "not-in-all" };
+	const smartMatchMarkersOn = (allKey: string) => {
 		const revisions = new Map<ReadlistSlug, number>();
 		for (const [key, marker] of smartMatchRevisions) {
 			if (key.startsWith(`${allKey}|`)) revisions.set(marker.readlist, marker.revision);
@@ -1312,8 +1332,50 @@ export function initInMemoryArticleStore(options: {
 		for (const [key, entry] of smartFilings) {
 			if (key.startsWith(`${allKey}|`)) filings.set(entry.readlist, entry.filing);
 		}
-		return { kind: "in-all", savedAt: row.savedAt, revisions, filings };
+		return { revisions, filings };
 	};
+
+	const findSmartMatchRevisions: FindSmartMatchRevisions = async ({ userId, storedKey }) => {
+		const allKey = userArticleKey(userId, storedKey);
+		const row = userArticles.get(allKey);
+		if (row === undefined) return { kind: "not-in-all" };
+		return { kind: "in-all", savedAt: row.savedAt, ...smartMatchMarkersOn(allKey) };
+	};
+
+	const findUnreadSaves: FindUnreadSaves = async ({ userId, readlist, savedAtOrBefore, limit, cursor }) => {
+		const cutoff = savedAtOrBefore.toISOString();
+		const isAfter = (a: UnreadSavesCursor, b: UnreadSavesCursor) =>
+			a.savedAt === b.savedAt ? a.url < b.url : a.savedAt < b.savedAt;
+		const remaining = [...userArticles.values()]
+			.filter((row) => row.userId === userId && row.readlist === undefined && row.status === "unread")
+			.map((row) => ({ row, cursor: { savedAt: row.savedAt.toISOString(), url: row.url } }))
+			.filter((save) => save.cursor.savedAt <= cutoff && (cursor === undefined || isAfter(save.cursor, cursor)))
+			.sort((a, b) => (isAfter(a.cursor, b.cursor) ? 1 : -1));
+		const page = remaining.slice(0, limit);
+		return {
+			saves: page.map((save) => {
+				const allKey = userArticleKey(userId, save.row.url);
+				const removal = readlistRemovals.get(`${allKey}|${readlist}`);
+				return {
+					storedKey: save.row.url,
+					savedAt: save.row.savedAt,
+					provenance: save.row.provenance,
+					...smartMatchMarkersOn(allKey),
+					removedAt: removal === undefined ? undefined : new Date(removal.removedAt),
+					cursor: save.cursor,
+				};
+			}),
+			nextCursor: remaining.length > limit ? page.at(-1)?.cursor : undefined,
+		};
+	};
+
+	const findReadlistStandings: FindReadlistStandings = async ({ userId, readlist, storedKeys }) =>
+		new Map(
+			storedKeys.map((storedKey) => {
+				const key = userArticleKey(userId, storedKey, readlist);
+				return [storedKey, { held: userArticles.has(key), removedAt: removalTimes.get(key)?.at }];
+			}),
+		);
 
 	const recordSmartMatchRevision: RecordSmartMatchRevision = async ({ userId, storedKey, readlist, revision }) => {
 		const allKey = userArticleKey(userId, storedKey);
@@ -1404,9 +1466,18 @@ export function initInMemoryArticleStore(options: {
 		return undefined;
 	};
 
+	const bulkRemovalRefuses = ({ userId, readlist, url, landsAs, filing }: Parameters<FileSmartReadlistMatch>[0]) => {
+		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value, readlist);
+		const removal = removalTimes.get(key);
+		if (removal === undefined || removal.at <= filing.requestedAt) return false;
+		const held = userArticles.get(key);
+		return held === undefined || (landsAs.status === "unread" && held.savedAt < filing.rowSavedAt);
+	};
+
 	const fileSmartReadlistMatch: FileSmartReadlistMatch = async (params) => {
 		const refusal = smartRefusal(params);
 		if (refusal !== undefined) return { outcome: refusal };
+		if (bulkRemovalRefuses(params)) return { outcome: "removed-after-request" };
 		const { filing } = params;
 		if (!(await landReadlistRow({ ...params, savedAt: filing.rowSavedAt }))) {
 			const accepted = smartFilings.get(smartFilingKey(params))?.filing;
@@ -1467,6 +1538,7 @@ export function initInMemoryArticleStore(options: {
 			if (held.userId === userId) heldLinks.delete(key);
 		}
 		savedLinksJobs.delete(userId);
+		unreadChecks.delete(userId);
 	};
 
 	const listUserArticleUrls: ListUserArticleUrls = async (userId) => {
@@ -1620,6 +1692,55 @@ export function initInMemoryArticleStore(options: {
 		savedLinksJobs.delete(userId);
 		return { outcome: "withdrawn" };
 	};
+
+	const startUnreadCheck: StartUnreadCheck = async ({ userId, runId, readlist, revision, pressedAt }) => {
+		const held = unreadChecks.get(userId);
+		const free =
+			held?.state !== "running" ||
+			held.leaseUntil <= pressedAt ||
+			(held.readlist === readlist && held.revision < revision);
+		if (!free) return { outcome: "busy" };
+		unreadChecks.set(userId, {
+			runId,
+			readlist,
+			revision,
+			pressedAt,
+			leaseUntil: unreadCheckLeaseUntil(pressedAt),
+			generation: 0,
+			state: "running",
+			leftOut: 0,
+			checked: 0,
+			added: 0,
+			unchecked: 0,
+			checksDay: held?.checksDay ?? unreadCheckDay(pressedAt),
+			checksUsed: held?.checksUsed ?? 0,
+		});
+		return { outcome: "started" };
+	};
+
+	const recordUnreadCheckStep: RecordUnreadCheckStep = async ({ userId, runId, generation, at, step }) => {
+		const held = unreadChecks.get(userId);
+		if (held?.runId !== runId || held.generation !== generation) return { outcome: "stale" };
+		unreadChecks.set(userId, {
+			...held,
+			...step,
+			cursor: step.cursor ?? held.cursor,
+			total: step.total ?? held.total,
+			leaseUntil: unreadCheckLeaseUntil(at),
+			generation: generation + 1,
+		});
+		return { outcome: "recorded" };
+	};
+
+	const stopUnreadCheck: StopUnreadCheck = async ({ userId, runId, generation }) => {
+		const held = unreadChecks.get(userId);
+		if (held?.runId !== runId || held.state !== "running") return { outcome: "stale" };
+		if (held.generation !== generation && held.generation !== generation + 1) return { outcome: "stale" };
+		unreadChecks.set(userId, { ...held, state: "stopped" });
+		return { outcome: "recorded" };
+	};
+
+	const findUnreadCheck: FindUnreadCheck = async ({ userId }) => unreadChecks.get(userId);
 
 	const assignSavedArticleToReadlist: AssignSavedArticleToReadlist = async ({
 		userId,
@@ -1873,6 +1994,10 @@ export function initInMemoryArticleStore(options: {
 
 	const deleteReadlistDefinition: DeleteReadlistDefinition = async (params) => {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
+		const readlistCopies = userArticleKey(params.userId, "", params.slug);
+		for (const key of removalTimes.keys()) {
+			if (key.startsWith(readlistCopies)) removalTimes.delete(key);
+		}
 		return { deleted: readlistDefinitions.delete(readlistDefinitionKey(params.userId, params.slug)) };
 	};
 
@@ -2371,6 +2496,10 @@ export function initInMemoryArticleStore(options: {
 		finishSavedLinksJob,
 		findSavedLinksJob,
 		withdrawSavedLinksJob,
+		startUnreadCheck,
+		recordUnreadCheckStep,
+		stopUnreadCheck,
+		findUnreadCheck,
 		updateArticleStatus,
 		markArticleViewed,
 		markSummaryToggled,
@@ -2392,6 +2521,8 @@ export function initInMemoryArticleStore(options: {
 		findReadlistRemoval,
 		findSmartMatchRevisions,
 		recordSmartMatchRevision,
+		findUnreadSaves,
+		findReadlistStandings,
 		fileIntoLiveReadlist,
 		recordEmailSender,
 		fileSmartReadlistMatch,

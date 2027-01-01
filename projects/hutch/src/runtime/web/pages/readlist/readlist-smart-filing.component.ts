@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { READLIST_PURPOSE_MAX_LENGTH, type ReadlistSlug } from "@packages/domain/readlist";
+import { READLIST_PURPOSE_MAX_LENGTH, type ReadlistSlug, type UnreadCheckView } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { type AppSurface, render, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
 
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { GMAIL_PATH } from "../integrations/gmail.url";
+import { renderReadlistSmartUnread } from "./readlist-smart-unread.component";
 import { READLIST_SMART_SECTION_ID, readlistPreferencesPath } from "./readlist.url";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-smart-filing.template.html"), "utf-8");
@@ -76,9 +77,11 @@ export function renderReadlistSmartFiling(vm: {
 	standing: UpgradeStanding;
 	offer: UpgradeOffer | undefined;
 	error: string | undefined;
+	unreadCheck: UnreadCheckView | undefined;
 	surface: AppSurface;
 }): string {
 	const smart = vm.view === "smart";
+	const paused = smart && vm.standing !== "open";
 	const toggleWrite = toggleWriteOf(vm);
 	return render(TEMPLATE, {
 		sectionId: READLIST_SMART_SECTION_ID,
@@ -87,8 +90,12 @@ export function renderReadlistSmartFiling(vm: {
 		ticked: smart || vm.view === "draft",
 		rule: smart,
 		draft: vm.view === "draft",
-		paused: smart && vm.standing !== "open",
+		paused,
 		pausedBody: PAUSED_BODIES[vm.standing],
+		unreadHtml:
+			paused || vm.unreadCheck === undefined
+				? ""
+				: renderReadlistSmartUnread({ slug: vm.slug, view: vm.unreadCheck, surface: vm.surface }),
 		convertLocks: smart ? [] : CONVERT_LOCKS[vm.standing](vm.offer),
 		error: vm.error,
 		maxLength: READLIST_PURPOSE_MAX_LENGTH,

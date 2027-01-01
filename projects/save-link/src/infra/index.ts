@@ -17,6 +17,7 @@ import {
 	S3ContentMediaCDN,
 	type LambdaPolicy,
 	createSmartReadlistMatcherLambda,
+	createUnreadSavesCheckLambda,
 } from "@packages/infra-components/infra";
 import {
 	SaveLinkCommand,
@@ -42,7 +43,9 @@ import {
 	ComputeRelatedPastReadsCommand,
 	ComputeRelatedPassesCommand,
 	EmailLinksTriagedEvent,
+	CheckUnreadSavesCommand,
 	MatchSmartReadlistsCommand,
+	UnreadSavesCheckProgressedEvent,
 	StaleCheckRequestedEvent,
 	SummaryGeneratedEvent,
 	SummaryGenerationFailedEvent,
@@ -72,6 +75,10 @@ import { COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT } from "../runtime/domain/re
 import { RELATED_ARTICLES_TIMEOUTS } from "../runtime/domain/related-articles/timeouts";
 import { FILTER_EMAIL_LINKS_MAX_RECEIVE_COUNT } from "../runtime/domain/filter-email-links/max-receive-count";
 import { FILTER_EMAIL_LINKS_TIMEOUTS } from "../runtime/domain/filter-email-links/timeouts";
+import {
+	CHECK_UNREAD_SAVES_MAX_RECEIVE_COUNT,
+	CHECK_UNREAD_SAVES_TIMEOUTS,
+} from "../runtime/domain/check-unread-saves/timeouts";
 import {
 	MATCH_SMART_READLISTS_MAX_RECEIVE_COUNT,
 	MATCH_SMART_READLISTS_TIMEOUTS,
@@ -104,6 +111,7 @@ import { ANONYMOUS_LINK_SAVED_ENV } from "../runtime/anonymous-link-saved.env";
 import { CANONICAL_CONTENT_CHANGED_ENV } from "../runtime/canonical-content-changed.env";
 import { COMPUTE_RELATED_ARTICLES_ENV } from "../runtime/compute-related-articles.env";
 import { FILTER_EMAIL_LINKS_ENV } from "../runtime/filter-email-links.env";
+import { CHECK_UNREAD_SAVES_ENV } from "../runtime/check-unread-saves.env";
 import { MATCH_SMART_READLISTS_ENV } from "../runtime/match-smart-readlists.env";
 import { FILE_ARTICLE_INTO_READLIST_ENV } from "../runtime/file-article-into-readlist.env";
 import { RECRAWL_LINK_INITIATED_ENV } from "../runtime/recrawl-link-initiated.env";
@@ -1982,6 +1990,43 @@ const matchSmartReadlistsLambdaWithSQS = new SqsBackedLambda("match-smart-readli
 });
 
 eventBus.subscribe(MatchSmartReadlistsCommand, matchSmartReadlistsLambdaWithSQS);
+
+const checkUnreadSavesQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.checkUnreadSaves, {
+	visibilityTimeoutSeconds: CHECK_UNREAD_SAVES_TIMEOUTS.sqsVisibilitySeconds,
+	dlqMaxReceiveCount: CHECK_UNREAD_SAVES_MAX_RECEIVE_COUNT,
+});
+
+const checkUnreadSavesLambda = createUnreadSavesCheckLambda({
+	lambdaPackage: {
+		entryPoint: "./src/runtime/check-unread-saves.main.ts",
+		outputDir: ".lib/check-unread-saves",
+		assetDir: "./src",
+	},
+	timeoutSeconds: CHECK_UNREAD_SAVES_TIMEOUTS.lambdaSeconds,
+	environmentNames: CHECK_UNREAD_SAVES_ENV,
+	environment: {
+		DYNAMODB_USER_ARTICLES_TABLE: userArticlesTableName,
+		DYNAMODB_ARTICLES_TABLE: articlesTableName,
+		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: subscriptionProvidersTableName,
+		DEEPSEEK_API_KEY: deepseekApiKey,
+		EVENT_BUS_NAME: eventBus.eventBusName,
+		READLIST_FIT_ENGINE: readlistFitEngine,
+	},
+	tables: { userArticlesTableArn, subscriptionProvidersTableArn, articlesTableArn },
+});
+
+eventBus.grantPublish(checkUnreadSavesLambda);
+
+const checkUnreadSavesLambdaWithSQS = new SqsBackedLambda("check-unread-saves", {
+	lambda: checkUnreadSavesLambda,
+	queue: checkUnreadSavesQueue,
+	alertEmailDLQEntry: alertEmail,
+	batchSize: 1,
+});
+
+eventBus.subscribeAll([CheckUnreadSavesCommand, UnreadSavesCheckProgressedEvent], checkUnreadSavesLambdaWithSQS, {
+	name: "check-unread-saves",
+});
 
 const fileArticleIntoReadlistQueue = new Sqs("file-article-into-readlist", {
 	visibilityTimeoutSeconds: 300,
