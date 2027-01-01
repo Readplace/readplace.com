@@ -1,7 +1,6 @@
 import { assert } from "../invariant";
 import type { Logger } from "@packages/logger";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import { extensionCopy } from "../extension-locale";
 import type { WhenLoggedIn } from "../auth/auth.types";
 import { UnauthorizedError } from "../auth/unauthorized-error";
 import { bulkSaveNotification } from "../bulk-save-notification";
@@ -36,7 +35,7 @@ import type {
 
 type Notification = { title: string; message: string };
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 const SIGNED_OUT_SETTLE: Notification = {
 	title: t("notification.settle.signedOutTitle"),

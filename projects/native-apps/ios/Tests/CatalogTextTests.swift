@@ -2,6 +2,25 @@ import XCTest
 @testable import Readplace
 
 final class CatalogTextTests: XCTestCase {
+	private static let fullyTranslated: [String] = []
+
+	private func shareExtensionBundle() throws -> Bundle {
+		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+		return try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+	}
+
+	private func catalog(_ code: String, in bundle: Bundle) throws -> [String: String] {
+		let localization = try XCTUnwrap(CatalogLookup.localization(code, of: bundle), code)
+		let url = try XCTUnwrap(localization.url(forResource: "Localizable", withExtension: "strings"), code)
+		return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], code)
+	}
+
+	private func slots(in value: String) throws -> Set<String> {
+		let pattern = try NSRegularExpression(pattern: #"%(?:\d+\$@|%)"#)
+		let matches = pattern.matches(in: value, range: NSRange(value.startIndex..., in: value))
+		return Set(try matches.map { String(value[try XCTUnwrap(Range($0.range, in: value))]) })
+	}
+
 	func testEveryTextCaseResolvesToItsCatalogValue() {
 		for entry in CatalogText.allCases {
 			XCTAssertNotEqual(entry.text, entry.rawValue)
@@ -17,9 +36,22 @@ final class CatalogTextTests: XCTestCase {
 		XCTAssertEqual(bundled, declared)
 	}
 
+	func testEachFullTranslationHoldsEveryKeyWithTheEnglishSlots() throws {
+		let declared = Set(CatalogText.allCases.map(\.rawValue) + CatalogFormat.allCases.map(\.rawValue))
+		for code in Self.fullyTranslated {
+			for bundle in [Bundle.main, try shareExtensionBundle()] {
+				let english = try catalog("en", in: bundle)
+				let translated = try catalog(code, in: bundle)
+				XCTAssertEqual(Set(translated.keys), declared, code)
+				for (key, value) in translated {
+					XCTAssertEqual(try slots(in: value), try slots(in: XCTUnwrap(english[key])), "\(code) \(key)")
+				}
+			}
+		}
+	}
+
 	func testTheShareExtensionBundlesTheCatalog() throws {
-		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
-		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+		let extensionBundle = try shareExtensionBundle()
 		XCTAssertEqual(try XCTUnwrap(CatalogLookup.localization("en", of: extensionBundle)).localizedString(forKey: "shareSheet.saving", value: nil, table: nil), "Saving…")
 		XCTAssertEqual(try XCTUnwrap(CatalogLookup.localization("en-AU", of: extensionBundle)).localizedString(forKey: "errors.auth.missingCode", value: nil, table: nil), "No authorisation code was returned.")
 	}

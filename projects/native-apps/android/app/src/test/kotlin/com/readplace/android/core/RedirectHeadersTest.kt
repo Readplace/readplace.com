@@ -105,11 +105,12 @@ class RedirectHeadersTest {
 	}
 
 	@Test
-	fun `preserves the four headers the client sets itself plus its user agent`() {
+	fun `preserves every header the client sets itself`() {
 		assertEquals(
 			listOf(
 				"Authorization",
 				"Accept",
+				"Accept-Language",
 				"X-Readplace-Client",
 				"X-Readplace-Save-Continuity",
 				"X-Readplace-Home-Readlist",

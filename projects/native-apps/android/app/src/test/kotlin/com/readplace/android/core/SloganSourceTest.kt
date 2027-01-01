@@ -38,11 +38,12 @@ class SloganSourceTest {
 
 	private val diagnostics = RecordingDiagnostics()
 
-	private fun source(): SloganSource =
+	private fun source(requestLanguage: () -> String = { "en-US" }): SloganSource =
 		initSloganSource(
 			client = client,
 			baseUrl = server.url("/").toString().removeSuffix("/"),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = requestLanguage,
 			diagnostics = diagnostics,
 		)
 
@@ -246,11 +247,21 @@ class SloganSourceTest {
 	}
 
 	@Test
+	fun `asks for the slogans in the language the app is showing`() = runTest {
+		publish("""{"slogans":["Paste a link. Read it clean."]}""")
+
+		source(requestLanguage = { "mr" }).load()
+
+		assertEquals("mr", server.takeRequest().headers["Accept-Language"])
+	}
+
+	@Test
 	fun `ignores a transport failure`() = runTest {
 		val slogans = initSloganSource(
 			client = client,
 			baseUrl = unreachableBaseUrl(),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 
@@ -268,6 +279,7 @@ class SloganSourceTest {
 			client = client,
 			baseUrl = "not a url",
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 

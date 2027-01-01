@@ -620,6 +620,27 @@ describe("Base component", () => {
 		expect(footer?.textContent).toContain("Readplace");
 	});
 
+	describe("the footer's language links", () => {
+		function links(state: BannerState) {
+			const doc = new JSDOM(Base(createTestPageBody(), state).to("text/html").body).window.document;
+			return Array.from(doc.querySelectorAll("[data-test-footer-locales] a"), (link) => [
+				link.getAttribute("href"),
+				link.getAttribute("aria-current"),
+			]);
+		}
+
+		it("keep the page and its query, and mark the page's own language", () => {
+			expect(links({ ...GUEST_STATE, currentPath: "/install?client=chrome" })).toEqual([
+				["?client=chrome&locale=en-US", "true"],
+				["?client=chrome&locale=en-AU", null],
+			]);
+		});
+
+		it("are left out of a page that does not know its own path", () => {
+			expect(links(GUEST_STATE)).toEqual([]);
+		});
+	});
+
 	it("renders the footer for a guest but not for a signed-in reader, whose account menu carries Privacy and Terms instead", () => {
 		const landmarks = (state: BannerState) =>
 			Array.from(

@@ -4,6 +4,7 @@ import {
 	combineSurfaces,
 	defineSurface,
 	fill,
+	localeMessages,
 	lookupMessage,
 	placeholdersOf,
 	translator,
@@ -112,6 +113,44 @@ describe("defineSurface", () => {
 			const dropped: Other = { page: { greeting: "G'day, mate" } };
 			const kept: Other = { page: { title: "" } };
 			assert.ok([excess, dropped, kept, {} satisfies Other]);
+		});
+	});
+
+	describe("a full translation", () => {
+		const defaultMessages = { page: { greeting: "Hello, {name}", title: "Title" } } as const;
+		const complete = { page: { greeting: "X {name}", title: "Y" } } as const;
+		const full = (tree: unknown) => localeMessages({ locale: "mr", kind: "full", defaultTree: defaultMessages, tree });
+
+		it("is kept as written when it holds every key", () => {
+			assert.deepEqual(full(complete), complete);
+		});
+
+		it("is refused when it misses or adds a key", () => {
+			const exactKeys = /mr "page" must have exactly the keys greeting, title/;
+			assert.throws(() => full({ page: { greeting: "X {name}" } }), exactKeys);
+			assert.throws(() => full({ page: { greeting: "X {name}", title: "Y", extra: "Z" } }), exactKeys);
+			assert.throws(() => full({}), /mr "\(root\)" must have exactly the keys page/);
+		});
+
+		it("is refused when it renames a placeholder", () => {
+			assert.throws(
+				() => full({ page: { greeting: "X {nme}", title: "Y" } }),
+				/mr "page.greeting" must use the placeholders \{name\}/,
+			);
+		});
+
+		it("differs from a spelling variant, which inherits the en-US tree", () => {
+			assert.deepEqual(
+				localeMessages({ locale: "en-AU", kind: "spelling", defaultTree: defaultMessages, tree: {} }),
+				defaultMessages,
+			);
+		});
+
+		it("is what a surface answers in its locale", () => {
+			const otherLocales = { "en-AU": {}, "mr": complete } as const;
+			const surface = defineSurface({ purpose: "Full", defaultMessages, otherLocales });
+			const { t } = bindTranslator({ surface, localeOf: () => "mr" });
+			assert.equal(t("page.greeting", { name: "Ada" }), "X Ada");
 		});
 	});
 

@@ -1,4 +1,4 @@
-import { type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
+import type { ReadlistSlug } from "@packages/domain/readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
@@ -47,7 +47,7 @@ const MOVE_OR_DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions r
 function plainQuestion(): ReadlistDeleteQuestion {
 	return {
 		title: t("readlistDeleteConfirm.plain.title"),
-		body: t("readlistDeleteConfirm.plain.body", { all: DEFAULT_READLIST.label }),
+		body: t("readlistDeleteConfirm.plain.body", { all: t("defaultReadlist.name") }),
 		actionsTemplate: PLAIN_ACTIONS_TEMPLATE,
 	};
 }

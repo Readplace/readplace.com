@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { SUPPORTED_LOCALES } from "@packages/translations/locale";
 import { DESIGN_SYSTEM_STYLES } from "@packages/web-shell/design-system.styles";
 import { type ExtensionBuildConfig, initBuildExtension } from "./build-extension";
 
@@ -384,10 +385,10 @@ describe("plan.buildExtension", () => {
 
 		await plan.buildExtension();
 
+		const html =
+			'<a href="https://readplace.com/queue?queue=default&amp;utm_source=chrome-extension&amp;utm_medium=extension&amp;utm_content=open-readlist">Readplace</a>';
 		expect(getLastEsbuildOptions()?.define.__POPUP_VIEWS__).toBe(
-			JSON.stringify(
-				'<a href="https://readplace.com/queue?queue=default&amp;utm_source=chrome-extension&amp;utm_medium=extension&amp;utm_content=open-readlist">Readplace</a>',
-			),
+			JSON.stringify(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, html]))),
 		);
 	});
 

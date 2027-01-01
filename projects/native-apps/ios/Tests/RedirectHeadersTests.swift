@@ -29,6 +29,14 @@ final class RedirectHeadersTests: XCTestCase {
 		XCTAssertEqual(followed.value(forHTTPHeaderField: AppConfig.saveContinuityHeader), AppConfig.saveContinuityBackground)
 	}
 
+	func testCarriesTheLanguageOnlyWhenTheOriginalNamedOne() {
+		let named = RedirectHeaders.preserving(from: request(["Accept-Language": "mr"]), onto: request([:]))
+		let unnamed = RedirectHeaders.preserving(from: request(["Accept": AppConfig.sirenMediaType]), onto: request([:]))
+
+		XCTAssertEqual(named.value(forHTTPHeaderField: "Accept-Language"), "mr")
+		XCTAssertNil(unnamed.value(forHTTPHeaderField: "Accept-Language"))
+	}
+
 	func testLeavesAHeaderTheOriginalNeverSetUnset() {
 		let followed = RedirectHeaders.preserving(
 			from: request(["Authorization": "Bearer access-1"]),

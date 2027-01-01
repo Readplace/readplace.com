@@ -1,5 +1,6 @@
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
 import { common } from "@packages/translations/common";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import type { ClickSurface } from "../../internal-link-tracking";
 import { render } from "../../render";
@@ -29,7 +30,7 @@ function contentCapturePhrase(): string {
 		AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
 		string
 	>;
-	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" }).format([...new Set(Object.values(nouns))]);
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { type: "disjunction" }).format([...new Set(Object.values(nouns))]);
 }
 
 function renderTemplate(input: {

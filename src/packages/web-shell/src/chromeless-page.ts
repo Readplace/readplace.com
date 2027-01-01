@@ -1,3 +1,4 @@
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import assert from "node:assert";
 import {
 	BANNER_BAR_STYLES,
@@ -83,6 +84,7 @@ export function initChromelessPage(config: ChromelessPageConfig): RenderChromele
 			changelogBanner: renderChangelogBannerSlot({
 				banner: state.changelogBanner,
 				returnTo: state.currentPath,
+				locale: currentReaderLocale(),
 			}),
 			content: injectPageStylesIntoMain({
 				content: body.content.html,

@@ -139,6 +139,7 @@ class AppSessionTest {
 			oauth = OAuth(endpoints = ServerEndpoints(baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = NATIVE_USER_AGENT),
 			newClientBuilder = newClientBuilder,
 			nativeUserAgent = NATIVE_USER_AGENT,
+			requestLanguage = { "en-US" },
 			ioDispatcher = ioDispatcher,
 			scope = this,
 			makeWebAuthFlow = makeWebAuthFlow,

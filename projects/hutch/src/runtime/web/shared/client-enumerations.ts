@@ -1,4 +1,5 @@
 import { common } from "@packages/translations/common";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { ADVERTISED_CLIENTS } from "@packages/supported-clients";
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
@@ -6,11 +7,11 @@ import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
 const { t } = readerTranslator(common);
 
 function orList(items: readonly string[]): string {
-	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" }).format(items);
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { type: "disjunction" }).format(items);
 }
 
 function andList(items: readonly string[]): string {
-	return new Intl.ListFormat(currentReaderLocale(), { type: "conjunction" }).format(items);
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { type: "conjunction" }).format(items);
 }
 
 const BROWSER_EXTENSION_NAMES = ADVERTISED_CLIENTS.flatMap((client) =>

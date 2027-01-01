@@ -1,7 +1,6 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import { extensionCopy } from "../extension-locale";
 
-const { t } = translator(browserExtension, DEFAULT_LOCALE);
+const { t } = extensionCopy;
 
 export function relativeTime(date: Date): string {
 	const seconds = Math.floor((Date.now() - date.getTime()) / 1000);

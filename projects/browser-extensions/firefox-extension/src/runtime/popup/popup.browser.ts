@@ -2,7 +2,7 @@ import { initPopup } from "browser-extension-core";
 import { Logger, consoleLogger } from "@packages/logger";
 
 declare const __APP_DOMAINS__: string[];
-declare const __POPUP_VIEWS__: string;
+declare const __POPUP_VIEWS__: Parameters<typeof initPopup>[0]["views"];
 
 initPopup({
 	browser,

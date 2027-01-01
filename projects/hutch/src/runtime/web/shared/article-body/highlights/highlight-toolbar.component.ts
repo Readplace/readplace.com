@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HIGHLIGHT_NOTE_MAX_LENGTH } from "@packages/domain/article";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderInFlightDots } from "@packages/web-shell";
@@ -49,7 +50,7 @@ function refusalMessage(refusal: HighlightRefusal): string {
 			return t("articleBody.highlightStatus.refused.tooLong");
 		case "notes-too-long":
 			return t("articleBody.highlightStatus.refused.notesTooLong", {
-				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(currentReaderLocale()),
+				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(formatTagOf(currentReaderLocale())),
 			});
 		case "cancelled":
 			return t("articleBody.highlightStatus.refused.cancelled");

@@ -12,6 +12,10 @@ export function handPicked(): ReaderReadlist {
 export const HAND_PICKED_HREF = "/queue?scope=hand-picked";
 export const READER_HOME_HREF = "/queue?scope=home";
 
+export function shownReadlistName(readlist: { slug: string; label: string }): string {
+	return readlist.slug === DEFAULT_READLIST_SLUG ? t("defaultReadlist.name") : readlist.label;
+}
+
 export const BUILT_IN_READLIST_SLUGS: readonly ReadlistSlug[] = [HAND_PICKED_SCOPE, DEFAULT_READLIST_SLUG];
 
 export const isBuiltInReadlist = (slug: ReadlistSlug) => BUILT_IN_READLIST_SLUGS.includes(slug);

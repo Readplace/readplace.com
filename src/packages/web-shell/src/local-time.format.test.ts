@@ -7,6 +7,7 @@ import {
 	toRelativeOrDate,
 	toRelativePhrase,
 } from "./local-time.format";
+import { relativeLabel } from "./local-time.instant";
 
 const ISO = "2026-06-24T09:00:00.000Z";
 
@@ -128,6 +129,16 @@ describe("toRelativeOrDate", () => {
 		expect(toRelativeOrDate({ iso: ago(2 * 86_400_000), now, locale: "en-US" }).label).toBe("2d ago");
 	});
 
+	it("keeps the same short words in en-AU, a spelling variant", () => {
+		const label = (ms: number) => toRelativeOrDate({ iso: ago(ms), now, locale: "en-AU" }).label;
+		expect([label(30_000), label(5 * 60_000), label(3 * 3_600_000), label(2 * 86_400_000)]).toEqual([
+			"just now",
+			"5m ago",
+			"3h ago",
+			"2d ago",
+		]);
+	});
+
 	it("falls back to an absolute UTC date past the cutoff", () => {
 		const iso = ago(60 * 86_400_000);
 		expect(toRelativeOrDate({ iso, now, locale: "en-US" })).toEqual({
@@ -135,6 +146,13 @@ describe("toRelativeOrDate", () => {
 			label: "Apr 25, 2026",
 			mode: "date",
 		});
+	});
+});
+
+describe("relativeLabel", () => {
+	it("speaks the tag's own language, in the digits the tag names", () => {
+		expect(relativeLabel({ tag: "mr-u-nu-latn", ago: 0, unit: "second" })).toBe("आत्ता");
+		expect(relativeLabel({ tag: "mr-u-nu-latn", ago: 5, unit: "minute" })).toBe("5 मिनि. पूर्वी");
 	});
 });
 

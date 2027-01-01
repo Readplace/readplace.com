@@ -4,6 +4,7 @@ import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { buildLockableGmailConnectionPrompt } from "./gmail-connection-prompt";
 import type { GmailFormAction } from "./gmail-form-fields";
 import { GMAIL_DISCOVERY_FAST_POLLS, GMAIL_DISCOVERY_MAX_POLLS } from "./gmail.url";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
@@ -49,7 +50,7 @@ function refusalOf(offer: UpgradeOffer | undefined): string {
 }
 
 function checkedLabel(count: number, key: "gmailSenderStatus.checked" | "gmailSenderStatus.checkedSoFar"): string {
-	return tPlural(key, { count, formatted: count.toLocaleString(currentReaderLocale()) });
+	return tPlural(key, { count, formatted: count.toLocaleString(formatTagOf(currentReaderLocale())) });
 }
 
 function checkingForNewMessages(input: GmailSenderStatusInput): boolean {
@@ -75,7 +76,7 @@ function discoveryStatus(input: GmailSenderStatusInput, discovering: boolean): {
 		};
 	}
 	const discovered = input.discoveredCount;
-	return { lead: `${tPlural("gmailSenderStatus.discovered", { count: discovered, formatted: discovered.toLocaleString(currentReaderLocale()) })} · `, checked: checkedLabel(count, "gmailSenderStatus.checked") };
+	return { lead: `${tPlural("gmailSenderStatus.discovered", { count: discovered, formatted: discovered.toLocaleString(formatTagOf(currentReaderLocale())) })} · `, checked: checkedLabel(count, "gmailSenderStatus.checked") };
 }
 
 function discoveryPollTrigger(nextPoll: number): "every 3s" | "every 15s" {
@@ -85,7 +86,7 @@ function discoveryPollTrigger(nextPoll: number): "every 3s" | "every 15s" {
 function refreshActions(input: { listed: number | undefined; knownCount: number }): { label: string }[] {
 	if (input.listed === undefined || input.knownCount <= input.listed) return [];
 	const found = input.knownCount - input.listed;
-	return [{ label: tPlural("gmailSenderStatus.showNewlyFound", { count: found, formatted: found.toLocaleString(currentReaderLocale()) }) }];
+	return [{ label: tPlural("gmailSenderStatus.showNewlyFound", { count: found, formatted: found.toLocaleString(formatTagOf(currentReaderLocale())) }) }];
 }
 
 export function toGmailSenderStatus(input: GmailSenderStatusInput): GmailSenderStatusViewModel {

@@ -216,6 +216,7 @@ class ShareActivity : ComponentActivity() {
 			client = http,
 			oauth = credentials.oauth,
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { applicationContext.getString(R.string.request_language) },
 			ioDispatcher = Dispatchers.IO,
 		)
 	}

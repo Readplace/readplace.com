@@ -1,4 +1,5 @@
 import { PAGE_URL_PLACEHOLDER } from "./snippet.component";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { webEmbed } from "@packages/translations/web-embed";
 
@@ -25,7 +26,7 @@ export function embedClientJs(): string {
 				var text = code.getAttribute('data-snippet-template').split(PLACEHOLDER).join(pageUrl);
 				code.textContent = text;
 				var bytes = document.querySelector('[data-snippet-bytes="' + code.id + '"]');
-				if (bytes) bytes.textContent = BYTES_LABEL.split('{size}').join(new Blob([text]).size.toLocaleString('${currentReaderLocale()}'));
+				if (bytes) bytes.textContent = BYTES_LABEL.split('{size}').join(new Blob([text]).size.toLocaleString('${formatTagOf(currentReaderLocale())}'));
 			}
 		});
 	}
@@ -47,8 +48,8 @@ export function embedClientJs(): string {
 			btn.hidden = false;
 			btn.addEventListener('click', function() {
 				clipboard.writeText(target.textContent).then(
-					function() { flash('${t("embed.copy.copied")}'); },
-					function() { flash('${t("embed.copy.pressCtrlC")}'); }
+					function() { flash(${JSON.stringify(t("embed.copy.copied"))}); },
+					function() { flash(${JSON.stringify(t("embed.copy.pressCtrlC"))}); }
 				);
 			});
 		})(buttons[j]);

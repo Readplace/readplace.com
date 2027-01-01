@@ -1,3 +1,4 @@
+import { readsEnglish } from "@packages/translations/locale";
 import { type ClickSurface, withClickSurface } from "./internal-link-tracking";
 import { render } from "./render";
 
@@ -46,9 +47,7 @@ export interface ChangelogBanner {
 export const CHANGELOG_DISMISS_COOKIE_NAME = "rp_changelog_dismissed";
 
 /** The visible banner, rendered identically by both deployables through the
- * shell. Always emits the `.changelog-banner` element — `--visible` with content
- * when a banner is present, `--hidden` and empty otherwise — so the markup is
- * stable for tests and SSR. The close control
+ * shell. The close control
  * is a no-JS POST form carrying the rendered version (so the dismissal records
  * exactly the announcement the reader saw) and the page's own path as `returnTo`
  * (so the dismiss route sends the reader back where they were rather than the
@@ -60,7 +59,9 @@ export function renderChangelogBannerShell(input: {
 	banner?: ChangelogBanner;
 	returnTo?: string;
 	clickSurface?: ClickSurface;
+	locale: string;
 }): string {
+	if (!readsEnglish(input.locale)) return "";
 	return render(CHANGELOG_SHELL_TEMPLATE, {
 		visible: Boolean(input.banner),
 		hook: input.banner?.hook,
@@ -94,7 +95,9 @@ export function renderChangelogBannerSlot(input: {
 	banner?: ChangelogBanner | typeof FETCH_CHANGELOG_BANNER_IN_BROWSER;
 	returnTo?: string;
 	clickSurface?: ClickSurface;
+	locale: string;
 }): string {
+	if (!readsEnglish(input.locale)) return "";
 	if (input.banner === FETCH_CHANGELOG_BANNER_IN_BROWSER) {
 		return renderChangelogBannerLoader({ returnTo: input.returnTo, clickSurface: input.clickSurface });
 	}

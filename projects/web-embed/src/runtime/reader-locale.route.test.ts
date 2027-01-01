@@ -173,6 +173,6 @@ describe("web-embed reader locale", () => {
 
 		expect(response.headers["cache-control"]).toBe("private, max-age=0, must-revalidate");
 		expect(response.headers["content-language"]).toBe("en-AU");
-		expect(response.text).toContain("toLocaleString('en-AU')");
+		expect(response.text).toContain("toLocaleString('en-AU-u-nu-latn')");
 	});
 });

@@ -1,4 +1,4 @@
-import { isBuiltInReadlist } from "./built-in-readlists";
+import { isBuiltInReadlist, shownReadlistName } from "./built-in-readlists";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -254,14 +254,14 @@ function navItem(input: {
 			source: NAV_SOURCE,
 			content: `queue-${readlist.slug}`,
 		}),
-		title: readlist.label,
+		title: shownReadlistName(readlist),
 		name: readlist.slug,
 		iconName: READLIST_KIND_ICON[kind],
 		itemClass: `${classes.item}${isActive ? classes.selected : ""}`,
 		linkClass: classes.link,
 		isActive,
 		smart: readlist.smart === true,
-		accessibleName: readlist.smart === true ? t("readlistSmart.accessibleName", { name: readlist.label }) : readlist.label,
+		accessibleName: readlist.smart === true ? t("readlistSmart.accessibleName", { name: readlist.label }) : shownReadlistName(readlist),
 		autofocus: input.autofocus,
 		menuHtml: render(MENU_TEMPLATE, {
 			...menu,
@@ -269,7 +269,7 @@ function navItem(input: {
 			homeAction: target && withInternalTracking(setHomeReadlistPath(target), { source: NAV_SOURCE, content: isBuiltInReadlist(readlist.slug) ? "set-home-built-in" : "set-home-readlist" }),
 			returnTo: nav.home?.returnTo,
 			name: readlist.slug,
-			title: readlist.label,
+			title: shownReadlistName(readlist),
 		}),
 	};
 }

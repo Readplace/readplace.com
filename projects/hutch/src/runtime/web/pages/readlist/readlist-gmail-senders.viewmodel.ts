@@ -1,3 +1,4 @@
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import assert from "node:assert";
@@ -16,7 +17,6 @@ import {
 import type { InboxAddressEntry } from "@packages/domain/inbox";
 import type { NewsletterDetection } from "@packages/domain/newsletter-catalog";
 import {
-	DEFAULT_READLIST_LABEL,
 	DEFAULT_READLIST_SLUG,
 	type ReadlistRef,
 	type ReadlistSlug,
@@ -224,7 +224,7 @@ export function gmailSenderRoutingFor(input: {
 }
 
 function labelList() {
-	return new Intl.ListFormat(currentReaderLocale(), { style: "long", type: "conjunction" });
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { style: "long", type: "conjunction" });
 }
 
 function routedNote(input: { routing: GmailSenderRouting | undefined; readlists: readonly ReadlistRef[] }): string {
@@ -235,7 +235,7 @@ function routedNote(input: { routing: GmailSenderRouting | undefined; readlists:
 		assert(readlist, "a routed sender's readlist resolves to a reader readlist");
 		return readlist.label;
 	});
-	return t("readlistGmail.routedNote", { readlists: labelList().format([DEFAULT_READLIST_LABEL, ...labels]) });
+	return t("readlistGmail.routedNote", { readlists: labelList().format([t("defaultReadlist.name"), ...labels]) });
 }
 
 function checklistIntro(label: string): string {

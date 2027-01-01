@@ -29,7 +29,8 @@ import { type CardPhase, cardProcessingOf } from "../pages/readlist/readlist-car
 import type { ContentState } from "../pages/readlist/readlist-card/content-state";
 import { staleNoticeHtml } from "../pages/readlist/readlist-card/stale-notice";
 import { shownOcrPagesHold } from "../shared/ocr-pages-hold";
-import { readerTranslator } from "@packages/translations/reader-locale";
+import { formatTagOf } from "@packages/translations/locale";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { pickGestureFields } from "../pages/readlist/pick-gesture";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { hutchApi } from "@packages/translations/hutch-api";
@@ -300,9 +301,7 @@ function quotedLabels(readlists: readonly ReadlistOption[]): string {
 	const quoted = readlists.map(
 		(readlist) => `'${Handlebars.Utils.escapeExpression(readlist.label)}'`,
 	);
-	const last = quoted[quoted.length - 1];
-	const preceding = quoted.slice(0, -1);
-	return preceding.length === 0 ? last : `${preceding.join(", ")} and ${last}`;
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { type: "conjunction", style: "long" }).format(quoted);
 }
 
 function savedIntoBody(destination: SaveDestination): string {

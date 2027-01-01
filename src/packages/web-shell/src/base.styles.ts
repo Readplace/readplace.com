@@ -1049,6 +1049,10 @@ export const FOOTER_STYLES = `
 		color: var(--footer-link-hover);
 	}
 
+	.footer__link[aria-current] {
+		text-decoration: underline;
+	}
+
 	.footer__copyright {
 		font-size: 0.6875rem;
 		color: var(--footer-copyright);

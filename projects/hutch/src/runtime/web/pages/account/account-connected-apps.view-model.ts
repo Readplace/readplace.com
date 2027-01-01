@@ -14,6 +14,7 @@ import { type LocalTime, toRelativePhrase, withInternalTracking } from "@package
 import { findRosterAssistant } from "../../shared/assistant-roster";
 import { fullPageCaptureAlternativesPhrase } from "../../shared/client-surface-phrases";
 import { buildConnectedAppDisconnectUrl } from "./account.url";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 
@@ -203,7 +204,7 @@ function deviceLabel(device: OAuthSignIn["device"]): string | undefined {
 }
 
 function regionName(country: string): string {
-	const name = new Intl.DisplayNames([currentReaderLocale()], { type: "region" }).of(country);
+	const name = new Intl.DisplayNames([formatTagOf(currentReaderLocale())], { type: "region" }).of(country);
 	assert(name, `${country} must name a region`);
 	return name;
 }

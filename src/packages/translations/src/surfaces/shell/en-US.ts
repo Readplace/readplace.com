@@ -1,4 +1,8 @@
 export const enUS = {
+	localeChoice: {
+		ownName: "English (United States)",
+		label: "Language",
+	},
 	accountLocked: {
 		title: "Your account is locked",
 		lede: {

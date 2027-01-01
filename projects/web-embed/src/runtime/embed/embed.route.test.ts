@@ -191,16 +191,17 @@ describe("GET /embed", () => {
 	it("should serve the client script built for the default locale outside a reader-locale scope", async () => {
 		const response = await request(makeServer()).get("/embed/embed.client.js");
 		expect(response.text).toBe(embedClientJs());
-		expect(response.text).toContain("toLocaleString('en-US')");
+		expect(response.text).toContain("toLocaleString('en-US-u-nu-latn')");
 		expect(response.text).toContain('var BYTES_LABEL = "{size} bytes";');
-		expect(response.text).toContain("flash('Copied');");
-		expect(response.text).toContain("flash('Press Ctrl+C');");
+		expect(response.text).toContain('flash("Copied");');
+		expect(response.text).toContain('flash("Press Ctrl+C");');
+		expect(() => new Function(response.text)).not.toThrow();
 	});
 
 	it("should build the client script in the reader's locale inside a reader-locale scope", () => {
 		const script = withReaderLocale("en-AU", () => embedClientJs());
-		expect(script).toContain("toLocaleString('en-AU')");
-		expect(script).not.toContain("toLocaleString('en-US')");
+		expect(script).toContain("toLocaleString('en-AU-u-nu-latn')");
+		expect(script).not.toContain("toLocaleString('en-US-u-nu-latn')");
 	});
 
 	it("should register / with the default indexable robots directive", async () => {

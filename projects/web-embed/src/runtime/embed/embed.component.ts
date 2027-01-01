@@ -13,6 +13,7 @@ import {
 	renderCanonicalSnippet,
 	renderLiveSnippet,
 } from "./snippet.component";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { webEmbed } from "@packages/translations/web-embed";
 
@@ -97,7 +98,7 @@ function pageUrlView(pageUrl: EmbedPageUrl): PageUrlView {
 }
 
 function bytesLabel(source: string): string {
-	return t("embed.variants.bytes", { size: byteLength(source).toLocaleString(currentReaderLocale()) });
+	return t("embed.variants.bytes", { size: byteLength(source).toLocaleString(formatTagOf(currentReaderLocale())) });
 }
 
 export interface EmbedPageInput {

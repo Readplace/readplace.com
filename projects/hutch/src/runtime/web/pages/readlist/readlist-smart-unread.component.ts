@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ReadlistSlug, UNREAD_CHECK_RULE, type UnreadCheckView } from "@packages/domain/readlist";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { type AlertContent, type AppSurface, render, renderAlert, toAbsoluteDateTime, withSurface } from "@packages/web-shell";
 import { readlistPreferencesPath } from "./readlist.url";
@@ -20,7 +21,7 @@ type CountedView = Extract<UnreadCheckView, { checked: number }>;
 const { t, tPlural } = readerTranslator(hutchReadlist);
 
 function formatted(count: number): string {
-	return new Intl.NumberFormat(currentReaderLocale()).format(count);
+	return new Intl.NumberFormat(formatTagOf(currentReaderLocale())).format(count);
 }
 
 function counted(key: "leftOut" | "unchecked", count: number): string[] {

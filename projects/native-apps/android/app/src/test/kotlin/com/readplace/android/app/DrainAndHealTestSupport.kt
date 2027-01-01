@@ -69,7 +69,7 @@ object DrainAndHealTestSupport {
 	): ReadplaceApi {
 		val client = OkHttpClient.Builder().cookieJar(EphemeralCookieJar()).followRedirects(false).build()
 		val oauth = OAuth(endpoints = ServerEndpoints(server.baseUrl), store = store, http = OkHttpClient(), nativeUserAgent = USER_AGENT)
-		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, ioDispatcher)
+		return ReadplaceApi(baseUrl, client, oauth, USER_AGENT, { "en-US" }, ioDispatcher)
 	}
 
 	fun multipartForm(

@@ -5,6 +5,7 @@ import { iconSvg } from "@packages/ui-icons";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover } from "@packages/web-shell";
+import type { ShareCopy } from "./share-dialog.client";
 import { SHARE_TARGET_LOGO_SVG } from "./share-target-logos";
 
 const { t } = readerTranslator(hutchReader);
@@ -182,6 +183,14 @@ function shareLinksOf(input: ShareInput): ShareLink[] {
 	];
 }
 
+function shareCopy(): string {
+	const copy: ShareCopy = {
+		copied: t("reader.share.status.copied"),
+		pressCtrlC: t("reader.share.status.pressCtrlC"),
+	};
+	return JSON.stringify(copy);
+}
+
 function renderPanel(input: ShareInput, placement: { instance: SharePanelInstance; oob: boolean }): string {
 	const links = shareLinksOf(input);
 	return render(PANEL_TEMPLATE, {
@@ -189,6 +198,7 @@ function renderPanel(input: ShareInput, placement: { instance: SharePanelInstanc
 		oob: placement.oob,
 		choice: links.length > 1,
 		links,
+		copy: shareCopy(),
 	});
 }
 

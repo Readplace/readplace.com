@@ -1,5 +1,5 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { browserExtension } from "@packages/translations/browser-extension";
+import { formatTagOf } from "@packages/translations/locale";
+import { extensionCopy, extensionLocale } from "../extension-locale";
 import { type WindowId, WindowIdSchema } from "../domain/window-id";
 import { isAppUrl } from "./is-app-url";
 import type { BulkSaveResult } from "../reading-list/reading-list.types";
@@ -9,7 +9,7 @@ import type { BulkSaveResult } from "../reading-list/reading-list.types";
  * the tab's content script to capture its DOM; `title` seeds the page entry. */
 export type SaveableTab = { url: string; title: string; tabId?: number };
 
-const { t, tPlural } = translator(browserExtension, DEFAULT_LOCALE);
+const { t, tPlural } = extensionCopy;
 
 const SKIP_REASON_APP_PAGE = "Readplace's own pages aren't saved";
 const SKIP_REASON_DUPLICATE = "Already open in another tab";
@@ -82,9 +82,9 @@ export function summarizeBulkSave(params: {
 	const tooBig =
 		params.result.tooBig.length > 0
 			? t("popup.saveAll.tooBig.message", {
-					pages: params.result.tooBig
-						.map((page) => t("popup.saveAll.tooBig.page", { url: page.url, mb: page.mb }))
-						.join(", "),
+					pages: new Intl.ListFormat(formatTagOf(extensionLocale()), { type: "conjunction", style: "narrow" }).format(
+						params.result.tooBig.map((page) => t("popup.saveAll.tooBig.page", { url: page.url, mb: page.mb })),
+					),
 				})
 			: null;
 	return {

@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { cpSync as defaultCpSync, mkdirSync as defaultMkdirSync, readFileSync as defaultReadFileSync, writeFileSync as defaultWriteFileSync } from "node:fs";
 import { join, dirname } from "node:path";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@packages/translations/locale";
 import { DESIGN_SYSTEM_STYLES } from "@packages/web-shell/design-system.styles";
 import { build } from "esbuild";
 import { type PopupUtmSource, renderPopupTemplate } from "./popup-template";
@@ -141,10 +142,14 @@ export function initBuildExtension(deps: Partial<BuildExtensionDeps> = {}) {
 						resolvedDeps.mkdirSync(dir, { recursive: true });
 					}
 
-					const views = renderPopupTemplate({
-						template: resolvedDeps.readFileSync(planData.popupViews.src, "utf-8"),
-						utmSource: input.config.utmSource,
-					});
+					const viewsTemplate = resolvedDeps.readFileSync(planData.popupViews.src, "utf-8");
+					const { utmSource } = input.config;
+					const views = Object.fromEntries(
+						SUPPORTED_LOCALES.map((locale) => [
+							locale,
+							renderPopupTemplate({ template: viewsTemplate, utmSource, locale }),
+						]),
+					);
 					await resolvedDeps.esbuild({
 						...planData.esbuildOptions,
 						define: { ...planData.esbuildOptions.define, __POPUP_VIEWS__: JSON.stringify(views) },
@@ -161,7 +166,7 @@ export function initBuildExtension(deps: Partial<BuildExtensionDeps> = {}) {
 					const template = resolvedDeps.readFileSync(planData.popupTemplate.src, "utf-8");
 					resolvedDeps.writeFileSync(
 						planData.popupTemplate.dest,
-						renderPopupTemplate({ template, utmSource: input.config.utmSource }),
+						renderPopupTemplate({ template, utmSource, locale: DEFAULT_LOCALE }),
 					);
 
 					const stylesheet = resolvedDeps.readFileSync(planData.popupStylesheet.src, "utf-8");

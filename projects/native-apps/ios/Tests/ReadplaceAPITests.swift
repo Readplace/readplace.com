@@ -392,6 +392,19 @@ final class ReadplaceAPITests: XCTestCase {
 		)
 	}
 
+	func testLoadReadlistNamesTheLanguageTheAppShows() async throws {
+		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.collection(entitiesJSON: [])) }
+		let api = ReadplaceAPI(
+			baseURL: AppConfig.serverBaseURL, store: TestSupport.loggedInStore(), nativeUserAgent: TestSupport.nativeUserAgent,
+			sessionConfiguration: TestSupport.stubbedConfiguration()
+		)
+
+		_ = try await api.loadReadlist(path: "/queue")
+
+		let request = try XCTUnwrap(StubURLProtocol.records(path: "/queue").first?.request)
+		XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
+	}
+
 	func testLoadReadlistSendsTheInjectedUserAgentAndKeepsItAcrossARedirect() async throws {
 		let store = TestSupport.loggedInStore()
 		let injected = "Readplace/build-4242 iOS/99.9"

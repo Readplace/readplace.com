@@ -1,10 +1,11 @@
 import type { MediaKindManifest } from "@packages/media-contracts";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 
 const { t } = readerTranslator(hutchIntegrations);
 function either(): Intl.ListFormat {
-	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" });
+	return new Intl.ListFormat(formatTagOf(currentReaderLocale()), { type: "disjunction" });
 }
 
 export function uploadHeadingOf(kinds: readonly MediaKindManifest[]): string {

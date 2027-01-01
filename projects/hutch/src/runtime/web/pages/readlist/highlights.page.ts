@@ -12,6 +12,7 @@ import {
 	viewerFor,
 } from "@packages/domain/article";
 import { HIGHLIGHT_MAX_SELECTION_LENGTH } from "@packages/domain/article/highlight";
+import { formatTagOf } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { viewerOf } from "@packages/viewer-identity";
@@ -100,7 +101,7 @@ function dialogErrors(): Record<HighlightRefusal, string> {
 		"passage-changed": t("readlistHighlights.passageChanged"),
 		"too-long": t("readlistHighlights.tooLong"),
 		"notes-too-long": t("readlistHighlights.notesTooLong", {
-			max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(currentReaderLocale()),
+			max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(formatTagOf(currentReaderLocale())),
 		}),
 		cancelled: t("readlistHighlights.cancelled"),
 	};

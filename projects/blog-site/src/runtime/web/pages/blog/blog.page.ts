@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import express, { type Request, type Response, type Router } from "express";
 import { z } from "zod";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import {
 	bannerStateFromRequest,
 	CHANGELOG_DISMISS_COOKIE_NAME,
@@ -146,6 +147,7 @@ export function initBlogRoutes(deps: {
 				banner,
 				returnTo,
 				clickSurface: surface,
+				locale: currentReaderLocale(),
 			}),
 		);
 	});

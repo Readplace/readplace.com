@@ -7,6 +7,7 @@ import {
 	renderChangelogBannerShell,
 	renderChangelogBannerSlot,
 } from "./changelog-banner";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { CLICK_SURFACES } from "./internal-link-tracking";
 
 function parse(html: string): Document {
@@ -42,7 +43,7 @@ describe("isChangelogVersion", () => {
 
 describe("renderChangelogBannerShell", () => {
 	it("renders the visible banner with content when a banner is present", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const banner = doc.querySelector(".changelog-banner");
 		assert(banner, "the banner element must always render");
 		expect(banner.classList.contains("changelog-banner--visible")).toBe(true);
@@ -50,7 +51,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("roots both the visible and the hidden banner in the shared banner bar", () => {
-		for (const html of [renderChangelogBannerShell({ banner: BANNER }), renderChangelogBannerShell({})]) {
+		for (const html of [renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }), renderChangelogBannerShell({ locale: DEFAULT_LOCALE })]) {
 			const banner = parse(html).querySelector(".changelog-banner");
 			assert(banner, "the banner element must always render");
 			expect(banner.classList.contains("banner-bar")).toBe(true);
@@ -58,7 +59,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("says only the hook and Learn more, with no NEW chip and no inline script", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const inner = doc.querySelector(".changelog-banner__inner");
 		assert(inner, "the visible banner must render its content group");
 		expect(Array.from(inner.children, (el) => el.textContent?.trim())).toEqual([BANNER.hook, "Learn more"]);
@@ -66,7 +67,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("renders the hidden, empty banner when no banner is present", () => {
-		const doc = parse(renderChangelogBannerShell({}));
+		const doc = parse(renderChangelogBannerShell({ locale: DEFAULT_LOCALE }));
 		const banner = doc.querySelector(".changelog-banner");
 		assert(banner, "the banner element must always render so layout stays stable");
 		expect(banner.classList.contains("changelog-banner--hidden")).toBe(true);
@@ -75,7 +76,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("uses role=status with a polite live region for assistive tech", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const banner = doc.querySelector(".changelog-banner");
 		assert(banner, "the banner element must render");
 		expect(banner.getAttribute("role")).toBe("status");
@@ -83,14 +84,14 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("renders the escaped hook as text", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: { ...BANNER, hook: "a <b> & c" } }));
+		const doc = parse(renderChangelogBannerShell({ banner: { ...BANNER, hook: "a <b> & c" }, locale: DEFAULT_LOCALE }));
 		const hook = doc.querySelector(".changelog-banner__hook");
 		assert(hook, "the hook must render");
 		expect(hook.textContent).toBe("a <b> & c");
 	});
 
 	it("links 'Learn more' to the banner href", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const link = doc.querySelector(".changelog-banner__link");
 		assert(link, "the learn-more link must render");
 		expect(link.textContent?.trim()).toBe("Learn more");
@@ -98,7 +99,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("dismisses via a POST form that carries the rendered version", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const form = doc.querySelector(".changelog-banner__dismiss");
 		assert(form, "the dismiss form must render");
 		expect(form.getAttribute("method")).toBe("POST");
@@ -109,7 +110,7 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("labels the close button for assistive tech", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const close = doc.querySelector(".changelog-banner__dismiss .banner-bar__close");
 		assert(close, "the close button must render");
 		expect(close.getAttribute("aria-label")).toBe("Dismiss changelog banner");
@@ -118,6 +119,7 @@ describe("renderChangelogBannerShell", () => {
 	it("carries the return path as a hidden field so dismissing returns the reader to the page they were on", () => {
 		const doc = parse(
 			renderChangelogBannerShell({
+				locale: DEFAULT_LOCALE,
 				banner: BANNER,
 				returnTo: "/blog/keyboard-shortcuts?utm_source=changelog-banner",
 			}),
@@ -130,21 +132,21 @@ describe("renderChangelogBannerShell", () => {
 	});
 
 	it("escapes the return path in the hidden field so a crafted path cannot break out of the attribute", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER, returnTo: '/x?a="1"&b=<2>' }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, returnTo: '/x?a="1"&b=<2>', locale: DEFAULT_LOCALE }));
 		const returnTo = doc.querySelector('.changelog-banner__dismiss input[name="returnTo"]');
 		assert(returnTo, "the dismiss form must post the return path");
 		expect(returnTo.getAttribute("value")).toBe('/x?a="1"&b=<2>');
 	});
 
 	it("renders an empty return path when none is supplied so the dismiss route falls back to /", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		const returnTo = doc.querySelector('.changelog-banner__dismiss input[name="returnTo"]');
 		assert(returnTo, "the dismiss form must always carry the return-path input");
 		expect(returnTo.getAttribute("value")).toBe("");
 	});
 
 	it("stamps the click surface onto both Learn more and the dismiss action when the page supplies one", () => {
-		const doc = parse(renderChangelogBannerShell({ banner: BANNER, clickSurface: "reader-public" }));
+		const doc = parse(renderChangelogBannerShell({ banner: BANNER, clickSurface: "reader-public", locale: DEFAULT_LOCALE }));
 		const link = doc.querySelector(".changelog-banner__link");
 		assert(link, "the learn-more link must render");
 		expect(new URL(link.getAttribute("href") ?? "", "https://internal.invalid").searchParams.get("utm_term")).toBe(
@@ -166,20 +168,20 @@ describe("renderChangelogBannerSlot", () => {
 	}
 
 	it("renders the visible banner in place when the page already holds one", () => {
-		const el = loader(renderChangelogBannerSlot({ banner: BANNER }));
+		const el = loader(renderChangelogBannerSlot({ banner: BANNER, locale: DEFAULT_LOCALE }));
 		expect(el.classList.contains("changelog-banner--visible")).toBe(true);
 		expect(el.querySelector('input[name="version"]')?.getAttribute("value")).toBe(VERSION);
 	});
 
 	it("renders the hidden banner in place when there is nothing to announce", () => {
-		const el = loader(renderChangelogBannerSlot({}));
+		const el = loader(renderChangelogBannerSlot({ locale: DEFAULT_LOCALE }));
 		expect(el.classList.contains("changelog-banner--hidden")).toBe(true);
 		expect(el.getAttribute("hx-get")).toBeNull();
 	});
 
 	it("renders an empty hidden banner that the browser replaces from the blog's banner endpoint on load", () => {
 		const el = loader(
-			renderChangelogBannerSlot({ banner: FETCH_CHANGELOG_BANNER_IN_BROWSER }),
+			renderChangelogBannerSlot({ banner: FETCH_CHANGELOG_BANNER_IN_BROWSER, locale: DEFAULT_LOCALE }),
 		);
 		expect(el.classList.contains("changelog-banner--hidden")).toBe(true);
 		expect(el.innerHTML).toBe("");
@@ -191,6 +193,7 @@ describe("renderChangelogBannerSlot", () => {
 	it("passes the page's return path and click surface to the endpoint so the fetched banner dismisses and tracks like one rendered in place", () => {
 		const el = loader(
 			renderChangelogBannerSlot({
+				locale: DEFAULT_LOCALE,
 				banner: FETCH_CHANGELOG_BANNER_IN_BROWSER,
 				returnTo: "/queue/abc/view?platform=ios",
 				clickSurface: CLICK_SURFACES.readerPublic,
@@ -200,5 +203,16 @@ describe("renderChangelogBannerSlot", () => {
 		expect(url.pathname).toBe("/blog/changelog-banner");
 		expect(url.searchParams.get("returnTo")).toBe("/queue/abc/view?platform=ios");
 		expect(url.searchParams.get("surface")).toBe("reader-public");
+	});
+});
+
+describe("the announcement, which is written in English", () => {
+	it("is left out of a page in another language", () => {
+		const locale = "mr";
+		expect([
+			renderChangelogBannerShell({ banner: BANNER, locale }),
+			renderChangelogBannerSlot({ banner: BANNER, locale }),
+			renderChangelogBannerSlot({ banner: FETCH_CHANGELOG_BANNER_IN_BROWSER, locale }),
+		]).toEqual(["", "", ""]);
 	});
 });

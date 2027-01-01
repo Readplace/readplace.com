@@ -16,6 +16,7 @@ import {
 import {
 	type DownloadRequest,
 	type DownloadResponse,
+	type OfflineDownloadCopy,
 	type OfflineDownloadDeps,
 	initOfflineDownload,
 	offlineOwnerMarker,
@@ -76,10 +77,26 @@ interface Sent {
 	init: DownloadRequest;
 }
 
-function controlMarkup(input: { href?: string; stateClass?: string } = {}): string {
+const COPY: OfflineDownloadCopy = {
+	listingUnavailable: "Couldn't load your unread articles",
+	preparing: "Preparing download…",
+	downloading: "Downloading {done} of {total}",
+	resume: "{done} of {total} downloaded. Press to continue.",
+	available: "{available} available offline",
+	availableSomeNotReady: "{available} available offline, {notReady} not ready",
+	signedOut: "You were signed out. Sign in and press again to continue.",
+	signedOutFrom: "You were signed out. Sign in and press again to continue from {done}.",
+	saved: "Saved offline",
+};
+
+function copyAttribute(copy: OfflineDownloadCopy): string {
+	return ` data-copy="${JSON.stringify(copy).replaceAll('"', "&quot;")}"`;
+}
+
+function controlMarkup(input: { href?: string; stateClass?: string; copyAttribute?: string } = {}): string {
 	return `<header class="readlist-listing__header">
 		<a class="readlist-listing__sort" href="/queue?order=asc">Newest first</a>
-		<div class="readlist-listing__offline ${input.stateClass ?? "readlist-listing__offline--offered"}" data-offline-download="${input.href ?? TRACKED_LISTING}" data-test-offline-download>
+		<div class="readlist-listing__offline ${input.stateClass ?? "readlist-listing__offline--offered"}" data-offline-download="${input.href ?? TRACKED_LISTING}"${input.copyAttribute ?? copyAttribute(COPY)} data-test-offline-download>
 			<button type="button" data-offline-download-start data-test-offline-download-start>Download unread for offline</button>
 			<progress hidden data-offline-download-progress data-test-offline-download-progress></progress>
 			<span aria-live="polite" data-offline-download-status data-test-offline-download-status></span>
@@ -1451,6 +1468,27 @@ describe("initOfflineDownload", () => {
 		expect(page.progress().max).toBe(1296);
 		expect(page.status()).toBe("312 of 1,296 downloaded. Press to continue.");
 		expect(page.button().disabled).toBe(false);
+	});
+
+	it("words an unfinished run from the page's own copy, in the order that copy puts the numbers", () => {
+		const page = startDownload({
+			routes: {},
+			body: controlMarkup({ copyAttribute: copyAttribute({ ...COPY, resume: "{total} / {done}" }) }),
+			runRecord: JSON.stringify({ listing: `${ORIGIN}/queue`, kept: 2, total: 5 }),
+		});
+
+		expect(page.status()).toBe("5 / 2");
+	});
+
+	it("leaves a page saved before the control carried its copy as it was, with the button hidden", () => {
+		const page = startDownload({
+			routes: {},
+			body: controlMarkup({ copyAttribute: "" }),
+			runRecord: JSON.stringify({ listing: `${ORIGIN}/queue`, kept: 2, total: 5 }),
+		});
+
+		expect(page.revealed()).toBe(false);
+		expect(page.status()).toBe("");
 	});
 
 	it.each([

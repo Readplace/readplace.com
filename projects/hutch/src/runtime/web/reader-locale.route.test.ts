@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
-import { emailLocaleOf } from "@packages/translations/locale";
+import { emailLocaleOf, SUPPORTED_LOCALES } from "@packages/translations/locale";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import {
@@ -133,6 +133,47 @@ describe("the reader's language on hutch", () => {
 
 			expect(response.headers["content-language"]).toBe("en-AU");
 			expect(response.text).toContain(AU_SPELLING);
+		});
+	});
+
+	describe("the footer's language links", () => {
+		function languageLinks(html: string): (string | null)[] {
+			return Array.from(new JSDOM(html).window.document.querySelectorAll("[data-test-footer-locales] a"), (link) =>
+				link.getAttribute("hreflang"),
+			);
+		}
+
+		it("offer a signed-out reader every language", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server).get("/install?client=chrome").set("Accept", HTML);
+
+			expect(languageLinks(response.text)).toEqual([...SUPPORTED_LOCALES]);
+		});
+
+		it("win over the language cookie, en-US included", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server)
+				.get("/install?client=chrome&locale=en-US")
+				.set("Accept", HTML)
+				.set("Cookie", "readplace_locale=en-AU");
+
+			expect(response.headers["content-language"]).toBe("en-US");
+		});
+
+		it("are not shown to a signed-in reader, whose Account page holds the choice", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "locale-footer@example.com");
+
+			const response = await request(harness.server)
+				.get("/account")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("Cookie", reader.firstCookie);
+
+			expect(response.status).toBe(200);
+			expect(languageLinks(response.text)).toEqual([]);
 		});
 	});
 
