@@ -47,8 +47,8 @@ export function embedClientJs(): string {
 			btn.hidden = false;
 			btn.addEventListener('click', function() {
 				clipboard.writeText(target.textContent).then(
-					function() { flash('${t("embed.copy.copied")}'); },
-					function() { flash('${t("embed.copy.pressCtrlC")}'); }
+					function() { flash(${JSON.stringify(t("embed.copy.copied"))}); },
+					function() { flash(${JSON.stringify(t("embed.copy.pressCtrlC"))}); }
 				);
 			});
 		})(buttons[j]);

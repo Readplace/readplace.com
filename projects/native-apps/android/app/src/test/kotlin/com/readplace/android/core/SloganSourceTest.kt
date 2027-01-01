@@ -38,11 +38,12 @@ class SloganSourceTest {
 
 	private val diagnostics = RecordingDiagnostics()
 
-	private fun source(): SloganSource =
+	private fun source(requestLanguage: () -> String = { "en-US" }): SloganSource =
 		initSloganSource(
 			client = client,
 			baseUrl = server.url("/").toString().removeSuffix("/"),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = requestLanguage,
 			diagnostics = diagnostics,
 		)
 
@@ -65,6 +66,15 @@ class SloganSourceTest {
 			source().load(),
 		)
 		assertEquals("a served list is not a failure", emptyList<SloganLoadFailure>(), diagnostics.reported)
+	}
+
+	@Test
+	fun `asks for the slogans in the language the app is showing`() = runTest {
+		publish("""{"slogans":[]}""")
+
+		source(requestLanguage = { "jv" }).load()
+
+		assertEquals("jv", server.takeRequest().headers["Accept-Language"])
 	}
 
 	@Test
@@ -251,6 +261,7 @@ class SloganSourceTest {
 			client = client,
 			baseUrl = unreachableBaseUrl(),
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 
@@ -268,6 +279,7 @@ class SloganSourceTest {
 			client = client,
 			baseUrl = "not a url",
 			nativeUserAgent = nativeUserAgent,
+			requestLanguage = { "en-US" },
 			diagnostics = diagnostics,
 		).load()
 

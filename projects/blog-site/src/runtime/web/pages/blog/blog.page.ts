@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import express, { type Request, type Response, type Router } from "express";
 import { z } from "zod";
 import {
@@ -143,6 +144,7 @@ export function initBlogRoutes(deps: {
 		const { returnTo, surface } = ChangelogBannerQuery.parse(req.query);
 		res.type("html").send(
 			renderChangelogBannerShell({
+				locale: currentReaderLocale(),
 				banner,
 				returnTo,
 				clickSurface: surface,

@@ -16,10 +16,17 @@ import {
 export interface LocalTimeDeps {
 	document: Document;
 	timeZone: () => string;
+	hasDateData: (locale: SupportedLocale) => boolean;
 	addSwapListener: (cb: () => void) => void;
 	now: () => Date;
 	every: (ms: number, cb: () => void) => void;
 	storage: () => { getItem(key: string): string | null };
+}
+
+interface ViewerZone {
+	timeZone: string;
+	locale: SupportedLocale;
+	hasDateData: boolean;
 }
 
 const SELECTOR = "[data-local-time]";
@@ -40,15 +47,17 @@ function absoluteStyleFor(mode: string | null): LocalTimeStyle {
 }
 
 export function initLocalTime(deps: LocalTimeDeps): { attach(): void } {
-	function viewerZone(): { timeZone: string; locale: SupportedLocale } {
-		return { timeZone: deps.timeZone(), locale: supportedLocaleOrDefault(deps.document.documentElement.lang) };
+	function viewerZone(): ViewerZone {
+		const locale = supportedLocaleOrDefault(deps.document.documentElement.lang);
+		return { timeZone: deps.timeZone(), locale, hasDateData: deps.hasDateData(locale) };
 	}
 
-	function localize(el: Element, zone: { timeZone: string; locale: SupportedLocale }): void {
+	function localize(el: Element, zone: ViewerZone): void {
 		const { timeZone, locale } = zone;
 		const iso = el.getAttribute("datetime");
 		if (!isParseableIso(iso)) return;
 		const mode = el.getAttribute("data-local-time");
+		if (!zone.hasDateData && mode !== "time") return;
 		if (mode === "relative") {
 			// Relative text ("5m ago") is timezone-neutral, so leave it visible and
 			// only surface the localised absolute instant as a hover tooltip.
@@ -70,6 +79,7 @@ export function initLocalTime(deps: LocalTimeDeps): { attach(): void } {
 
 	function tick(): void {
 		const zone = viewerZone();
+		if (!zone.hasDateData) return;
 		const now = deps.now();
 		const elements = deps.document.querySelectorAll(TICK_SELECTOR);
 		for (let i = 0; i < elements.length; i++) {

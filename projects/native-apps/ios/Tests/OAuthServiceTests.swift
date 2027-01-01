@@ -31,6 +31,7 @@ final class OAuthServiceTests: XCTestCase {
 		XCTAssertEqual(store.tokens?.accessToken.raw, "new-access")
 		XCTAssertEqual(store.tokens?.refreshToken.raw, "new-refresh")
 
+		XCTAssertEqual(StubURLProtocol.records(path: "/oauth/token").first?.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 		let body = TestSupport.formFields(StubURLProtocol.records(path: "/oauth/token").first!.body)
 		XCTAssertEqual(body["grant_type"], "authorization_code")
 		XCTAssertEqual(body["code"], "AUTH_CODE")
@@ -200,6 +201,7 @@ final class OAuthServiceTests: XCTestCase {
 		let record = try XCTUnwrap(StubURLProtocol.records(path: "/oauth/revoke").first)
 		let json = TestSupport.jsonObject(record.body)
 		XCTAssertEqual(json["token"] as? String, "r1")
+		XCTAssertEqual(record.request.value(forHTTPHeaderField: "Accept-Language"), AppLanguage.code)
 	}
 
 	func testExchangeCodeWithAMalformedBodyThrowsMalformedResponse() async {

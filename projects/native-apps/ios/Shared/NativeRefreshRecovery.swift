@@ -208,6 +208,7 @@ actor NativeRefreshRecovery {
 			request.setValue(context, forHTTPHeaderField: "X-Readplace-Auth-Context-Id")
 			request.setValue(version, forHTTPHeaderField: "X-Readplace-Client-Version")
 			request.setValue(state.installationId, forHTTPHeaderField: "X-Readplace-Installation-Id")
+			request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 			record(.refreshRequestStarted, operation: operation, attempt: attempt, owner: owner)
 			let data: Data; let raw: URLResponse
 			do { (data, raw) = try await session.data(for: request) }
@@ -247,6 +248,7 @@ actor NativeRefreshRecovery {
 		request.httpMethod = "POST"; request.httpBody = body; request.timeoutInterval = 10
 		request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 		request.setValue("Bearer \(permit)", forHTTPHeaderField: "Authorization")
+		request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 202 else { return }
 		struct Accepted: Decodable { let accepted_event_ids: [String] }
 		guard let accepted = try? JSONDecoder().decode(Accepted.self, from: data) else { return }

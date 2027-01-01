@@ -4,6 +4,11 @@ interface ShareDialogNavigator {
 
 type ShareTimerId = ReturnType<typeof setTimeout>;
 
+export interface ShareCopy {
+	copied: string;
+	pressCtrlC: string;
+}
+
 export interface ShareDialogDeps {
 	document: Document;
 	navigator: ShareDialogNavigator;
@@ -13,8 +18,7 @@ export interface ShareDialogDeps {
 
 const COPY = "[data-share-copy]";
 const RESET_MS = 2000;
-const COPIED_MESSAGE = "Link copied to clipboard";
-const FAILED_MESSAGE = "Press Ctrl+C";
+const NO_COPY: ShareCopy = { copied: "", pressCtrlC: "" };
 
 function assert(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message);
@@ -30,6 +34,11 @@ function panelOf(button: HTMLElement): Element {
 	const panel = button.closest("[data-share-panel]");
 	assert(panel, "a copy button always sits in its share panel");
 	return panel;
+}
+
+function copyOf(button: HTMLElement): ShareCopy {
+	const copy = panelOf(button).getAttribute("data-copy");
+	return copy === null ? NO_COPY : JSON.parse(copy);
 }
 
 function rowOf(button: HTMLElement): Element {
@@ -80,10 +89,10 @@ export function initShareDialog(deps: ShareDialogDeps): { attach(): void; reveal
 			const url = button.getAttribute("data-share-url");
 			assert(url, "a copy button always carries the link it copies");
 			clipboard.writeText(url).then(
-				() => flash(button, { copied: true, message: COPIED_MESSAGE }),
+				() => flash(button, { copied: true, message: copyOf(button).copied }),
 				() => {
 					partOf<HTMLInputElement>(rowOf(button), "[data-share-field]").select();
-					flash(button, { copied: false, message: FAILED_MESSAGE });
+					flash(button, { copied: false, message: copyOf(button).pressCtrlC });
 				},
 			);
 		});

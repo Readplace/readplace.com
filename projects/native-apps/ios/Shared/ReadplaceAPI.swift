@@ -565,6 +565,7 @@ final class ReadplaceAPI {
 		authed.setValue(AppConfig.saveContinuityBackground, forHTTPHeaderField: AppConfig.saveContinuityHeader)
 		authed.setValue(await readStorefront()?.raw, forHTTPHeaderField: AppConfig.storefrontHeader)
 		authed.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
+		authed.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		let redirects = RedirectHeaderPreservingDelegate(followsRedirects: followsRedirects)
 		let (data, response) = try await session.data(for: authed, delegate: redirects)
 		guard let http = response as? HTTPURLResponse else { throw APIError.decoding }

@@ -16,7 +16,6 @@ import {
 import type { InboxAddressEntry } from "@packages/domain/inbox";
 import type { NewsletterDetection } from "@packages/domain/newsletter-catalog";
 import {
-	DEFAULT_READLIST_LABEL,
 	DEFAULT_READLIST_SLUG,
 	type ReadlistRef,
 	type ReadlistSlug,
@@ -235,7 +234,7 @@ function routedNote(input: { routing: GmailSenderRouting | undefined; readlists:
 		assert(readlist, "a routed sender's readlist resolves to a reader readlist");
 		return readlist.label;
 	});
-	return t("readlistGmail.routedNote", { readlists: labelList().format([DEFAULT_READLIST_LABEL, ...labels]) });
+	return t("readlistGmail.routedNote", { readlists: labelList().format([t("defaultReadlist.name"), ...labels]) });
 }
 
 function checklistIntro(label: string): string {

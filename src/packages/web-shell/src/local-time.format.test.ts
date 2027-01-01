@@ -7,6 +7,7 @@ import {
 	toRelativeOrDate,
 	toRelativePhrase,
 } from "./local-time.format";
+import { relativeLabel } from "./local-time.instant";
 
 const ISO = "2026-06-24T09:00:00.000Z";
 
@@ -138,6 +139,13 @@ describe("toRelativeOrDate", () => {
 	});
 });
 
+describe("relativeLabel", () => {
+	it("speaks the language of the tag", () => {
+		expect(relativeLabel({ tag: "jv", ago: 0, unit: "second" })).toBe("saiki");
+		expect(relativeLabel({ tag: "jv", ago: 5, unit: "minute" })).toBe("5 menit kepungkur");
+	});
+});
+
 describe("toRelativePhrase", () => {
 	const now = new Date("2026-06-24T12:00:00.000Z");
 	const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -206,6 +214,17 @@ describe("toCalendarDate", () => {
 });
 
 describe("formatting in en-AU", () => {
+	it.each([
+		{ ms: 30_000, label: "just now" },
+		{ ms: 5 * 60_000, label: "5m ago" },
+		{ ms: 3 * 3_600_000, label: "3h ago" },
+		{ ms: 2 * 86_400_000, label: "2d ago" },
+	])("keeps the en-US relative wording: $label", ({ ms, label }) => {
+		const now = new Date(ISO);
+		const iso = new Date(now.getTime() - ms).toISOString();
+		expect(toRelativeOrDate({ iso, now, locale: "en-AU" }).label).toBe(label);
+	});
+
 	it("puts the day before the month in a datetime", () => {
 		expect(formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Australia/Sydney", locale: "en-AU" })).toBe(
 			"24 June 2026, 19:00 AEST",

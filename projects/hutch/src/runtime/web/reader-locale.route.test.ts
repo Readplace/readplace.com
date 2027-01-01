@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
-import { emailLocaleOf } from "@packages/translations/locale";
+import { SUPPORTED_LOCALES, emailLocaleOf } from "@packages/translations/locale";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import {
@@ -133,6 +133,35 @@ describe("the reader's language on hutch", () => {
 
 			expect(response.headers["content-language"]).toBe("en-AU");
 			expect(response.text).toContain(AU_SPELLING);
+		});
+	});
+
+	describe("the language menu in the footer", () => {
+		it("offers a signed-out reader one link per language", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server).get("/install").set("Accept", HTML).redirects(1);
+
+			const links = new JSDOM(response.text).window.document.querySelectorAll("[data-test-footer-locales] a");
+			expect(Array.from(links, (link) => link.getAttribute("hreflang"))).toEqual(SUPPORTED_LOCALES);
+		});
+
+		it("lets its English (United States) link win over the stored cookie", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server).get("/install?locale=en-US").set("Accept", HTML).set("Cookie", "readplace_locale=en-AU");
+
+			expect(response.headers["content-language"]).toBe("en-US");
+		});
+
+		it("is absent for a signed-in reader, who chooses on the Account page", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "locale-footer@example.com");
+
+			const response = await request(harness.server).get("/account").set("Accept", HTML).set("Cookie", reader.firstCookie);
+
+			expect(response.status).toBe(200);
+			expect(new JSDOM(response.text).window.document.querySelector("[data-test-footer-locales]")).toBeNull();
 		});
 	});
 

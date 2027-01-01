@@ -18,6 +18,10 @@ export type LocaleOverrides<M> = {
 	readonly [K in keyof M]?: M[K] extends string ? SamePlaceholders<M[K]> : LocaleOverrides<M[K]>;
 };
 
+export type FullTranslation<M> = {
+	readonly [K in keyof M]: M[K] extends string ? SamePlaceholders<M[K]> : FullTranslation<M[K]>;
+};
+
 export type NonEmptyLeaves<M> = {
 	readonly [K in keyof M]: M[K] extends "" ? never : M[K] extends string ? M[K] : NonEmptyLeaves<M[K]>;
 };

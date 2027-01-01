@@ -9,6 +9,7 @@ import { importRefusalMessage } from "../../pages/import/import.error";
 import { importLimits } from "../../pages/import/import.limits";
 import { uploadFormatsOf } from "../../pages/upload/upload-copy";
 import { acceptAttributeOf } from "../../pages/upload/upload.viewmodel";
+import type { UploadCopy } from "./upload-dropzone.client";
 
 const { t } = readerTranslator(hutchIntegrations);
 
@@ -42,6 +43,14 @@ function offeredKindOf(kind: MediaKindManifest) {
 	};
 }
 
+function progressCopy(): UploadCopy {
+	return {
+		uploading: t("uploadDropzone.progress.uploading", { loaded: "{loaded}", total: "{total}", percent: "{percent}" }),
+		kilobytes: t("uploadDropzone.progress.kilobytes", { size: "{size}" }),
+		megabytes: t("uploadDropzone.progress.megabytes", { size: "{size}" }),
+	};
+}
+
 export interface UploadDropzoneInput {
 	readonly importAction: string;
 	readonly uploadStartAction: string;
@@ -61,6 +70,7 @@ export function renderUploadDropzone(input: UploadDropzoneInput): string {
 		importMaxBytes: MAX_IMPORT_FILE_BYTES,
 		limits: importLimits(),
 		messages: messagesOf(input.kinds),
+		copy: JSON.stringify(progressCopy()),
 	});
 }
 

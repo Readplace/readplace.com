@@ -38,6 +38,7 @@ func initSloganSource(
 		request.setValue("application/json", forHTTPHeaderField: "Accept")
 		request.setValue(AppConfig.clientIos, forHTTPHeaderField: AppConfig.clientHeader)
 		request.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
+		request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		do {
 			let (data, response) = try await session.data(for: request)
 			guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return [] }

@@ -8,7 +8,7 @@ type TickStorage = () => { getItem(key: string): string | null };
 
 function initWithDom(
 	bodyHtml: string,
-	options: { timeZone?: string; now?: () => Date; storage?: TickStorage; lang?: string } = {},
+	options: { timeZone?: string; now?: () => Date; storage?: TickStorage; lang?: string; hasDateData?: boolean } = {},
 ): {
 	document: Document;
 	triggerSwap: () => void;
@@ -23,6 +23,7 @@ function initWithDom(
 	initLocalTime({
 		document: dom.window.document,
 		timeZone: () => options.timeZone ?? SYDNEY,
+		hasDateData: () => options.hasDateData ?? true,
 		addSwapListener: (listener) => {
 			swapListener = listener;
 		},
@@ -48,6 +49,35 @@ function initWithDom(
 }
 
 describe("initLocalTime", () => {
+	describe("in a browser with no date data for the page's language", () => {
+		it.each(["date", "datetime", "relative"])("keeps the server's text for a %s element", (mode) => {
+			const { document } = initWithDom(
+				`<time datetime="2026-06-23T15:00:00.000Z" data-local-time="${mode}">the server's text</time>`,
+				{ hasDateData: false },
+			);
+			expect(document.querySelector("time")?.textContent).toBe("the server's text");
+			expect(document.querySelector("time")?.hasAttribute("title")).toBe(false);
+		});
+
+		it("keeps a ticking element's text and mode", () => {
+			const { document, tick } = initWithDom(
+				`<time datetime="2026-05-24T15:00:00.000Z" data-local-time="relative" data-local-time-tick>the server's text</time>`,
+				{ hasDateData: false },
+			);
+			tick();
+			expect(document.querySelector("time")?.textContent).toBe("the server's text");
+			expect(document.querySelector("time")?.getAttribute("data-local-time")).toBe("relative");
+		});
+
+		it("still moves a clock time, which names no zone, into the viewer's", () => {
+			const { document } = initWithDom(
+				`<time datetime="2026-06-23T15:32:00.000Z" data-local-time="time">03:32 PM</time>`,
+				{ hasDateData: false },
+			);
+			expect(document.querySelector("time")?.textContent).toBe("01:32 AM");
+		});
+	});
+
 	it("formats in the document's language when it is en-AU", () => {
 		const { document } = initWithDom(
 			`<time datetime="2026-06-23T15:00:00.000Z" data-local-time="date">Jun 23, 2026</time>`,

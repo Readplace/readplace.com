@@ -163,6 +163,7 @@ class SaveSharedPageTest {
 				.build(),
 			oauth = oauth,
 			nativeUserAgent = USER_AGENT,
+			requestLanguage = { "en-US" },
 			ioDispatcher = ioDispatcher,
 		)
 

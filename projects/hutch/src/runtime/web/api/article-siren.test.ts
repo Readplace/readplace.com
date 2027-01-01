@@ -938,7 +938,7 @@ describe("toSavedArticleEntity", () => {
 			{ type: "success", content: { type: "text/html", body: "Article saved" } },
 			{
 				type: "success",
-				content: { type: "text/html", body: "Saved to 'Work', 'Recipes' and 'Weekend'" },
+				content: { type: "text/html", body: "Saved to 'Work', 'Recipes', and 'Weekend'" },
 			},
 		]);
 	});

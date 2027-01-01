@@ -1,4 +1,4 @@
-import type { SupportedLocale } from "@packages/translations/locale";
+import { DEFAULT_LOCALE, isSpellingVariant, type SupportedLocale } from "@packages/translations/locale";
 
 /**
  * Pure, browser-and-node-safe instant formatting shared by the SSR view-models
@@ -126,6 +126,15 @@ export const ONE_HOUR_MS = 3_600_000;
 export const ONE_DAY_MS = 86_400_000;
 const RELATIVE_DAYS_CUTOFF = 30;
 
+export function relativeLabel(input: { tag: string; ago: number; unit: "second" | "minute" | "hour" | "day" }): string {
+	const { tag, ago, unit } = input;
+	if (unit === "second") {
+		if (tag.startsWith(DEFAULT_LOCALE)) return "just now";
+		return new Intl.RelativeTimeFormat(tag, { style: "narrow", numeric: "auto" }).format(0, unit);
+	}
+	return new Intl.RelativeTimeFormat(tag, { style: "narrow", numeric: "always" }).format(-ago, unit);
+}
+
 /** Recent instants render as a timezone-neutral relative string ("5m ago");
  * once past the cutoff they fall back to an absolute calendar date so the row
  * still reads sensibly. Consolidates the relative-time logic that was
@@ -137,10 +146,13 @@ export function toRelativeOrDate(input: { iso: string; now: Date; locale: Suppor
 	const diffHours = Math.floor(diffMs / ONE_HOUR_MS);
 	const diffDays = Math.floor(diffMs / ONE_DAY_MS);
 
-	if (diffMinutes < 1) return { iso, label: "just now", mode: "relative" };
-	if (diffMinutes < 60) return { iso, label: `${diffMinutes}m ago`, mode: "relative" };
-	if (diffHours < 24) return { iso, label: `${diffHours}h ago`, mode: "relative" };
+	const tag = isSpellingVariant(locale) ? DEFAULT_LOCALE : locale;
+
+	if (diffMinutes < 1) return { iso, label: relativeLabel({ tag, ago: 0, unit: "second" }), mode: "relative" };
+	if (diffMinutes < 60)
+		return { iso, label: relativeLabel({ tag, ago: diffMinutes, unit: "minute" }), mode: "relative" };
+	if (diffHours < 24) return { iso, label: relativeLabel({ tag, ago: diffHours, unit: "hour" }), mode: "relative" };
 	if (diffDays < RELATIVE_DAYS_CUTOFF)
-		return { iso, label: `${diffDays}d ago`, mode: "relative" };
+		return { iso, label: relativeLabel({ tag, ago: diffDays, unit: "day" }), mode: "relative" };
 	return toAbsoluteDate({ iso, locale });
 }

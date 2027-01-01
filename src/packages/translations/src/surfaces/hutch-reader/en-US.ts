@@ -530,6 +530,10 @@ export const enUS = {
 			target: {
 				email: "Email",
 			},
+			status: {
+				copied: "Link copied to clipboard",
+				pressCtrlC: "Press Ctrl+C",
+			},
 		},
 		sharingOff: {
 			bookmark: {

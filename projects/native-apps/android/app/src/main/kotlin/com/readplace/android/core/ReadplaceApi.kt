@@ -205,6 +205,7 @@ class ReadplaceApi(
 	client: OkHttpClient,
 	private val oauth: OAuth,
 	private val nativeUserAgent: String,
+	private val requestLanguage: () -> String,
 	private val ioDispatcher: CoroutineDispatcher,
 	/** Conservative ceiling on bytes pulled into the share target for an external
 	 * content fetch. Well under the server's `MAX_PDF_BYTES` OCR ceiling: that is an
@@ -454,6 +455,7 @@ class ReadplaceApi(
 			.header(ReaderPrefetch.PURPOSE_HEADER, ReaderPrefetch.PURPOSE_VALUE)
 			.header("Accept", ReaderPrefetch.DOCUMENT_ACCEPT)
 			.header("User-Agent", AppConfig.WEB_VIEW_USER_AGENT)
+			.header("Accept-Language", requestLanguage())
 			.build()
 		return withContext(ioDispatcher) {
 			try {
@@ -658,6 +660,7 @@ class ReadplaceApi(
 			.header(AppConfig.HOME_READLIST_HEADER, "1")
 			.header(AppConfig.SAVE_CONTINUITY_HEADER, AppConfig.SAVE_CONTINUITY_BACKGROUND)
 			.header("User-Agent", nativeUserAgent)
+			.header("Accept-Language", requestLanguage())
 			.build()
 		val answer = if (followRedirects) {
 			withContext(ioDispatcher) { followingRedirects(authed) }

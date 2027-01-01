@@ -49,14 +49,16 @@ fun initSloganSource(
 	client: OkHttpClient,
 	baseUrl: String,
 	nativeUserAgent: String,
+	requestLanguage: () -> String,
 	diagnostics: SloganDiagnostics,
 ): SloganSource =
-	SloganSource { publishedSlogans(client, baseUrl, nativeUserAgent, diagnostics) }
+	SloganSource { publishedSlogans(client, baseUrl, nativeUserAgent, requestLanguage, diagnostics) }
 
 private suspend fun publishedSlogans(
 	client: OkHttpClient,
 	baseUrl: String,
 	nativeUserAgent: String,
+	requestLanguage: () -> String,
 	diagnostics: SloganDiagnostics,
 ): List<String> {
 	val url = "$baseUrl${AppConfig.SLOGANS_PATH}".toHttpUrlOrNull() ?: return emptyList()
@@ -64,6 +66,7 @@ private suspend fun publishedSlogans(
 		.url(url)
 		.header("Accept", APPLICATION_JSON)
 		.header("User-Agent", nativeUserAgent)
+		.header("Accept-Language", requestLanguage())
 		.header(AppConfig.CLIENT_HEADER, AppConfig.CLIENT_ANDROID)
 		.build()
 	return withContext(Dispatchers.IO) {

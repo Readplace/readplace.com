@@ -44,6 +44,7 @@ import androidx.lifecycle.withResumed
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.readplace.android.BuildConfig
+import com.readplace.android.R
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.AuthEvent
 import com.readplace.android.core.AuthReason
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
 					.addNetworkInterceptor(NativeCleartextPolicy.forEnvironment(AppConfig.serverEnvironment))
 			},
 			nativeUserAgent = AppConfig.nativeUserAgent(BuildConfig.VERSION_CODE, Build.VERSION.RELEASE),
+			requestLanguage = { applicationContext.getString(R.string.request_language) },
 			ioDispatcher = Dispatchers.IO,
 			scope = lifecycleScope,
 			makeWebAuthFlow = { oauth -> initWebAuthFlow(present = { url -> customTabAuth.present(url) }, oauth = oauth) },

@@ -64,6 +64,7 @@ const SHARED_CLIENT_BUNDLES = [
       "LocalTime.initLocalTime({",
       "  document: window.document,",
       "  timeZone: function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; },",
+      "  hasDateData: function (locale) { return Intl.DateTimeFormat.supportedLocalesOf(locale).length > 0; },",
       "  addSwapListener: function (cb) { document.body.addEventListener('htmx:afterSwap', cb); document.body.addEventListener('readplace:local-time', cb); },",
       "  now: function () { return new Date(); },",
       "  every: function (ms, cb) { window.setInterval(cb, ms); },",

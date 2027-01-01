@@ -632,6 +632,22 @@ describe("Base component", () => {
 		expect(landmarks({ cspNonce: CSP_NONCE, isAuthenticated: true, emailVerified: true })).toEqual(["header", "main"]);
 	});
 
+	it("offers a guest every language by its own name, on the page they are on", () => {
+		const html = Base(createTestPageBody(), { ...GUEST_STATE, currentPath: "/install?client=chrome" }).to("text/html").body;
+		const links = Array.from(new JSDOM(html).window.document.querySelectorAll("[data-test-footer-locales] a"));
+
+		expect(links.map((link) => [link.getAttribute("href"), link.textContent, link.getAttribute("aria-current")])).toEqual([
+			["?client=chrome&locale=en-US", "English (United States)", "true"],
+			["?client=chrome&locale=en-AU", "English (Australia)", null],
+		]);
+	});
+
+	it("offers no language menu when the page's own path is unknown", () => {
+		const html = Base(createTestPageBody(), GUEST_STATE).to("text/html").body;
+
+		expect(new JSDOM(html).window.document.querySelector("[data-test-footer-locales]")).toBeNull();
+	});
+
 	it("hands the request path to the header so the page's own destination is the current nav item", () => {
 		const page = createTestPageBody();
 		const result = Base(page, {

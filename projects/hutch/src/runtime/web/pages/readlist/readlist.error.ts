@@ -19,7 +19,7 @@ import { z } from "zod";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { ReadlistDestinationSchema, ReadlistDestinationsSchema } from "./readlist-slugs";
-import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { HAND_PICKED_SCOPE, shownReadlistName } from "./built-in-readlists";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import type { AddLinkFormError } from "./readlist-add-link.component";
 
@@ -240,12 +240,12 @@ const MoveFlashQuerySchema = z.object({
 
 function moveFlashCopy(move: { from: ReadlistRef; to: ReadlistRef }): Omit<SingleMoveFlash, "articleId"> {
 	if (move.from.slug === DEFAULT_READLIST_SLUG) {
-		return { message: t("readlistFlash.addedTo", { label: move.to.label }), undoFrom: move.to.slug, undoTo: DEFAULT_READLIST_SLUG };
+		return { message: t("readlistFlash.addedTo", { label: shownReadlistName(move.to) }), undoFrom: move.to.slug, undoTo: DEFAULT_READLIST_SLUG };
 	}
 	if (move.to.slug === DEFAULT_READLIST_SLUG) {
-		return { message: t("readlistFlash.removedFrom", { label: move.from.label }), undoFrom: DEFAULT_READLIST_SLUG, undoTo: move.from.slug };
+		return { message: t("readlistFlash.removedFrom", { label: shownReadlistName(move.from) }), undoFrom: DEFAULT_READLIST_SLUG, undoTo: move.from.slug };
 	}
-	return { message: t("readlistFlash.movedTo", { label: move.to.label }), undoFrom: move.to.slug, undoTo: move.from.slug };
+	return { message: t("readlistFlash.movedTo", { label: shownReadlistName(move.to) }), undoFrom: move.to.slug, undoTo: move.from.slug };
 }
 
 function moveFlashFor(input: {

@@ -10,6 +10,7 @@ enum RedirectHeaders {
 		"Authorization",
 		"Accept",
 		"User-Agent",
+		AppLanguage.header,
 		AppConfig.clientHeader,
 		AppConfig.saveContinuityHeader,
 		AppConfig.homeReadlistHeader,

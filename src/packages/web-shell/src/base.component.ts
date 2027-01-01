@@ -1,5 +1,7 @@
 import assert from "node:assert";
-import { readerTranslator } from "@packages/translations/reader-locale";
+import { translator } from "@packages/translations";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "@packages/translations/locale";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import {
 	BANNER_AREA_STYLES,
@@ -29,7 +31,7 @@ import type { Component, ParsedComponent } from "./component.types";
 import type { CspNonce } from "./csp-nonce.middleware";
 import { HtmlPage } from "./html-page";
 import { type HtmxDelivery, HtmxLoaded } from "./htmx-script";
-import { localeAlternates, localeVersionUrl } from "./locale-alternates";
+import { LOCALE_QUERY_PARAMETER, localeAlternates, localeVersionUrl } from "./locale-alternates";
 import { currentUrlLocale } from "./url-locale";
 import { injectPageStylesIntoMain, insertAfterMainOpenTag } from "./inject-page-styles";
 import {
@@ -59,10 +61,27 @@ import { renderVerifyBanner } from "./shared/verify-banner/verify-banner.compone
 import { TOAST_SCRIPT } from "./shared/toast/toast.component";
 import { TOAST_STYLES } from "./shared/toast/toast.styles";
 
-function renderFooter(clickSurface: ClickSurface | undefined): string {
+function footerLocales(
+	currentPath: string | undefined,
+): { code: SupportedLocale; href: string; ownName: string; current: boolean }[] {
+	if (currentPath === undefined) return [];
+	return SUPPORTED_LOCALES.map((code) => {
+		const query = new URLSearchParams(currentPath.replace(/^[^?]*/, ""));
+		query.set(LOCALE_QUERY_PARAMETER, code);
+		return {
+			code,
+			href: `?${query}`,
+			ownName: translator(shell, code).t("localeChoice.ownName"),
+			current: code === currentReaderLocale(),
+		};
+	});
+}
+
+function renderFooter(input: { clickSurface: ClickSurface | undefined; currentPath: string | undefined }): string {
 	return render(FOOTER_TEMPLATE, {
 		year: new Date().getFullYear(),
-		clickSurface,
+		clickSurface: input.clickSurface,
+		locales: footerLocales(input.currentPath),
 	});
 }
 
@@ -416,6 +435,7 @@ export function initBase(config: BaseConfig): RenderBase {
 			extensionSuggestionBannerStyles: EXTENSION_SUGGESTION_BANNER_STYLES,
 			distractionFreeStyles: DISTRACTION_FREE_STYLES,
 			changelogBanner: renderChangelogBannerSlot({
+				locale: currentReaderLocale(),
 				banner: state.changelogBanner,
 				returnTo: state.currentPath,
 				clickSurface: body.clickSurface,
@@ -438,7 +458,7 @@ export function initBase(config: BaseConfig): RenderBase {
 				signedInUser: state.signedInUser,
 			}),
 			content: renderMainContent(body, state, view),
-			footer: state.isAuthenticated ? "" : renderFooter(body.clickSurface),
+			footer: state.isAuthenticated ? "" : renderFooter({ clickSurface: body.clickSurface, currentPath: state.currentPath }),
 			navScript: navScript(state.cspNonce),
 			offlineScript: offlineIndicatorScript(state.cspNonce),
 			scripts:

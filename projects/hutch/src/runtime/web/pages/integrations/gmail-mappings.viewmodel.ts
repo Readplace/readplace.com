@@ -21,6 +21,7 @@ import { DEFAULT_READLIST, DEFAULT_READLIST_SLUG, type ReadlistRef } from "@pack
 import type { UserId } from "@packages/domain/user";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { shownReadlistName } from "../readlist/built-in-readlists";
 import { buildReadlistUrl } from "../readlist/readlist.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
@@ -332,7 +333,7 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 		newsletterName: input.candidates.get(input.sender.senderEmail)?.newsletterName,
 		destinationKind: destination.kind,
 		destinationLabel: destination.kind === "readlist" ? undefined : t("gmailMappings.chooseReadlist"),
-		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: readlist.label, href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
+		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: shownReadlistName(readlist), href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
 		destinationNote: destination.kind === "readlist" ? undefined : unresolvedNote({ reason: destination.reason, readlistChoiceShown: input.readlistChoiceShown }),
 		deliveryMode,
 		deliveryLabel: gmailDeliveryCopy()[deliveryMode].row,
@@ -408,7 +409,7 @@ function filterTargetLabel(input: {
 	if (input.error.forwardTo === input.connection.gatewayAddress) return t("gmailMappings.filter.sendersWithoutReadlist");
 	const entry = input.destinations.get(input.error.forwardTo);
 	assert(entry, "a readlist filter error must target a known address");
-	return resolveEntry(entry, input.readlists).label;
+	return shownReadlistName(resolveEntry(entry, input.readlists));
 }
 
 export function gmailFilterErrorMessage(input: {

@@ -268,6 +268,7 @@ actor OAuthService {
 			request.httpMethod = "POST"
 			request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 			request.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
+			request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 			request.httpBody = try? JSONSerialization.data(withJSONObject: ["token": refresh])
 			_ = try? await session.data(for: request)
 		}
@@ -306,6 +307,7 @@ actor OAuthService {
 		request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 		request.setValue("application/json", forHTTPHeaderField: "Accept")
 		request.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
+		request.setValue(AppLanguage.code, forHTTPHeaderField: AppLanguage.header)
 		request.httpBody = body
 		return request
 	}

@@ -2,6 +2,8 @@ import XCTest
 @testable import Readplace
 
 final class CatalogTextTests: XCTestCase {
+	private static let fullyTranslated: [String] = []
+
 	func testEveryTextCaseResolvesToItsCatalogValue() {
 		for entry in CatalogText.allCases {
 			XCTAssertNotEqual(entry.text, entry.rawValue)
@@ -57,6 +59,32 @@ final class CatalogTextTests: XCTestCase {
 		let english = try XCTUnwrap(CatalogLookup.english)
 		XCTAssertEqual(String(format: CatalogLookup.string(forKey: CatalogFormat.errorsAuthDenied.rawValue, in: english), "access_denied"), "Authorization was denied (access_denied).")
 		XCTAssertEqual(CatalogLookup.string(forKey: CatalogText.errorsAuthMissingCode.rawValue, in: english), "No authorization code was returned.")
+	}
+
+	func testEachFullyTranslatedLanguageHoldsEveryKeyWithItsSlots() throws {
+		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+		let declared = Set(CatalogText.allCases.map(\.rawValue) + CatalogFormat.allCases.map(\.rawValue))
+		for bundle in [Bundle.main, extensionBundle] {
+			let english = try table("en", of: bundle)
+			for code in Self.fullyTranslated {
+				let translated = try table(code, of: bundle)
+				XCTAssertEqual(Set(translated.keys), declared, code)
+				for (key, value) in translated {
+					XCTAssertEqual(slots(in: value), slots(in: try XCTUnwrap(english[key])), "\(code) \(key)")
+				}
+			}
+		}
+	}
+
+	private func table(_ code: String, of bundle: Bundle) throws -> [String: String] {
+		let localization = try XCTUnwrap(CatalogLookup.localization(code, of: bundle))
+		let url = try XCTUnwrap(localization.url(forResource: "Localizable", withExtension: "strings"))
+		return try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+	}
+
+	private func slots(in value: String) -> Set<String> {
+		Set(value.matches(of: #/%(?:\d+\$@|%)/#).map { String($0.output) })
 	}
 
 	func testABundleWithoutTheLocalizationHasNoLookup() {
