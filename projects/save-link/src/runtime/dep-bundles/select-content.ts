@@ -5,6 +5,8 @@ import { initFetchRedditPostCard, initFetchYouTubeVideoCard, type FetchRedditPos
 import { initSelectionSourceIdentity } from "./source-identity";
 import { initFindArticleContent, type FindArticleContent } from "../providers/article-store/find-article-content";
 import type { VerifyWrapperSource } from "@packages/save-article";
+import { RenderCrawlCommand, type RenderCrawlDetail } from "@packages/infra-components";
+import type { PublishEvent } from "@packages/infra-components/runtime";
 import type { S3Client } from "@aws-sdk/client-s3";
 import type { CreateDeepseekChatCompletion, DeepseekCallFailedLogLine } from "@packages/ai-message";
 import type { Logger } from "@packages/logger";
@@ -48,6 +50,7 @@ export type SelectContentDepBundle = {
 	fetchYouTubeVideoCard: FetchYouTubeVideoCard;
 	fetchRedditPostCard: FetchRedditPostCard;
 	putTierSource: PutTierSource;
+	publishRenderCrawlCommand: (command: RenderCrawlDetail) => Promise<void>;
 	coverageRuleModes: CoverageRuleModes;
 };
 
@@ -57,6 +60,7 @@ export function initSelectContentDepBundle(deps: {
 	contentBucketName: string;
 	articlesTable: string;
 	createChatCompletion: CreateDeepseekChatCompletion;
+	publishEvent: PublishEvent;
 	logger: Logger;
 	deepseekCallFailedLog: Logger.Typed<DeepseekCallFailedLogLine>;
 	now: () => Date;
@@ -99,6 +103,7 @@ export function initSelectContentDepBundle(deps: {
 		fetchYouTubeVideoCard: initFetchYouTubeVideoCard({ fetch: globalThis.fetch, logInfo: deps.logger.info, logError: deps.logger.error.bind(deps.logger) }),
 		fetchRedditPostCard: initFetchRedditPostCard({ fetch: globalThis.fetch, logError: deps.logger.error.bind(deps.logger) }),
 		putTierSource: initPutTierSource({ client: deps.s3Client, bucketName: deps.contentBucketName }).putTierSource,
+		publishRenderCrawlCommand: (command) => deps.publishEvent(RenderCrawlCommand, command),
 		coverageRuleModes: deps.coverageRuleModes,
 	};
 }

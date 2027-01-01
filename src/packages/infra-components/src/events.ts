@@ -293,7 +293,7 @@ export const RenderCrawlCommand = defineEvent({
 	source: "hutch.save-link",
 	detailType: "RenderCrawlCommand",
 	detailSchema: DeferredCrawlFields.extend({
-		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset"]),
+		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset", "judged-unreadable"]),
 		finalUrl: ObservedFetchTarget.optional(),
 	}),
 });

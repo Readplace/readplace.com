@@ -88,6 +88,7 @@ async function selectContent(params: { article: Article; capture: VerifiedTierSo
 		recordCrawlVersion: async () => {},
 		readCanonicalContent: async () => undefined, loadArticle: async () => params.article, transitionAndPersist,
 		resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => undefined,
+		publishRenderCrawlCommand: async () => { throw new Error("this guard's cases must never hand a save to the render tier"); },
 		fetchRedditPostCard: async () => undefined,
 		fetchYouTubeVideoCard: async () => undefined, putTierSource: async (params) => params.metadata,
 		now: () => new Date(NOW), logger: { ...noopLogger, info }, deepseekCallFailedLog: noopLogger,

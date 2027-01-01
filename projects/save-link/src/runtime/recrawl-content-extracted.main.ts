@@ -43,6 +43,7 @@ const events = initEventsDepBundle({ eventBridgeClient, eventBusName, sqsClient,
 const { logCrawlSettled } = initLogCrawlSettled({ logger: Logger.fromJSON<CrawlSettledEvent>(), now: () => new Date() });
 const articleAggregate = initArticleAggregateDepBundle({ dynamoClient, articlesTable, events, logCrawlSettled, now: () => new Date() });
 const selectContent = initSelectContentDepBundle({
+	publishEvent: events.publishEvent,
 	coverageRuleModes,
 	s3Client,
 	dynamoClient,

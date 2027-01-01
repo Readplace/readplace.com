@@ -105,6 +105,7 @@ describe("initSaveLinkCommandHandler", () => {
 		}));
 		expect(published).toContainEqual({ detailType: TierContentExtractedEvent.detailType, detail: expect.objectContaining({
 			url: "https://example.com/article",
+			liveAttempt: { outcome: "body" },
 			userId: "user-1",
 			extractedAt: "2026-04-18T12:00:00.000Z",
 		}) });

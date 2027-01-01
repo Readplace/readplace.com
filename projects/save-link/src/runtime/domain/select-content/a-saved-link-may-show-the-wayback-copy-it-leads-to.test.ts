@@ -55,6 +55,7 @@ describe("a saved link may show the Wayback copy it leads to", () => {
 			transitionAndPersist,
 			resolveOriginalUrl: async (url) => url,
 			verifyWrapperSource: async () => undefined,
+			publishRenderCrawlCommand: async () => { throw new Error("these cases must never hand a save to the render tier"); },
 			fetchRedditPostCard: async () => undefined,
 			fetchYouTubeVideoCard: async () => undefined,
 			putTierSource: async ({ metadata }) => metadata,

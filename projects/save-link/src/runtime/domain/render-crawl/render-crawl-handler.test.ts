@@ -50,7 +50,7 @@ function createSqsEvent(detail: {
 	userId?: string;
 	trigger?: CrawlTrigger;
 	previousBodyHash?: string;
-	unsupportedReason?: "javascript-required" | "blocked";
+	unsupportedReason?: "javascript-required" | "blocked" | "judged-unreadable";
 	finalUrl?: string;
 }): SQSEvent {
 	return {
@@ -231,6 +231,19 @@ describe("initRenderCrawlHandler", () => {
 				saveAttemptId: "attempt-1",
 				candidates: [{ id: expect.any(String), tier: "tier-1" }],
 			}) });
+		});
+
+		it.each<{ unsupportedReason: "javascript-required" | "judged-unreadable"; reads: string; evaluationHtml: string }>([
+			{ unsupportedReason: "judged-unreadable", reads: "the article the reader would be served", evaluationHtml: finalizedArticle.html },
+			{ unsupportedReason: "javascript-required", reads: "the whole rendered page", evaluationHtml: RENDERED_HTML },
+		])("gives the judge $reads when a $unsupportedReason page carries a candidate", async ({ unsupportedReason, evaluationHtml }) => {
+			const putTierSource = jest.fn().mockResolvedValue(undefined);
+			const handler = createHandler({ putTierSource });
+
+			await run(handler, { url: URL, unsupportedReason, candidates: wrapperRefs });
+
+			expect(putTierSource).toHaveBeenCalledTimes(1);
+			expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({ html: finalizedArticle.html, evaluationHtml }));
 		});
 
 		it("commits a readable direct render on a blocked deferral without spending the render budget", async () => {
@@ -2155,6 +2168,7 @@ describe("a blocked Reddit recrawl reaching content selection", () => {
 			runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => now }), logger: noopLogger, now: () => now }),
 			writeCanonicalContent, putTierSource, recordCrawlVersion: async () => {}, loadArticle: store.load, readCanonicalContent: async () => undefined,
 			transitionAndPersist, resolveOriginalUrl: async () => postUrl, verifyWrapperSource: async () => undefined,
+			publishRenderCrawlCommand: async () => { throw new Error("these cases must never hand a save to the render tier"); },
 			fetchYouTubeVideoCard: async () => undefined, fetchRedditPostCard: initFetchRedditPostCard({ fetch: fetchOembed, logError: jest.fn() }),
 			now: () => now, logger: { ...noopLogger, info }, deepseekCallFailedLog: noopLogger,
 		});

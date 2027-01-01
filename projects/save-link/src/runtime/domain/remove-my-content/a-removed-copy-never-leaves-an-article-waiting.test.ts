@@ -190,6 +190,7 @@ function selectionDependencies(world: World, params: { sources: readonly Verifie
 		transitionAndPersist: world.transitionAndPersist,
 		resolveOriginalUrl: async () => URL_SAVED,
 		verifyWrapperSource: async ({ sourceUrl }) => ({ originalUrl: URL_SAVED, sourceUrl }),
+		publishRenderCrawlCommand: async () => { throw new Error("these cases must never hand a save to the render tier"); },
 		fetchRedditPostCard: async () => undefined,
 		fetchYouTubeVideoCard: async () => undefined,
 		putTierSource: async ({ metadata }) => metadata,
