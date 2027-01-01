@@ -9,6 +9,7 @@ import {
 } from "@packages/storage-client";
 import type { ReadlistFitOverride } from "@packages/provider-contracts/article-store";
 import { initDynamoDbReadlistFitOverrides } from "./dynamodb-readlist-fit-overrides";
+import { canonicalRemovalKey } from "./user-readlist-partition";
 
 type Captured = { name: string; input: Record<string, unknown> };
 
@@ -261,15 +262,17 @@ describe("deleteReadlistArticleByUrl", () => {
 		const url = `https://link.mail.beehiiv.com/ss/c/u001.${"x".repeat(1400)}`;
 		const key = bookmarkKey(USER, url);
 		const row = { Item: { bookmark: { submittedUrl: url, attemptId: "attempt", status: "pending" } } };
-		const store = initStore([row, {}, row, {}], commands);
+		const store = initStore([row, {}, row, {}, row, {}], commands);
 		expect(await store.deleteReadlistArticleByUrl({ userId: USER, readlist: WORK, url })).toBe(true);
 		expect(commands[1].input.Key).toEqual({ userId: USER, url: key });
-		expect(commands[3].input.Key).toEqual({ userId: `${USER}#queue/work`, url: key });
+		expect(commands[2].input.Key).toEqual({ userId: `${USER}#queue/work`, url: key });
+		expect(commands[3].input.Key).toEqual(canonicalRemovalKey(`${USER}#queue/work`, key));
+		expect(commands[5].input.Key).toEqual({ userId: `${USER}#queue/work`, url: key });
 	});
 
-	it("records the removal marker on the All row before deleting the saved row in the readlist's partition", async () => {
+	it("records the removal marker on the All row and the readlist's own before deleting the saved row in the readlist's partition", async () => {
 		const commands: Captured[] = [];
-		const store = initStore([{}, {}], commands);
+		const store = initStore([{}, {}, {}], commands);
 
 		const deleted = await store.deleteReadlistArticleByUrl({
 			userId: USER,
@@ -280,16 +283,18 @@ describe("deleteReadlistArticleByUrl", () => {
 		assert.equal(deleted, true);
 		assert.deepEqual(
 			commands.map((command) => command.name),
-			["UpdateCommand", "DeleteCommand"],
+			["UpdateCommand", "UpdateCommand", "DeleteCommand"],
 		);
 		assert.deepEqual(commands[0]?.input.Key, { userId: USER, url: "example.com/post" });
 		assert.deepEqual(commands[0]?.input.ExpressionAttributeNames, { "#removedAt": "readlistRemovedAt#work" });
-		assert.deepEqual(commands[1]?.input.Key, { userId: `${USER}#queue/work`, url: "example.com/post" });
-		assert.equal(commands[1]?.input.ConditionExpression, "attribute_exists(savedAt)");
+		assert.deepEqual(commands[1]?.input.Key, canonicalRemovalKey(`${USER}#queue/work`, "example.com/post"));
+		assert.deepEqual(commands[2]?.input.Key, { userId: `${USER}#queue/work`, url: "example.com/post" });
+		assert.equal(commands[2]?.input.ConditionExpression, "attribute_exists(savedAt)");
 	});
 
 	it("answers false when the readlist no longer holds the article", async () => {
 		const store = initStore([
+			{},
 			{},
 			() => {
 				throw conditionalCheckFailed();
@@ -304,6 +309,7 @@ describe("deleteReadlistArticleByUrl", () => {
 
 	it("passes on any other failure", async () => {
 		const store = initStore([
+			{},
 			{},
 			() => {
 				throw new Error("throttled");

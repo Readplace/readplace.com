@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
 import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
-import { readerTranslator } from "@packages/translations/reader-locale";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { IconName } from "@packages/ui-icons";
 import {
@@ -56,8 +56,9 @@ import {
 import { NO_ADD_LINK, renderReadlistAddLink, renderReadlistSaveFeedback } from "./readlist-add-link.component";
 import { READER_PAGE_SCRIPTS, renderReaderSkeleton } from "./reader-skeleton/reader-skeleton.component";
 import type { ReadlistRailViewModel } from "./readlist-rail";
-import { DEFAULT_READLIST } from "@packages/domain/readlist";
+import { DEFAULT_READLIST, UNREAD_CHECK_RULE, type UnreadCheckView } from "@packages/domain/readlist";
 import type { TextSize } from "@packages/domain/user";
+import { READLIST_SMART_UNREAD_SECTION_ID, readlistSmartUnreadPath } from "./readlist-smart-unread.component";
 import { type TabId, tabLabel, tabQuery } from "./readlist.tabs";
 import {
 	type ReadlistDiscovery,
@@ -141,6 +142,7 @@ export interface ReadlistPageOptions {
 	onboarding: ReadlistOnboarding;
 	keepOffer: KeepOfferEligibility;
 	purpose: string | undefined;
+	unreadCheck: UnreadCheckView | undefined;
 	query: Record<string, unknown>;
 	minutesHtml: string;
 	textSize: TextSize | undefined;
@@ -241,6 +243,49 @@ function customReadlistEmpty(): EmptyCopy {
 	return {
 		title: t("readlistEmpty.customReadlist.title"),
 		text: t("readlistEmpty.customReadlist.text", { all: DEFAULT_READLIST.label }),
+	};
+}
+
+function smartReadlistEmpty(input: {
+	unreadCheck: UnreadCheckView;
+	checkUnreadUrl: string;
+	unreadProgressUrl: string;
+	preferences: EmptyAction;
+}): EmptyState {
+	const { unreadCheck: view } = input;
+	const title = t("readlistEmpty.customReadlist.title");
+	if (view.kind === "running") {
+		return {
+			title,
+			text: t("readlistEmpty.smartReadlist.running"),
+			...PLAIN_COPY,
+			actions: [
+				navigateAction({
+					key: "see-progress",
+					href: input.unreadProgressUrl,
+					label: t("readlistEmpty.smartReadlist.seeProgress"),
+				}),
+			],
+		};
+	}
+	if (view.kind === "done" || view.kind === "busy" || view.limitResetsAt !== undefined) {
+		return { title, text: t("readlistEmpty.smartReadlist.fills"), ...PLAIN_COPY, actions: [input.preferences] };
+	}
+	const checkUnread: EmptyAction = {
+		key: "check-unread",
+		method: "POST",
+		action: input.checkUnreadUrl,
+		fields: [],
+		label: t("readlistSmart.unread.button"),
+		beta: false,
+	};
+	return {
+		title,
+		text: t("readlistEmpty.smartReadlist.offer", {
+			limit: new Intl.NumberFormat(currentReaderLocale()).format(UNREAD_CHECK_RULE.limit),
+		}),
+		...PLAIN_COPY,
+		actions: [checkUnread],
 	};
 }
 
@@ -371,6 +416,9 @@ function emptyState(input: {
 	isDefaultReadlist: boolean;
 	clearDiscoveryUrl: string;
 	preferencesUrl: string;
+	unreadCheck: UnreadCheckView | undefined;
+	checkUnreadUrl: string;
+	unreadProgressUrl: string;
 	client: DeviceClient;
 	managedScope: ManagedScope | undefined;
 }): EmptyState {
@@ -378,20 +426,21 @@ function emptyState(input: {
 		return managedScopeEmpty({ tab: input.tab, discovery: input.discovery, scope: input.managedScope });
 	}
 	if (!input.readlistHoldsArticles) {
-		return input.isDefaultReadlist
-			? nothingSaved(input.client)
-			: {
-					...customReadlistEmpty(),
-					...PLAIN_COPY,
-					actions: [
-						navigateAction({
-							key: "preferences",
-							href: input.preferencesUrl,
-							label: t("readlistEmpty.setPreferences"),
-							beta: true,
-						}),
-					],
-				};
+		if (input.isDefaultReadlist) return nothingSaved(input.client);
+		const preferences = navigateAction({
+			key: "preferences",
+			href: input.preferencesUrl,
+			label: t("readlistEmpty.setPreferences"),
+			beta: true,
+		});
+		return input.unreadCheck === undefined
+			? { ...customReadlistEmpty(), ...PLAIN_COPY, actions: [preferences] }
+			: smartReadlistEmpty({
+					unreadCheck: input.unreadCheck,
+					checkUnreadUrl: input.checkUnreadUrl,
+					unreadProgressUrl: input.unreadProgressUrl,
+					preferences,
+				});
 	}
 	if (input.tabHoldsRows && input.discovery !== undefined) {
 		return noMatches({ tab: input.tab, discovery: input.discovery, clearDiscoveryUrl: input.clearDiscoveryUrl });
@@ -539,6 +588,15 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 				? `${readlistPreferencesPath(filters.readlist)}#${READLIST_SMART_SECTION_ID}`
 				: readlistPreferencesPath(filters.readlist),
 			{ source: "queue-empty", content: "preferences" },
+		),
+		unreadCheck: options.unreadCheck,
+		checkUnreadUrl: withInternalTracking(readlistSmartUnreadPath(filters.readlist), {
+			source: "queue-empty",
+			content: "smart-check-unread",
+		}),
+		unreadProgressUrl: withInternalTracking(
+			`${readlistPreferencesPath(filters.readlist)}#${READLIST_SMART_UNREAD_SECTION_ID}`,
+			{ source: "queue-empty", content: "smart-check-progress" },
 		),
 		client,
 		managedScope: managedSource === undefined ? undefined : {

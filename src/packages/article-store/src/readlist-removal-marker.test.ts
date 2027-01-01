@@ -3,6 +3,7 @@ import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { ConditionalCheckFailedException, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { initFindReadlistRemoval, initRecordReadlistRemoval, readlistRemovedAtAttribute } from "./readlist-removal-marker";
+import { canonicalRemovalKey } from "./user-readlist-partition";
 
 type Captured = { name: string; input: Record<string, unknown> };
 
@@ -21,12 +22,29 @@ function fakeClient(respond: () => Record<string, unknown>, commands: Captured[]
 
 const USER = UserIdSchema.parse("user-a");
 const WORK = ReadlistSlugSchema.parse("work");
+const READLIST_MARKER = canonicalRemovalKey("user-a#queue/work", "example.com/post");
 
-function record(respond: () => Record<string, unknown>, commands: Captured[] = []) {
+function conditionFailed(): never {
+	throw new ConditionalCheckFailedException({ message: "conditional", $metadata: {} });
+}
+
+function answers(...responses: (() => Record<string, unknown>)[]): () => Record<string, unknown> {
+	return () => {
+		const respond = responses.shift();
+		assert(respond, "every command has an answer");
+		return respond();
+	};
+}
+
+function record(
+	respond: () => Record<string, unknown>,
+	commands: Captured[] = [],
+	now = () => new Date("2026-11-03T10:00:00.750Z"),
+) {
 	return initRecordReadlistRemoval({
 		client: fakeClient(respond, commands),
 		userArticlesTableName: "user-articles",
-		now: () => new Date("2026-11-03T10:00:00.750Z"),
+		now,
 	})({ userId: USER, readlist: WORK, url: "https://example.com/post" });
 }
 
@@ -37,7 +55,7 @@ describe("readlistRemovedAtAttribute", () => {
 });
 
 describe("initRecordReadlistRemoval", () => {
-	it("sets the slug's marker on the All row as a whole-second instant, only while the All row exists", async () => {
+	it("sets the slug's marker on the All row, only while that row exists, and the readlist's own marker to the millisecond", async () => {
 		const commands: Captured[] = [];
 
 		await record(() => ({}), commands);
@@ -54,22 +72,54 @@ describe("initRecordReadlistRemoval", () => {
 					ExpressionAttributeValues: { ":removedAt": "2026-11-03T10:00:00Z" },
 				},
 			},
+			{
+				name: "UpdateCommand",
+				input: {
+					TableName: "user-articles",
+					Key: READLIST_MARKER,
+					UpdateExpression: "SET removedAt = :removedAt",
+					ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :removedAt",
+					ExpressionAttributeValues: { ":removedAt": "2026-11-03T10:00:00.750Z" },
+				},
+			},
 		]);
 	});
 
-	it("does nothing when the All row is gone", async () => {
-		await record(() => {
-			throw new ConditionalCheckFailedException({ message: "conditional", $metadata: {} });
-		});
+	it("gives both markers one reading of the clock", async () => {
+		const commands: Captured[] = [];
+		const times = ["2026-11-03T10:00:00.750Z", "2026-11-03T10:00:09.000Z"];
+
+		await record(() => ({}), commands, () => new Date(times.shift() ?? ""));
+
+		assert.deepEqual(
+			commands.map(({ input }) => input.ExpressionAttributeValues),
+			[{ ":removedAt": "2026-11-03T10:00:00Z" }, { ":removedAt": "2026-11-03T10:00:00.750Z" }],
+		);
 	});
 
-	it("passes on any other failure", async () => {
-		await assert.rejects(
-			record(() => {
-				throw new Error("throttled");
-			}),
-			/throttled/,
-		);
+	it("writes the readlist's own marker when the All row is gone", async () => {
+		const commands: Captured[] = [];
+
+		await record(answers(conditionFailed, () => ({})), commands);
+
+		assert.deepEqual(commands[1]?.input.Key, READLIST_MARKER);
+	});
+
+	it("lets a later removal already on the readlist's own marker stand", async () => {
+		const commands: Captured[] = [];
+
+		await record(answers(() => ({}), conditionFailed), commands);
+
+		assert.equal(commands.length, 2);
+	});
+
+	it("passes on any other failure of either marker", async () => {
+		const throttled = () => {
+			throw new Error("throttled");
+		};
+
+		await assert.rejects(record(answers(throttled)), /throttled/);
+		await assert.rejects(record(answers(() => ({}), throttled)), /throttled/);
 	});
 });
 

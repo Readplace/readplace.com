@@ -29,6 +29,9 @@ async function settle(page: Page): Promise<void> {
 	await page.locator("[data-test-nav-user-name]").evaluateAll((names) => {
 		for (const name of names) name.textContent = "Reader";
 	});
+	await page.locator(".footer__copyright").evaluateAll((lines) => {
+		for (const line of lines) line.innerHTML = line.innerHTML.replace(/\d{4}/, "2026");
+	});
 	await page.mouse.move(0, 0);
 }
 

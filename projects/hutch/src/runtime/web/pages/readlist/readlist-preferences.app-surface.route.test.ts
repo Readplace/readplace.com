@@ -291,6 +291,32 @@ describe("Preferences writes in the apps", () => {
 		expect(surfaceOfUrl(response.headers.location)).toEqual(["ios", "app"]);
 	});
 
+	it("keeps the app marker on the unread check", async () => {
+		const { agent } = await signedIn();
+		const slug = await createReadlist(agent, "Work");
+		await agent.post(preferencesPath(slug)).type("form").send({ purpose: PURPOSE });
+		const path = `${preferencesPath(slug)}/smart/unread`;
+		const ready = parse((await agent.get(onSurface(preferencesPath(slug), IOS))).text);
+		const action = ready.querySelector('[data-test-form="smart-check-unread"]')?.getAttribute("action");
+		assert(action, "a ready check must offer its form");
+		expect(surfaceOfUrl(action)).toEqual(["ios", "app"]);
+
+		const pressed = await agent.post(action).type("form").send({});
+
+		expect([pressed.status, pressed.headers.location]).toEqual([303, `${preferencesPath(slug)}?${IOS}#readlist-smart-unread`]);
+		const running = parse((await agent.get(pressed.headers.location)).text).querySelector("#readlist-smart-unread");
+		assert(running, "the running check must render in the app");
+		expect(running.getAttribute("hx-get")).toBe(`${path}?${IOS}`);
+		const noscript = running.querySelector("noscript");
+		assert(noscript, "a running check must offer a refresh without scripts");
+		expect(surfaceOfUrl(parse(noscript.innerHTML).querySelector("a")?.getAttribute("href") ?? "")).toEqual(["ios", "app"]);
+		const polled = parse((await agent.get(`${path}?${IOS}`)).text).querySelector("#readlist-smart-unread");
+		expect(polled?.getAttribute("hx-get")).toBe(`${path}?${IOS}`);
+		await agent.post(`${preferencesPath(slug)}/smart/off`).type("form").send({});
+		const gone = await agent.get(`${path}?${IOS}`).set("HX-Request", "true");
+		expect(gone.headers["hx-redirect"]).toBe(`${preferencesPath(slug)}?${IOS}`);
+	});
+
 	it("sends a write to a readlist that no longer exists to the app's gone page", async () => {
 		const { agent } = await signedIn();
 

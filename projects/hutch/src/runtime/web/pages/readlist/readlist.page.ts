@@ -1,6 +1,8 @@
 import { bulkArticleRoutes } from "./bulk-articles.page";
 import assert from "node:assert";
+import { randomUUID } from "node:crypto";
 import type { ReaderArticleHashId } from "@packages/domain/article";
+import { UnreadCheckRunIdSchema } from "@packages/domain/readlist";
 import type { Request, Router } from "express";
 import express from "express";
 import { keepAppSurface } from "@packages/web-shell";
@@ -169,6 +171,11 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			listReadlistDefinitions: deps.listReadlistDefinitions,
 			setSmartReadlistRule: deps.setSmartReadlistRule,
 			turnOffSmartReadlistMatching: deps.turnOffSmartReadlistMatching,
+			startUnreadCheck: deps.startUnreadCheck,
+			stopUnreadCheck: deps.stopUnreadCheck,
+			findUnreadCheck: deps.findUnreadCheck,
+			publishCheckUnreadSaves: deps.publishCheckUnreadSaves,
+			newUnreadCheckRunId: () => UnreadCheckRunIdSchema.parse(randomUUID()),
 			listReadlistFitOverrides: deps.listReadlistFitOverrides,
 			deleteReadlistFitOverride: deps.deleteReadlistFitOverride,
 			listInboxAddresses: deps.listInboxAddresses,

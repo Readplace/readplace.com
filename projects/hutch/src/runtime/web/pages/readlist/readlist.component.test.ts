@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema, DEFAULT_READLIST, type ReadlistRef } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema, DEFAULT_READLIST, type ReadlistRef, type UnreadCheckView } from "@packages/domain/readlist";
 import { iconSvg } from "@packages/ui-icons";
 import { generateCspNonce } from "@packages/web-shell";
 import { JSDOM } from "jsdom";
@@ -111,6 +111,7 @@ function pageOptions(overrides: Partial<ReadlistPageOptions> = {}): ReadlistPage
 			completionUnearned: false,
 		},
 		purpose: undefined,
+		unreadCheck: undefined,
 		query: {},
 		minutesHtml: "",
 		textSize: undefined,
@@ -570,6 +571,97 @@ describe("ReadlistPage", () => {
 		assert(action, "the readlist preferences CTA must be offered");
 		const submission = emptyActionSubmission(action);
 		expect([submission.url.pathname, submission.url.hash]).toEqual(["/queue/queues/work/preferences", ""]);
+	});
+
+	describe("an empty Smart Readlist", () => {
+		const RESET = new Date("2026-12-26T00:00:00.000Z");
+		const NUMBERS = { total: 40, leftOut: 0, checked: 40, added: 0, unchecked: 0 };
+		const FILLS = "New saves that match this readlist’s purpose are added here.";
+		const OFFER =
+			"New saves that match this readlist’s purpose are added here. You can also check the unread articles you already saved, up to 1,000 a day.";
+		const RUNNING = "Readplace is checking your unread articles. The ones that match are added to this readlist.";
+
+		function smartDoc(unreadCheck: UnreadCheckView): Document {
+			return pageDoc(
+				{ filters: { ...DEFAULT_FILTERS, readlist: WORK.slug } },
+				{ readlistHoldsArticles: false, purpose: "Papers for the team offsite", unreadCheck },
+			);
+		}
+
+		function emptyCopy(doc: Document) {
+			return {
+				title: doc.querySelector(".readlist-empty__title")?.textContent,
+				text: doc.querySelector(".readlist-empty__text")?.textContent,
+				keys: emptyActionKeys(doc),
+			};
+		}
+
+		function onlyAction(doc: Document) {
+			const action = doc.querySelector("[data-test-empty-action]");
+			assert(action, "an empty Smart Readlist must offer one action");
+			const { method, url } = emptyActionSubmission(action);
+			return {
+				label: action.textContent?.trim(),
+				method,
+				path: url.pathname,
+				hash: url.hash,
+				source: url.searchParams.get("utm_source"),
+				content: url.searchParams.get("utm_content"),
+			};
+		}
+
+		it.each<{ state: string; view: UnreadCheckView }>([
+			{ state: "ready", view: { kind: "ready" } },
+			{ state: "stopped", view: { kind: "stopped", ...NUMBERS } },
+			{ state: "limit, once the next day has begun", view: { kind: "limit", ...NUMBERS } },
+		])("offers to check unread articles on an empty Smart Readlist: $state", ({ view }) => {
+			const doc = smartDoc(view);
+
+			expect(emptyCopy(doc)).toEqual({ title: "No articles in this readlist yet", text: OFFER, keys: ["check-unread"] });
+			expect(onlyAction(doc)).toEqual({
+				label: "Check unread articles",
+				method: "POST",
+				path: "/queue/queues/work/preferences/smart/unread",
+				hash: "",
+				source: "queue-empty",
+				content: "smart-check-unread",
+			});
+			expect(doc.querySelectorAll(".readlist-empty input")).toHaveLength(0);
+		});
+
+		it("links to the progress while the check runs", () => {
+			const doc = smartDoc({ kind: "running", ...NUMBERS });
+
+			expect(emptyCopy(doc)).toEqual({ title: "No articles in this readlist yet", text: RUNNING, keys: ["see-progress"] });
+			expect(onlyAction(doc)).toEqual({
+				label: "See progress",
+				method: "GET",
+				path: "/queue/queues/work/preferences",
+				hash: "#readlist-smart-unread",
+				source: "queue-empty",
+				content: "smart-check-progress",
+			});
+		});
+
+		it.each<{ state: string; view: UnreadCheckView }>([
+			{ state: "done", view: { kind: "done", ...NUMBERS } },
+			{ state: "busy", view: { kind: "busy" } },
+			{ state: "limit", view: { kind: "limit", ...NUMBERS, limitResetsAt: RESET } },
+			{ state: "ready with the limit used", view: { kind: "ready", limitResetsAt: RESET } },
+			{ state: "stopped with the limit used", view: { kind: "stopped", ...NUMBERS, limitResetsAt: RESET } },
+		])("says only how it fills when a press would start nothing: $state", ({ view }) => {
+			const doc = smartDoc(view);
+
+			expect(emptyCopy(doc)).toEqual({ title: "No articles in this readlist yet", text: FILLS, keys: ["preferences"] });
+			expect(doc.querySelector("[data-test-empty-action-beta]")?.textContent).toBe("Beta");
+			expect(onlyAction(doc)).toMatchObject({
+				method: "GET",
+				path: "/queue/queues/work/preferences",
+				hash: "",
+				source: "queue-empty",
+				content: "preferences",
+			});
+		});
 	});
 
 	it("marks no other empty-state action as Beta", () => {

@@ -12,7 +12,7 @@ import {
 	type ReaderSectionRequest,
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
-import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
+import { renderedLockFor, standingOf, type UpgradeStanding, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
@@ -98,6 +98,8 @@ import {
 	readlistsHoldingArticle,
 	readerReadlists,
 	DEFAULT_READLIST_SLUG,
+	type UnreadCheckView,
+	unreadCheckView,
 } from "@packages/domain/readlist";
 import {
 	type ReaderReadlistFiling,
@@ -871,6 +873,20 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		});
 	};
 
+	const emptyReadlistUnreadCheck = async (input: {
+		userId: UserId;
+		context: ReadlistContext;
+		readlistHoldsArticles: boolean;
+		standing: UpgradeStanding;
+	}): Promise<UnreadCheckView | undefined> => {
+		if (input.readlistHoldsArticles || input.standing !== "open") return undefined;
+		const readlist = input.context.activeReadlist.slug;
+		const filing = input.context.definitions.find((definition) => definition.slug === readlist)?.filing;
+		if (filing?.mode !== "smart") return undefined;
+		const check = await deps.findUnreadCheck({ userId: input.userId });
+		return unreadCheckView({ check, readlist, revision: filing.revision, now: deps.now() });
+	};
+
 	const renderReadlistListing = async (
 		req: Request,
 		res: Response,
@@ -962,7 +978,13 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		});
 		const onboarding = signals.onboarding;
 		const cspNonce = requireCspNonce(req);
-		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose };
+		const unreadCheck = await emptyReadlistUnreadCheck({
+			userId: input.userId,
+			context: input.context,
+			readlistHoldsArticles,
+			standing: standingOf({ gated: vm.paidFeaturesLocked, offer: upgradeOffer }),
+		});
+		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose, unreadCheck };
 		const libraryHoldsArticles = input.context.state.readlist !== HAND_PICKED_SCOPE || readlistHoldsArticles
 			|| await storeFor(DEFAULT_READLIST_SLUG).countArticlesByUser({ userId: input.userId, countLimit: 1 }) > 0;
 		const eligible = input.context.sourceEligibility?.slug === input.context.state.readlist

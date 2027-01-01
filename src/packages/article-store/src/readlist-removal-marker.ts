@@ -5,6 +5,7 @@ import type { UserId } from "@packages/domain/user";
 import type { FindReadlistRemoval } from "@packages/provider-contracts/article-store";
 import { type DynamoDBDocumentClient, defineDynamoTable, writeIfCondition } from "@packages/storage-client";
 import { z } from "zod";
+import { canonicalRemovalKey, readlistPartitionValue } from "./user-readlist-partition";
 
 export function readlistRemovedAtAttribute(readlist: ReadlistSlug): string {
 	return `readlistRemovedAt#${readlist}`;
@@ -18,20 +19,31 @@ export function initRecordReadlistRemoval(deps: {
 	now: () => Date;
 }): RecordReadlistRemoval {
 	const membershipForUrl = initMembershipForUrl(deps);
-	const allRows = defineDynamoTable({
+	const userArticles = defineDynamoTable({
 		client: deps.client,
 		tableName: deps.userArticlesTableName,
 		schema: z.object({ userId: z.string(), url: z.string() }),
 	});
 	return async ({ userId, readlist, url }) => {
+		const removedAt = deps.now();
 		const { key } = await membershipForUrl(userId, url);
 		await writeIfCondition(() =>
-			allRows.update({
+			userArticles.update({
 				Key: { userId, url: key },
 				UpdateExpression: "SET #removedAt = :removedAt",
 				ConditionExpression: "attribute_exists(savedAt)",
 				ExpressionAttributeNames: { "#removedAt": readlistRemovedAtAttribute(readlist) },
-				ExpressionAttributeValues: { ":removedAt": toEventInstant(deps.now()) },
+				ExpressionAttributeValues: { ":removedAt": toEventInstant(removedAt) },
+			}),
+		);
+		const partition = readlistPartitionValue({ userId, readlist });
+		const { key: copyKey } = await membershipForUrl(userId, url, partition);
+		await writeIfCondition(() =>
+			userArticles.update({
+				Key: canonicalRemovalKey(partition, copyKey),
+				UpdateExpression: "SET removedAt = :removedAt",
+				ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :removedAt",
+				ExpressionAttributeValues: { ":removedAt": removedAt.toISOString() },
 			}),
 		);
 	};

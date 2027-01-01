@@ -140,6 +140,19 @@ Newsletters is now an origin, like Bulk and Unknown, read from the reader's own 
 
 Do not read the inbox tables to answer a readlist filter or to prepare a bulk selection, do not add an email save path that skips the sender stamp, and do not backfill or restore the walk to recover the older saves without the owner's decision. A filter that one pass over the reader's rows cannot answer first writes what it needs onto the row at save time.
 
+### Only a press checks the articles a reader already saved
+
+A Smart Readlist files new saves only, so one made today opens empty beside everything the reader saved before it. On 2026-12-27 the owner asked for a way to run its purpose over those older saves. "Check unread articles", on the Preferences tab, does that: a worker asks the model about each unread save, newest first, and adds the ones that match.
+
+| Rule | Why | Where to find it |
+|---|---|---|
+| Only the reader's press starts a check. Creating a Smart Readlist, editing its purpose or ticking the toggle does not | It spends money on the model and changes a list the reader arranged | Grep the main app's non-test sources for `smart/unread` |
+| An added article keeps the date of its own save as the date it was asked for, never the time of the press | No date moves. Filing also refuses an article removed after that date, so the time of the press would bring back what the reader took out | Grep the save-link non-test sources for `sharedSavedAt: savedAt` |
+| Links a newsletter email saved are left out, and the result says how many | `filter-email-links` is their only judge, and reading links is the reader's choice for each newsletter | Grep the save-link sources for `kind: "newsletter-link"` |
+| One daily limit covers all of a reader's Smart Readlists. The page prints it from the same constant that enforces it | A second press, or a second readlist, must not buy a second allowance | Grep the domain package for `UNREAD_CHECK_RULE` |
+
+Do not start a check from anything but the reader's press, do not date what it adds by the press, do not send newsletter links through it, and do not write the limit as a number anywhere else.
+
 ### The Gmail credentials table lives only while its KMS key does
 
 The table that holds Gmail refresh tokens is encrypted under a customer-managed KMS key created beside it (grep the hutch infra for `hutch-gmail-credentials-key`), for CASA 4.1.3 and 6.7.1. AWS makes the table inaccessible when that key is disabled or scheduled for deletion, and archives it after seven days. Every connected mailbox then stops syncing, and a regular readlist's Preferences tab fails for every signed-in reader, because the web app reads this table there (a Smart Readlist's tab does not) whether or not the reader connected Gmail. Never disable the key, and never remove the key resource while the table's `SSEDescription` names it. To go back to the AWS-owned key, first deploy `serverSideEncryption: { enabled: false }` with the key kept, confirm `SSEDescription` is gone, and only then remove the key; do not `git revert` the commit that added the key, and never apply a preview that deletes the key and shows no change to the table.

@@ -464,6 +464,16 @@ describe("initMatchSmartReadlistsHandler", () => {
 		assert.deepEqual(harness.callFailedLines, []);
 		assert.equal(harness.logLines.some(([message]) => message === "[match-smart-readlists] record failed"), true);
 	});
+
+	it("logs the decision of a new save with its source", async () => {
+		const harness = makeHarness({});
+		await harness.save();
+		await harness.smartList({ slug: WORK, purpose: WORK_PURPOSE });
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decidedLines[0]?.source, "new-save");
+	});
 });
 
 describe("initMatchSmartReadlistsHandler accepted filing recovery", () => {

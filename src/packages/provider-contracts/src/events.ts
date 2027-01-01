@@ -1,6 +1,6 @@
 import type { PendingCapture, PersonalPickRequest, CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
 import type { LinkSweepId } from "@packages/domain/inbox";
-import type { ReadlistSlug } from "@packages/domain/readlist";
+import type { ReadlistSlug, UnreadCheckRunId } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import type { BillingPlan } from "./subscription-providers";
 
@@ -207,4 +207,10 @@ export type PublishResolveArticleOnView = (params: {
 	axes: "crawl-and-summary" | "summary";
 	surface: ResolveOnViewSurface;
 	userId: UserId | undefined;
+}) => Promise<void>;
+
+export type PublishCheckUnreadSaves = (params: {
+	userId: UserId;
+	runId: UnreadCheckRunId;
+	generation: number;
 }) => Promise<void>;

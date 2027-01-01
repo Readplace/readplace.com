@@ -7,7 +7,7 @@ import {
 	InboxAddressSchema,
 	InboxTokenSchema,
 } from "@packages/domain/inbox";
-import { ReadlistFitOverrideIdSchema, ReadlistSlugSchema, type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
+import { ReadlistFitOverrideIdSchema, ReadlistSlugSchema, type ReadlistSlug, DEFAULT_READLIST, type UnreadCheckView } from "@packages/domain/readlist";
 import type { ReadlistFitOverride } from "@packages/provider-contracts/article-store";
 import { UserIdSchema } from "@packages/domain/user";
 import { JSDOM } from "jsdom";
@@ -43,6 +43,7 @@ function page(overrides: {
 	subscriptionBanner?: SubscriptionBannerState;
 	query?: Record<string, unknown>;
 	smartView?: ReadlistSmartView;
+	unreadCheck?: UnreadCheckView;
 	gmailSenders?: ReadlistGmailSendersViewModel;
 }) {
 	return ReadlistPreferencesPage({
@@ -63,6 +64,7 @@ function page(overrides: {
 		smartView: overrides.smartView ?? "regular",
 		smartRestorable: false,
 		smartError: undefined,
+		unreadCheck: overrides.unreadCheck,
 		inboxes: "inboxes" in overrides ? overrides.inboxes : [],
 		choices: overrides.choices ?? [],
 		alert: overrides.alert,
@@ -414,6 +416,19 @@ describe("ReadlistPreferencesPage", () => {
 		expect(doc.querySelector("[data-test-readlist-purpose-text]")?.textContent).toBe("Shipping essays.");
 		expect(doc.querySelector("#readlist-preferences-wizard")).toBeTruthy();
 		expect(doc.querySelectorAll("[data-test-readlist-inboxes], [data-test-readlist-gmail-senders]")).toHaveLength(0);
+	});
+
+	it.each([
+		["first in the rule", false, ["Unread articles", "Sources"]],
+		["nowhere while the rule is paused", true, ["Smart matching is paused", "Sources"]],
+	] as const)("shows a Smart Readlist its unread check %s", (_case, paidFeaturesLocked, headings) => {
+		const doc = documentOf(
+			page({ purpose: "Shipping essays.", smartView: "smart", inboxes: undefined, unreadCheck: { kind: "ready" }, paidFeaturesLocked }).content.html,
+		);
+
+		const bodies = Array.from(doc.querySelectorAll("[data-test-smart-filing] > .readlist-smart__body"));
+		expect(bodies.map((body) => body.querySelector("h3")?.textContent)).toEqual(headings);
+		expect(bodies.map((body) => body.className)).toEqual(["readlist-smart__body", "readlist-smart__body readlist-smart__body--divided"]);
 	});
 
 	it("shows a regular readlist its Gmail senders", () => {

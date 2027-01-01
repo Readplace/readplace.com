@@ -18,6 +18,7 @@ export { initDynamoDbRelatedPassRequests } from "./dynamodb-related-pass-request
 export { initDynamoDbRemovedLinks } from "./dynamodb-removed-links";
 export { initDynamoDbHeldLinkIdentities } from "./dynamodb-held-link-identities";
 export { initDynamoDbSavedLinksJob } from "./dynamodb-saved-links-job";
+export { initDynamoDbUnreadCheck } from "./dynamodb-unread-check";
 export {
 	initCanonicalAliasStore,
 	type SetArticleDisplayUrl,

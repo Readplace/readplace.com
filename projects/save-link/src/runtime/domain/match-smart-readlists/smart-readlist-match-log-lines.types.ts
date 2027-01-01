@@ -3,6 +3,7 @@ import type { ReadlistFitEngine, ReadlistFitVerdict } from "@packages/readlist-f
 export type SmartReadlistMatchDecidedLine = {
 	level: "INFO";
 	event: "smart-readlist-match-decided";
+	source: "new-save" | "unread-check";
 	userId: string;
 	readlist: string;
 	storedKey: string;

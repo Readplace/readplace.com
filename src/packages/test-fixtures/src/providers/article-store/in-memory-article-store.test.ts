@@ -11,6 +11,7 @@ import {
 	ReadlistLimitReachedError,
 	type ReadlistSlug,
 	ReadlistSlugSchema,
+	UnreadCheckRunIdSchema,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
@@ -3703,6 +3704,44 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		});
 	});
 
+	it("refuses a smart filing only when a bulk removal from the readlist is later than its request, and writes nothing then", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const removedAt = new Date("2026-11-20T10:00:00.500Z");
+		await store.fileSmartReadlistMatch(filing({ requestedAt: ROW_SAVED_AT }));
+		assert(store.holdBulkArticle(USER_A, URL, removedAt, WORK));
+		const before = await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY });
+
+		const overtaken = filing({ requestedAt: new Date(removedAt.getTime() - 1) });
+		expect(await store.fileSmartReadlistMatch(overtaken)).toEqual({ outcome: "removed-after-request" });
+		expect(await store.findReadlistFiling({ userId: USER_A, readlist: WORK, url: URL })).toBeUndefined();
+		expect(await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY })).toEqual(before);
+
+		const asked = filing({ requestedAt: removedAt });
+		expect(await store.fileSmartReadlistMatch(asked)).toEqual({ outcome: "filed", filing: asked.filing });
+	});
+
+	it("answers from a copy a bulk removal gave back before it looks at the removal, unless the filing would move that copy", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const first = filing({ requestedAt: ROW_SAVED_AT });
+		await store.fileSmartReadlistMatch(first);
+		const undo = store.holdBulkArticle(USER_A, URL, new Date("2026-11-20T10:00:00.000Z"), WORK);
+		assert(undo?.());
+
+		expect(await store.fileSmartReadlistMatch(first)).toEqual({ outcome: "filed", filing: first.filing });
+		const later = filing({ requestedAt: ROW_SAVED_AT, rowSavedAt: new Date("2026-11-20T09:30:00.000Z") });
+		expect(await store.fileSmartReadlistMatch({ ...later, landsAs: { status: "read", readAt: ROW_SAVED_AT } })).toEqual({
+			outcome: "newer-row-won",
+		});
+		expect(await store.fileSmartReadlistMatch(later)).toEqual({ outcome: "removed-after-request" });
+		expect(await store.findReadlistFiling({ userId: USER_A, readlist: WORK, url: URL })).toEqual(
+			expect.objectContaining({ savedAt: ROW_SAVED_AT }),
+		);
+	});
+
 	it("answers a lost readlist-row race with the accepted filing of the same membership, and newer-row-won otherwise", async () => {
 		const store = await storeWithWork();
 		await store.setSmartReadlistRule(rule);
@@ -4150,5 +4189,182 @@ describe("initInMemoryArticleStore sender selection", () => {
 		expect(urlsOf(result)).toEqual([BY_PROVENANCE]);
 		expect(result.total).toBe(1);
 		expect(await store.countArticlesByUser(query)).toBe(1);
+	});
+});
+
+describe("initInMemoryArticleStore — unread check", () => {
+	it("deletes the unread check with the account", async () => {
+		const store = initInMemoryArticleStore();
+		const press = {
+			runId: UnreadCheckRunIdSchema.parse("run-1"),
+			readlist: ReadlistSlugSchema.parse("work"),
+			revision: 1,
+			pressedAt: new Date("2026-12-26T09:00:00.000Z"),
+		};
+		await store.startUnreadCheck({ ...press, userId: USER_A });
+		await store.startUnreadCheck({ ...press, userId: USER_B });
+
+		await store.deleteAllUserArticles(USER_A);
+
+		expect(await store.findUnreadCheck({ userId: USER_A })).toBeUndefined();
+		expect(await store.findUnreadCheck({ userId: USER_B })).toMatchObject(press);
+	});
+});
+
+describe("initInMemoryArticleStore unread saves", () => {
+	const at = (time: string) => new Date(`2026-12-20T${time}.000Z`);
+	const page = { userId: USER_A, readlist: WORK, savedAtOrBefore: at("12:00:00"), limit: 1 };
+
+	it("resumes unread saves after any row's cursor", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ url: "https://example.com/old", savedAt: at("08:00:00") }));
+		await store.saveArticle(makeArticleParams({ url: "https://example.com/a", savedAt: at("09:00:00") }));
+		await store.saveArticle(makeArticleParams({ url: "https://example.com/b", savedAt: at("09:00:00") }));
+
+		const first = await store.findUnreadSaves({ ...page, cursor: undefined });
+		const second = await store.findUnreadSaves({ ...page, cursor: first.nextCursor });
+		const third = await store.findUnreadSaves({ ...page, cursor: second.nextCursor });
+		const whole = await store.findUnreadSaves({ ...page, limit: 3, cursor: undefined });
+
+		assert.deepEqual(
+			[first, second, third].map(({ saves }) => saves.map(({ storedKey }) => storedKey)),
+			[["example.com/b"], ["example.com/a"], ["example.com/old"]],
+		);
+		assert.equal(third.nextCursor, undefined);
+		assert.equal(whole.nextCursor, undefined);
+		for (const [index, save] of whole.saves.entries()) {
+			const rest = await store.findUnreadSaves({ ...page, limit: 3, cursor: save.cursor });
+			assert.deepEqual(rest.saves, whole.saves.slice(index + 1));
+		}
+	});
+
+	it("lists only this reader's unread saves in All up to the cut-off, with their marks", async () => {
+		const store = await openReadlistsIn(initInMemoryArticleStore());
+		const { saved } = await store.saveArticle(makeArticleParams({ savedAt: at("09:00:00") }));
+		await store.saveArticle(makeArticleParams({ url: "https://example.com/late", savedAt: at("13:00:00") }));
+		await store.saveArticle(makeArticleParams({ userId: USER_B, savedAt: at("09:00:00") }));
+		const { saved: read } = await store.saveArticle(makeArticleParams({ url: "https://example.com/read", savedAt: at("09:00:00") }));
+		await store.updateArticleStatus(read.id, USER_A, "read");
+		const filing = {
+			revision: 2,
+			requestedAt: at("09:00:00"),
+			rowSavedAt: at("09:00:00"),
+			sharedSavedAt: at("09:00:00"),
+		};
+		await store.setSmartReadlistRule({ userId: USER_A, slug: WORK, purpose: "Work", effectiveAt: at("08:00:00") });
+		await store.setSmartReadlistRule({ userId: USER_A, slug: WORK, purpose: "Work now", effectiveAt: at("08:00:00") });
+		const filed = await store.fileSmartReadlistMatch({
+			userId: USER_A,
+			readlist: WORK,
+			url: URL,
+			provenance: { kind: "web" },
+			landsAs: { status: "unread" },
+			filing,
+		});
+		assert.equal(filed.outcome, "filed");
+		await store.recordSmartMatchRevision({ userId: USER_A, storedKey: "example.com/article", readlist: WORK, revision: 2 });
+		await store.deleteReadlistArticle({ id: saved.id, userId: USER_A, readlist: WORK });
+
+		const { saves } = await store.findUnreadSaves({ ...page, limit: 10, cursor: undefined });
+
+		assert.equal(saves.length, 1);
+		const [save] = saves;
+		assert(save?.removedAt);
+		assert.deepEqual(save, {
+			storedKey: "example.com/article",
+			savedAt: at("09:00:00"),
+			provenance: { kind: "web" },
+			revisions: new Map([[WORK, 2]]),
+			filings: new Map([[WORK, filing]]),
+			removedAt: save.removedAt,
+			cursor: { savedAt: "2026-12-20T09:00:00.000Z", url: "example.com/article" },
+		});
+		assert(save.removedAt > at("09:00:00"));
+	});
+
+	it("reads whether a readlist holds each save and when it was last taken out", async () => {
+		const store = await openReadlistsIn(initInMemoryArticleStore());
+		const held = "https://example.com/held";
+		const removed = "https://example.com/removed";
+		for (const url of [held, removed]) {
+			await store.saveArticle(makeArticleParams({ url, savedAt: at("09:00:00") }));
+			await store.assignSavedArticleToReadlist({ userId: USER_A, url, from: DEFAULT_READLIST_SLUG, readlist: WORK, savedAt: at("09:00:00") });
+		}
+		assert(store.holdBulkArticle(USER_A, removed, at("10:00:00"), WORK));
+
+		assert.deepEqual(
+			await store.findReadlistStandings({
+				userId: USER_A,
+				readlist: WORK,
+				storedKeys: ["example.com/held", "example.com/removed", "example.com/other"],
+			}),
+			new Map([
+				["example.com/held", { held: true, removedAt: undefined }],
+				["example.com/removed", { held: false, removedAt: at("10:00:00") }],
+				["example.com/other", { held: false, removedAt: undefined }],
+			]),
+		);
+	});
+
+	it("forgets a deleted readlist's removals, and keeps those of the reader's other readlists and of other readers", async () => {
+		const store = initInMemoryArticleStore();
+		const url = "https://example.com/held";
+		const storedKey = "example.com/held";
+		const removals = [
+			{ userId: USER_A, readlist: WORK },
+			{ userId: USER_A, readlist: LATER },
+			{ userId: USER_B, readlist: WORK },
+		];
+		for (const { userId, readlist } of removals) {
+			await store.createReadlistDefinition({ userId, slug: readlist, label: readlist, createdAt: at("08:00:00") });
+			await store.saveArticle(makeArticleParams({ userId, url, savedAt: at("09:00:00") }));
+			await store.assignSavedArticleToReadlist({ userId, url, from: DEFAULT_READLIST_SLUG, readlist, savedAt: at("09:00:00") });
+			assert(store.holdBulkArticle(userId, url, at("10:00:00"), readlist));
+		}
+
+		await store.deleteReadlistDefinition({ userId: USER_A, slug: WORK });
+
+		const removedAts = await Promise.all(removals.map(async (removal) =>
+			(await store.findReadlistStandings({ ...removal, storedKeys: [storedKey] })).get(storedKey)?.removedAt));
+		expect(removedAts).toEqual([undefined, at("10:00:00"), at("10:00:00")]);
+	});
+
+	it("records every one-article removal under the readlist, with or without the All row, and an older undo gives way to it", async () => {
+		const store = await openReadlistsIn(initInMemoryArticleStore());
+		const url = "https://example.com/held";
+		const storedKey = "example.com/held";
+		const id = ReaderArticleHashId.from(url);
+		const fileIt = () =>
+			store.assignSavedArticleToReadlist({ userId: USER_A, url, from: DEFAULT_READLIST_SLUG, readlist: WORK, savedAt: at("09:00:00") });
+		const removedAt = async () =>
+			(await store.findReadlistStandings({ userId: USER_A, readlist: WORK, storedKeys: [storedKey] })).get(storedKey)?.removedAt;
+		await store.saveArticle(makeArticleParams({ url, savedAt: at("09:00:00") }));
+		await fileIt();
+		const undoReadlist = store.holdBulkArticle(USER_A, url, at("10:00:00"), WORK);
+		await fileIt();
+
+		await store.deleteReadlistArticle({ id, userId: USER_A, readlist: WORK });
+
+		const first = await removedAt();
+		assert(first && first > at("10:00:00"));
+		expect(undoReadlist?.()).toBe(false);
+
+		await fileIt();
+		const undoAll = store.holdBulkArticle(USER_A, url, at("11:00:00"));
+		const beforeSecond = new Date();
+		await store.deleteReadlistArticleByUrl({ userId: USER_A, readlist: WORK, url });
+
+		const second = await removedAt();
+		assert(second && second >= beforeSecond);
+		expect(await store.findReadlistRemoval({ userId: USER_A, readlist: WORK, url })).toBeUndefined();
+		expect(undoAll?.()).toBe(true);
+
+		await fileIt();
+		const later = new Date(Date.now() + 60_000);
+		store.holdBulkArticle(USER_A, url, later, WORK);
+		await fileIt();
+		await store.deleteReadlistArticle({ id, userId: USER_A, readlist: WORK });
+
+		expect(await removedAt()).toEqual(later);
 	});
 });

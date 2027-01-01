@@ -103,6 +103,7 @@ import {
 	initInMemoryComputeRelatedPastReads,
 	initInMemoryComputeRelatedPasses,
 	initInMemoryRecrawlEmailIssueLinks,
+	initInMemoryCheckUnreadSaves,
 	initInMemoryResolveArticleOnView,
 	initInMemoryQueueEntryCreated,
 	initInMemoryLinkDequeued,
@@ -540,6 +541,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { publishSaveLinkRawPdfCommand } = initInMemorySaveLinkRawPdfCommand({ logger: consoleLogger });
 	const { publishExportUserDataCommand } = initInMemoryExportUserDataCommand({ logger: consoleLogger });
 	const { publishDeleteAccountCommand } = initInMemoryDeleteAccountCommand({ logger: consoleLogger });
+	const { publishCheckUnreadSaves } = initInMemoryCheckUnreadSaves({ logger: consoleLogger });
 	const { publishCancelSubscriptionCommand } = initInMemoryCancelSubscriptionCommand({ logger: consoleLogger });
 	const { publishSubmitLink } = initInMemorySubmitLink();
 	const { putPendingHtml } = initInMemoryPendingHtml();
@@ -712,6 +714,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		publishExportUserDataCommand,
 		publishDeleteAccountCommand,
 		publishCancelSubscriptionCommand,
+		publishCheckUnreadSaves,
 		putPendingHtml,
 		putPendingPdf,
 		createUploadSlot,

@@ -48,6 +48,9 @@ import type {
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
 	TurnOffSmartReadlistMatching,
+	FindUnreadCheck,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	ListUserSavesForUrl,
 	CountSmartReadlistArticles,
 	ListUserSavesForUrls,
@@ -70,7 +73,7 @@ import type { DeleteReadingPlace, FindReadingPlace, SaveReadingPlace } from "@pa
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { CreateReaderHighlight } from "../../shared/article-body/highlights/create-reader-highlight";
 import type { PublishRemoveMyContent } from "@packages/provider-contracts/events";
-import type { PublishSaveLinkRawPdfCommand, PublishSubmitLink } from "@packages/provider-contracts/events";
+import type { PublishSaveLinkRawPdfCommand, PublishSubmitLink, PublishCheckUnreadSaves } from "@packages/provider-contracts/events";
 import type { PutPendingPdf } from "@packages/provider-contracts/pending-pdf";
 import type {
 	CreateUploadSlot,
@@ -193,6 +196,9 @@ export interface ReadlistDependencies {
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	deleteReadlistDefinition: DeleteReadlistDefinition;
 	purgeReadlistFitOverrides: PurgeReadlistFitOverrides;
 	listReadlistFitOverrides: ListReadlistFitOverrides;
@@ -242,6 +248,7 @@ export interface ReadlistDependencies {
 	refreshArticleIfStale: RefreshIdentifiedArticleIfStale;
 	refreshArticleIfStaleStored: RefreshIdentifiedArticleIfStale;
 	publishSubmitLink: PublishSubmitLink;
+	publishCheckUnreadSaves: PublishCheckUnreadSaves;
 	allocateSavedAt: AllocateSavedAt;
 	allocateSavedAtSequence: AllocateSavedAtSequence;
 	findSavedUrls: FindSavedUrls;

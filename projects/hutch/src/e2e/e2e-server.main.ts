@@ -50,8 +50,11 @@ import {
 	DEFAULT_READLIST_SLUG,
 	type ReadlistSlug,
 	ReadlistSlugSchema,
+	UnreadCheckRunIdSchema,
+	UnreadCheckStateSchema,
 	generateReadlistSlug,
 	readlistFitOverrideHost,
+	unreadCheckDay,
 } from '@packages/domain/readlist'
 import {
 	GMAIL_METADATA_SCOPE,
@@ -596,6 +599,44 @@ server.post('/e2e/release-bulk-run', async (req, res) => {
 	heldBulkRuns.delete(user.userId)
 	await run()
 	res.status(204).end()
+})
+
+const SeedUnreadCheckBody = z.object({
+	userId: UserIdSchema,
+	slug: ReadlistSlugSchema,
+	state: UnreadCheckStateSchema,
+	total: z.number().int().nonnegative().optional(),
+	leftOut: z.number().int().nonnegative(),
+	checked: z.number().int().nonnegative(),
+	added: z.number().int().nonnegative(),
+	unchecked: z.number().int().nonnegative(),
+	checksUsed: z.number().int().nonnegative(),
+})
+
+server.post('/e2e/seed-unread-check', async (req, res) => {
+	const { userId, slug, ...step } = SeedUnreadCheckBody.parse(req.body)
+	const definitions = await fixture.articleStore.listReadlistDefinitions(userId)
+	const filing = definitions.find((definition) => definition.slug === slug)?.filing
+	assert(filing?.mode === 'smart', 'an unread check belongs to a Smart Readlist')
+	const runId = UnreadCheckRunIdSchema.parse(crypto.randomUUID())
+	const now = new Date()
+	const started = await fixture.articleStore.startUnreadCheck({
+		userId,
+		runId,
+		readlist: slug,
+		revision: filing.revision,
+		pressedAt: now,
+	})
+	assert.equal(started.outcome, 'started', 'a seeded unread check needs no other check running')
+	const recorded = await fixture.articleStore.recordUnreadCheckStep({
+		userId,
+		runId,
+		generation: 0,
+		at: now,
+		step: { ...step, checksDay: unreadCheckDay(now) },
+	})
+	assert.equal(recorded.outcome, 'recorded', 'a seeded unread check must hold the numbers it was given')
+	res.status(201).json({ ok: true })
 })
 
 const ExpireAccessTokensBody = z.object({

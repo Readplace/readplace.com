@@ -85,6 +85,7 @@ import { initInMemoryPastReads } from "./providers/related-articles/in-memory-pa
 import { initInMemoryRelatedPassRequests } from "./providers/related-articles/in-memory-related-pass-requests";
 import { initInMemoryComputeRelatedPastReads } from "./providers/events/in-memory-compute-related-past-reads";
 import { initInMemoryComputeRelatedPasses } from "./providers/events/in-memory-compute-related-passes";
+import { initInMemoryCheckUnreadSaves } from "./providers/events/in-memory-check-unread-saves";
 import { initInMemoryResolveArticleOnView } from "./providers/events/in-memory-resolve-article-on-view";
 import { initInMemoryRecrawlEmailIssueLinks } from "./providers/events/in-memory-recrawl-email-issue-links";
 import { initInMemoryClaimResolutionOnView } from "./providers/article-crawl/in-memory-resolution-on-view";
@@ -339,6 +340,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 	const summary = createFakeSummaryProvider({ findItemOwner: articleStoreMemory.findItemOwner });
 	const claimResolutionOnView = initInMemoryClaimResolutionOnView({ crawl: articleCrawl, summary, findItemOwner: articleStoreMemory.findItemOwner, now: () => new Date() });
 	const resolveArticleOnView = initInMemoryResolveArticleOnView({ logger: noopLogger });
+	const checkUnreadSaves = initInMemoryCheckUnreadSaves({ logger: noopLogger });
 	const recrawlEmailIssueLinks = initInMemoryRecrawlEmailIssueLinks({ logger: noopLogger });
 	const newsletterCatalog = initInMemoryNewsletterCatalog(undefined);
 	const email = initInMemoryEmail();
@@ -529,6 +531,12 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			unpinReadlistDefinition: articleStoreMemory.unpinReadlistDefinition,
 			setSmartReadlistRule: articleStoreMemory.setSmartReadlistRule,
 			turnOffSmartReadlistMatching: articleStoreMemory.turnOffSmartReadlistMatching,
+			startUnreadCheck: articleStoreMemory.startUnreadCheck,
+			recordUnreadCheckStep: articleStoreMemory.recordUnreadCheckStep,
+			stopUnreadCheck: articleStoreMemory.stopUnreadCheck,
+			findUnreadCheck: articleStoreMemory.findUnreadCheck,
+			findUnreadSaves: articleStoreMemory.findUnreadSaves,
+			findReadlistStandings: articleStoreMemory.findReadlistStandings,
 			findSmartMatchRevisions: articleStoreMemory.findSmartMatchRevisions,
 			recordSmartMatchRevision: articleStoreMemory.recordSmartMatchRevision,
 			getSummaryToggleState: articleStoreMemory.getSummaryToggleState,
@@ -596,6 +604,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 		publishedComputeRelatedPasses: computeRelatedPasses.publishedComputeRelatedPasses,
 		resolutionOnView: { claimResolutionOnView, ...resolveArticleOnView },
 		recrawlEmailIssueLinks,
+		checkUnreadSaves,
 		publishedComputeRelatedPastReads: computeRelatedPastReads.publishedComputeRelatedPastReads,
 		events: {
 			publishLinkSaved: createFakePublishLinkSaved(applyParseResult),

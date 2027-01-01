@@ -5,6 +5,7 @@ import type { AcceptedSmartFiling } from "@packages/provider-contracts/article-s
 import { type DynamoDBDocumentClient, TransactionCanceledException } from "@packages/storage-client";
 import { z } from "zod";
 import { initCompleteSmartReadlistFiling, initFileSmartReadlistMatch } from "./smart-readlist-filing";
+import { canonicalRemovalKey } from "./user-readlist-partition";
 
 type Captured = { name: string; input: Record<string, unknown> };
 type Responses = { TransactWriteCommand?: () => unknown; GetCommand?: (input: Record<string, unknown>) => unknown };
@@ -79,7 +80,7 @@ describe("initFileSmartReadlistMatch", () => {
 
 		assert.deepEqual(await fileMatch({}, commands), { outcome: "filed", filing: FILING });
 
-		const [rule, all, readlistRow] = itemsOf(commands);
+		const [rule, all, readlistRow, removal, ...others] = itemsOf(commands);
 		assert.deepEqual(rule?.ConditionCheck, {
 			TableName: "user-articles",
 			Key: { userId: USER, url: "readplace:queue-def/work" },
@@ -102,6 +103,13 @@ describe("initFileSmartReadlistMatch", () => {
 			":provenance": { kind: "web" },
 			":unread": "unread",
 		});
+		assert.deepEqual(removal?.ConditionCheck, {
+			TableName: "user-articles",
+			Key: canonicalRemovalKey(`${USER}#queue/work`, KEY),
+			ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :requestedAt",
+			ExpressionAttributeValues: { ":requestedAt": "2026-11-27T19:08:58.900Z" },
+		});
+		assert.deepEqual(others, []);
 		assert.deepEqual(
 			commands.map(({ name }) => name),
 			["TransactWriteCommand"],
@@ -119,6 +127,26 @@ describe("initFileSmartReadlistMatch", () => {
 
 		assert.deepEqual(await fileMatch({ ...failed, GetCommand: () => ({}) }), { outcome: "not-in-all" });
 		assert.deepEqual(await fileMatch({ ...failed, GetCommand: () => allRow() }), { outcome: "removed-after-request" });
+	});
+
+	it("answers removed-after-request when only the readlist's own removal refuses, even over a filing it had accepted", async () => {
+		assert.deepEqual(
+			await fileMatch({
+				TransactWriteCommand: cancelled(["None", "None", "None", "ConditionalCheckFailed"]),
+				GetCommand: () => allRow({ "smartFiling#work": STORED_FILING }),
+			}),
+			{ outcome: "removed-after-request" },
+		);
+	});
+
+	it("answers from the readlist row when the readlist's own removal refuses as well", async () => {
+		assert.deepEqual(
+			await fileMatch({
+				TransactWriteCommand: cancelled(["None", "None", "ConditionalCheckFailed", "ConditionalCheckFailed"]),
+				GetCommand: () => allRow({ "smartFiling#work": STORED_FILING }),
+			}),
+			{ outcome: "filed", filing: FILING },
+		);
 	});
 
 	it("answers a lost readlist-row race with the accepted filing of the same membership, read consistently", async () => {
