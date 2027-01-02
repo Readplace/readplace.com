@@ -4,7 +4,7 @@ Every automated email Readplace sends to customers: who gets it, exactly when, a
 
 Each example was produced by running the real sending code (the route, Lambda handler or sender function that calls `sendEmail`) with in-memory fakes and example inputs, using the production origins `https://readplace.com` and `https://static.readplace.com`. The capture records the exact message handed to the mail provider. The HTML files in [`html/`](html/) are those bodies, byte for byte. The screenshots are Chromium renders of the same HTML at 800px and 390px wide, with the brand font Inter installed. Mail clients without Inter fall back to the system fonts in the template's font stack.
 
-Each email's conditions were traced through the code with `path:line` citations, then checked against the code by two independent reviews. The inventory reflects the code as of 2026-10-13; sections 15 to 17, the connector welcome and the founder-note suppression reflect it as of 2026-11-04 and were traced but not put through the two reviews. Section 18 reflects it as of 2026-12-27, when no code yet queued the command that sends it, and was not put through them either. When an email's template, copy or trigger changes, update its section.
+Each email's conditions were traced through the code with `path:line` citations, then checked against the code by two independent reviews. The inventory reflects the code as of 2026-10-13; sections 15 to 17, the connector welcome and the founder-note suppression reflect it as of 2026-11-04 and were traced but not put through the two reviews. Section 18 reflects it as of 2026-12-27, when no code yet queued the command that sends it, and was not put through them either. The delivery-choice conditions in sections 9 and 11 were updated on 2027-01-01 without the two reviews. When an email's template, copy or trigger changes, update its section.
 
 ## How every email is delivered
 
@@ -30,9 +30,9 @@ Each email's conditions were traced through the code with `path:line` citations,
 | 6 | [Pre-charge reminder](#6-pre-charge-reminder) | `your Readplace membership starts on {chargeDate}` | 7 days before a trial subscriber's first charge, or 5 minutes after subscribing or reactivating when less than 7 days remain. | `readplace+charge_reminder@readplace.com` |
 | 7 | [Payment failed](#7-payment-failed) | `your Readplace payment didn't go through` | Within seconds of each failed renewal charge attempt that Stripe will retry, once per invoice and attempt (re-read from Stripe at send time); not on the final attempt and never during a trial. | `readplace+payment_failed@readplace.com` |
 | 8 | [Trial feedback request](#8-trial-feedback-request) | `your Readplace trial ended: here's what switched off` | About 3 days after a trial ends without a membership, normally 17 days and 1 hour after signup. | `readplace+trial_feedback@readplace.com` |
-| 9 | [Inbox saves paused](#9-inbox-saves-paused) | `links sent to your Readplace Inbox are waiting` | Immediately, the first time mail to a reader's Readplace inbox address brings article links (or, for a Gmail sender mapped in "issue" or "both" mode, any issue) while their account is on the free plan. Once per lapse. | `readplace+automation_saves_held@readplace.com` |
+| 9 | [Inbox saves paused](#9-inbox-saves-paused) | `emails sent to your Readplace Inbox are waiting` | Immediately, the first time mail to a reader's Readplace inbox address brings article links (or, for a custom email or Gmail sender set to save "issue" or "both", any issue) while their account is on the free plan. Once per lapse. | `readplace+automation_saves_held@readplace.com` |
 | 10 | [Readlist digest](#10-readlist-digest) | `Waiting in your readlist` | At most once every 7 days, for verified paying members (never founding members; trialists are checked, but a 14-day trial never holds a 30-day-old save), while saves at least 30 days old (unread, reader view and summary ready, never listed before) are waiting; checked every 6 hours. | none |
-| 11 | [First inbox email arrived](#11-first-inbox-email-arrived) | `Your first email landed in your Readplace Inbox` | Seconds after the first email with a saveable article link is sent directly to one of the reader's Readplace addresses while the reader can save (a free-plan reader gets Inbox saves paused instead, and this email waits for a later email after paid features return); mail routed from Gmail never sends it; once per account, ever. | `readplace+first_inbox_email@readplace.com` |
+| 11 | [First inbox email arrived](#11-first-inbox-email-arrived) | `Your first email landed in your Readplace Inbox` | Seconds after the first email that saves something (the issue itself, or an article link in it) is sent directly to one of the reader's Readplace addresses while the reader can save (a free-plan reader gets Inbox saves paused instead, and this email waits for a later email after paid features return); mail routed from Gmail never sends it; once per account, ever. | `readplace+first_inbox_email@readplace.com` |
 | 12 | [Gmail newsletter notice](#12-gmail-newsletter-notice) | `Choose readlists for {newsletterName}` | At the next 6-hourly check after an approved, unmapped newsletter mails a connected Gmail account or a seen sender becomes approved, once 7 days have passed since the reader's last notice email and the reader has a readlist besides All; at most 10 newsletters per email, those pending longest first, the rest in the next weekly email. | none |
 | 13 | [Data export ready](#13-data-export-ready) | `Your Readplace export is ready` | Seconds to minutes after a signed-in customer clicks Email me my data on /export; one email per click. | none |
 | 14 | [Hacker News starter email](#14-hacker-news-starter-email) | `Your Hacker News picks are ready` | Once per account, on a 6-hourly digest check after Readplace added ten Hacker News picks to an inactive reader's library, while at least one pick is still unread and 47.5h have passed since the reader's last digest. | none |
@@ -2087,8 +2087,8 @@ Trigger chain:
 3. Alternatively, a running Gmail history import ingests a historical message with origin "gmail-import" `projects/inbox/src/runtime/domain/inbox/ingest-gmail-import-handler.ts:151`
 4. Ingest stores the inbox email row as "received" and publishes EmailReceivedEvent `projects/inbox/src/runtime/domain/inbox/ingest-parsed-email.ts:97`
 5. The inbox-extract-email-links Lambda re-parses the email, extracts and triages its links, and resolves whether the reader has paid features from their subscription row `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:296`
-6. For Gmail mail whose sender is mapped in "issue" or "both" delivery mode (`src/packages/domain/src/gmail/gmail-delivery-mode.ts:16`), on the free plan it skips the issue save and calls publishSaveHeldNotice before looking at any link `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:406`
-7. Otherwise, for mail to the reader's own Readplace addresses or Gmail mail in "links" mode, at the first saveable pending link on the free plan it skips SubmitLinkCommand and calls publishSaveHeldNotice once for the email `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:451`
+6. For mail to a custom email, or from a Gmail sender, set to save "issue" or "both" (`src/packages/domain/src/inbox/custom-email-delivery.ts:8`), on the free plan it skips the issue save and calls publishSaveHeldNotice before looking at any link `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:486`
+7. Otherwise, for mail in "links" mode, at the first saveable pending link on the free plan it skips SubmitLinkCommand and calls publishSaveHeldNotice once for the email `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:451`
 8. publishSaveHeldNotice publishes SendTrialFeedbackEmailCommand {kind: "automation_saves_held", receivedAtMessageId, inboxAddress}, which EventBridge delivers to send-trial-feedback-email-q `projects/inbox/src/runtime/extract-email-links.main.ts:129`
 9. processAutomationSavesHeld re-checks access, the once-per-lapse marker and the login email, claims the marker, renders the email and sends it through Resend `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:248`
 
@@ -2101,8 +2101,8 @@ Sent only when:
 - The mail arrived live or through a Gmail history import, not a backfill replay, and is attributed to a real reader `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:294`
 - The email is new for the reader: the same sender and Message-ID has not already been ingested for them `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:314`
 - The email body is not empty after sanitising `projects/inbox/src/runtime/domain/inbox/ingest-parsed-email.ts:83`
-- Gmail mail from a sender mapped in "issue" or "both" delivery mode: no link condition applies; the notice is requested for the email itself `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:331`
-- Mail to the reader's own Readplace addresses, or Gmail mail in "links" mode: at least one link is not an action or unsubscribe link and was not judged non-article by the AI triage; if triage is unavailable, every such link counts `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
+- Mail to a custom email, or from a Gmail sender, set to save "issue" or "both": no link condition applies; the notice is requested for the email itself `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:486`
+- Mail in "links" mode: at least one link is not an action or unsubscribe link and was not judged non-article by the AI triage; if triage is unavailable, every such link counts `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
 - In that case, that link is also a saveable URL and its link row is still pending `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:421`
 - When the send Lambda runs, the reader is still on the free plan `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:239`
 - No notice has gone out in this lapse (automationSavesHeldEmailSentAt is unset) `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:201`
@@ -2125,7 +2125,7 @@ Not sent when:
 - A cancelled, superseded or re-selected Gmail import job ingests no new mail `projects/inbox/src/runtime/domain/inbox/ingest-gmail-import-handler.ts:117`
 - Oversize or unparseable mail is recorded as rejected or unparsed and never extracted `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:176`
 - A backfill replay never saves or notifies `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:50`
-- No link is held, for mail to a Readplace address or Gmail mail in "links" mode: every link is an action or unsubscribe link, judged non-article, unsaveable, or already terminal on a redelivery `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:407`
+- No link is held, for mail in "links" mode: every link is an action or unsubscribe link, judged non-article, unsaveable, or already terminal on a redelivery `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:407`
 
 **Timing:** Sent immediately with no configured delay: usually seconds to tens of seconds after the mail reaches the Readplace address, and up to about 2 minutes when the AI link triage needs both of its 60-second attempts. Retries add the queue visibility timeouts (receive 180s, extract 240s, send 60s), and for a Gmail history import it goes out when the import processes the message, which can be long after the mail first arrived.
 
@@ -2171,7 +2171,7 @@ Not sent when:
 | To | The reader's login email from the users table (findEmailByUserId), not their Readplace inbox address |
 | Bcc | `readplace+automation_saves_held@readplace.com` |
 | Reply-To | `fayner@readplace.com` |
-| Subject | links sent to your Readplace Inbox are waiting |
+| Subject | emails sent to your Readplace Inbox are waiting |
 | Headers | none |
 | Plain-text part | A plain-text version with the same six paragraphs, each link written out as a full URL. |
 | Idempotency key | none |
@@ -2187,7 +2187,7 @@ Content variants:
 
 #### `default` — A cancelled reader's first held newsletter (a TLDR issue to inbox-k7m2q9@read.place), run through the real extract and send handlers, showing the address in bold and the button deep-linking to the highlighted email in /inbox.
 
-Subject: **links sent to your Readplace Inbox are waiting** · To: `sam.reader@gmail.com`
+Subject: **emails sent to your Readplace Inbox are waiting** · To: `sam.reader@gmail.com`
 
 <details><summary>Example inputs</summary>
 
@@ -2249,7 +2249,7 @@ Exact HTML body: [`html/automation-saves-held--default.html`](html/automation-sa
 
 #### `no-inbox-address` — A hand-built command with no inboxAddress or receivedAtMessageId, which no current publisher sends, showing the opening without an address and the button linking to the plain /inbox list.
 
-Subject: **links sent to your Readplace Inbox are waiting** · To: `sam.reader@gmail.com`
+Subject: **emails sent to your Readplace Inbox are waiting** · To: `sam.reader@gmail.com`
 
 <details><summary>Example inputs</summary>
 
@@ -2683,7 +2683,7 @@ Trigger chain:
 2. receive-email resolves the recipient address, skips a message already ingested, and ingests the email as inbox mail; mail to the Gmail forwarding address or a gmail-mapped address is ingested as Gmail mail instead, which never triggers this email `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:322`
 3. Ingest writes a 'received' inbox row and publishes EmailReceivedEvent, which EventBridge routes to the extract-email-links Lambda `projects/inbox/src/runtime/domain/inbox/ingest-parsed-email.ts:97`
 4. extract-email-links re-parses the email, drops unsubscribe and action links and LLM-judged non-articles, and checks whether the reader has paid features `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:296`
-5. Right after the email's first SubmitLinkCommand to All it publishes SendFirstInboxEmailNoticeCommand once for that email, only when the email is routed as inbox mail `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:439`
+5. Once the issue save is dispatched, for a custom email set to save "issue" or "both" (`projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:651`), or right after the email's first SubmitLinkCommand to All, for one set to save "links" (`projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:582`), it publishes SendFirstInboxEmailNoticeCommand once for that email, with that choice as deliveryMode, only when the email is routed as inbox mail
 6. EventBridge routes the command to the send-first-inbox-email-notice-q SQS queue and Lambda `projects/hutch/src/infra/index.ts:1309`
 7. The handler re-checks paid features, looks up the login email, claims the once-only marker, renders the email and sends it through Resend behind the reserved-domain filter `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:101`
 
@@ -2694,9 +2694,10 @@ Sent only when:
 - The email body is not empty after sanitizing `projects/inbox/src/runtime/domain/inbox/ingest-parsed-email.ts:83`
 - The email arrived live (origin 'receive') at a Readplace address that is not the Gmail forwarding address or a gmail-mapped address, so it is routed as inbox mail; Gmail history imports are always routed as Gmail mail `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:268`
 - The reader has paid features when the links are extracted: an active trial, an active membership, a pending cancellation before its end date, or no membership row (founding member) `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:297`
-- At least one link is not an unsubscribe or action link and is not judged a non-article by the LLM triage; if the triage is unavailable, every link is kept `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
+- For a custom email set to save "links": at least one link is not an unsubscribe or action link and is not judged a non-article by the LLM triage; if the triage is unavailable, every link is kept `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
 - That link is a saveable URL `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:407`
-- The link's row is pending and its SubmitLinkCommand to All was just published, for the signup address, other addresses on All and aliases routed to a custom readlist alike `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:439`
+- The link's row is pending and its SubmitLinkCommand to All was just published, for addresses on All and aliases routed to a custom readlist alike `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:582`
+- For a custom email set to save "issue" or "both", no link condition applies: the issue save itself triggers it `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:651`
 - The reader still has paid features when the send Lambda runs `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:52`
 - The account has a login email on file `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:72`
 - This email has never been sent to the account (the once-only marker is unset) `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:82`
@@ -2712,11 +2713,11 @@ Not sent when:
 - Mail routed from Gmail never triggers it, even when its links are submitted to All: newsletters Gmail auto-forwards to the reader's Gmail forwarding address (or a gmail-mapped address) and every message from a Gmail history import `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:439`
 - Gmail's forwarding-confirmation email is consumed by setup and never ingested `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:225`
 - A message already ingested for the reader (same sender and Message-ID, for example a copy sent to two of their addresses) is skipped; when the copy ingested first came through Gmail, neither copy triggers it `projects/inbox/src/runtime/domain/inbox/receive-email-handler.ts:314`
-- An email whose links are all skipped (unsubscribe, action, LLM non-article, or unsaveable URLs) never triggers it `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
+- An email to a custom email set to save "links" whose links are all skipped (unsubscribe, action, LLM non-article, or unsaveable URLs) never triggers it `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:385`
 - Backfill replays (origin 'backfill') never trigger it; no code publishes that origin today `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:50`
 - A login email at example.com, example.net, example.org, or under .test, .example, .invalid or .localhost is dropped, after the marker is already set `projects/hutch/src/runtime/providers/email/skip-reserved-domain.ts:13`
 
-**Timing:** Event-driven with no configured delay: the inbox Lambda publishes the command right after it submits the email's first article link, and the send Lambda runs as soon as SQS delivers it, so the email normally arrives within seconds (unverified in production); the LLM link triage can add up to 2 attempts of 60s each, and retries add 240s (extraction) or 60s (send).
+**Timing:** Event-driven with no configured delay: the inbox Lambda publishes the command right after it submits the email's first article link, or the issue save when the custom email saves issues, and the send Lambda runs as soon as SQS delivers it, so the email normally arrives within seconds (unverified in production); the LLM link triage can add up to 2 attempts of 60s each, and retries add 240s (extraction) or 60s (send).
 
 **If sending fails:** Any thrown error fails the SQS record, which retries after 60s and moves to send-first-inbox-email-notice-dlq (with an email alarm) after 3 receives. The marker is claimed before Resend is called, so after a Resend failure the retry finds the marker and skips: the email is lost without ever reaching the DLQ.
 
@@ -2740,7 +2741,8 @@ Not sent when:
 > - Silent loss: the once-only marker is claimed before Resend is called, so a Resend failure (4xx or 5xx) is retried into a skip and the reader never gets the email, with nothing in the DLQ; the colocated test checks only the first attempt (`projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.test.ts:207`) `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:81`
 > - A reader whose mail all reaches Readplace through Gmail (auto-forwarding or history imports) never gets this email, even though those links are saved to All `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:439`
 > - Gmail mail sets no marker, so a reader whose Gmail newsletters have been landing in their inbox for weeks is still told 'The first email to your custom email {address} just came through' the first time mail reaches a Readplace address directly `projects/hutch/src/runtime/web/auth/inbox-first-arrival-email.ts:19`
-> - The LLM triage fails open, so during a DeepSeek outage a non-article email (a receipt or notification) can trigger this once-ever onboarding email `projects/inbox/src/runtime/domain/inbox/triage-email-links.ts:133`
+> - A custom email set to save "issue" or "both" saves every email sent to it, so a newsletter's own confirmation email can trigger this once-ever onboarding email `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:651`
+> - The LLM triage fails open, so during a DeepSeek outage a non-article email (a receipt or notification) can trigger it for a custom email set to save "links" `projects/inbox/src/runtime/domain/inbox/triage-email-links.ts:133`
 > - No unsubscribe or preference check and no List-Unsubscribe header; it is sent as a one-time transactional notice `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:101`
 > - The internal BCC copy carries the reader's Readplace inbox address, which anyone can use to send mail into their inbox `projects/hutch/src/runtime/send-first-inbox-email-notice/send-first-inbox-email-notice-handler.ts:104`
 > - The HTML <title> repeats the subject as a literal instead of using the subject constant, so the two can drift `projects/hutch/src/runtime/web/auth/inbox-first-arrival-email.template.html:6`
@@ -2763,8 +2765,10 @@ Content variants:
 
 | Variant | Shown when |
 |---|---|
-| default | Live email to the signup address inbox-<token>@read.place, or any address left on All. There is one template with no conditional copy: only the bold address and the button's highlight id change. The button links to https://readplace.com/inbox?highlight={receivedAtMessageId}&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox, and the highlight id here is {SES receipt time}#{Message-ID}. |
+| default | Live email to the signup address inbox-<token>@read.place, or any address left on All. The closing paragraph names what the custom email saves (`src/packages/translations/src/surfaces/hutch-emails/en-US.ts:183`); this example saves "links", as every custom email made before the choice existed does until its reader changes it. Otherwise only the bold address and the button's highlight id change. The button links to https://readplace.com/inbox?highlight={receivedAtMessageId}&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox, and the highlight id here is {SES receipt time}#{Message-ID}. |
 | custom-readlist-alias | Live email to a Readplace address the reader routed to a custom readlist, while they have paid features. Every saveable link is submitted to All first, and the email is sent right after the first submit, naming the custom address. |
+| saves-issue | The custom email saves "issue", where every new one starts, the signup address included. The closing paragraph says the issue itself is saved. |
+| saves-both | The custom email saves "both". The closing paragraph says the issue and the articles it links to are saved. |
 
 ### Example
 
@@ -2963,6 +2967,22 @@ Subject: **Your first email landed in your Readplace Inbox** · To: `sam.reader@
 
 Exact HTML body: [`html/inbox-first-arrival--custom-readlist-alias.html`](html/inbox-first-arrival--custom-readlist-alias.html)
 
+#### `saves-issue` — The same email to a custom email that saves the issue itself.
+
+Subject: **Your first email landed in your Readplace Inbox** · To: `sam.reader@gmail.com`
+
+<img src="screenshots/inbox-first-arrival--saves-issue--desktop.png" width="480" alt="First inbox email arrived, saves-issue, desktop">
+
+Exact HTML body: [`html/inbox-first-arrival--saves-issue.html`](html/inbox-first-arrival--saves-issue.html)
+
+#### `saves-both` — The same email to a custom email that saves both the issue and its articles.
+
+Subject: **Your first email landed in your Readplace Inbox** · To: `sam.reader@gmail.com`
+
+<img src="screenshots/inbox-first-arrival--saves-both--desktop.png" width="480" alt="First inbox email arrived, saves-both, desktop">
+
+Exact HTML body: [`html/inbox-first-arrival--saves-both.html`](html/inbox-first-arrival--saves-both.html)
+
 ### Source
 
 - `projects/hutch/src/runtime/web/auth/inbox-first-arrival-email.ts:35` — renderer: subject constant, copy, HTML and plain text
@@ -2971,7 +2991,7 @@ Exact HTML body: [`html/inbox-first-arrival--custom-readlist-alias.html`](html/i
 - `projects/hutch/src/runtime/send-first-inbox-email-notice.main.ts:40` — composition root: Resend wrapped by the reserved-domain filter
 - `projects/hutch/src/runtime/providers/email/resend-email.ts:9` — sender: Resend API call
 - `src/packages/onboarding-signals/src/dynamodb-onboarding-signals.ts:175` — once-only marker firstInboxEmailNoticeSentAt
-- `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:439` — publisher of SendFirstInboxEmailNoticeCommand
+- `projects/inbox/src/runtime/domain/inbox/extract-email-links-handler.ts:487` — publisher of SendFirstInboxEmailNoticeCommand
 - `projects/hutch/src/infra/index.ts:1280` — trigger infra: SQS queue, Lambda and EventBridge subscription
 
 ## 12. Gmail newsletter notice

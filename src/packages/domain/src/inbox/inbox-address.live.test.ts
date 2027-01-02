@@ -32,6 +32,7 @@ function makeEntry(
 		disabledAt: input.disabledAt,
 		purpose: input.purpose ?? DEFAULT_INBOX_ADDRESS_PURPOSE,
 		readlist: undefined,
+		deliveryMode: undefined,
 	};
 }
 

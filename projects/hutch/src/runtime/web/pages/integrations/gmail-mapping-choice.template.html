@@ -8,15 +8,7 @@
                 {{/each}}
                 <input type="hidden" name="readlist" value="default">
                 {{{readlistPickerHtml}}}
-                <fieldset class="gmail__delivery" data-test-gmail-delivery>
-                  <legend class="form-field__label gmail__delivery-legend">{{t "gmailMappingChoice.whatToSave"}}</legend>
-                  {{#each delivery.options}}
-                  <label class="gmail__delivery-option">
-                    <input id="gmail-delivery-{{value}}" class="gmail__delivery-radio" type="radio" name="delivery" value="{{value}}"{{#if checked}} checked{{/if}} data-gmail-delivery-option data-test-gmail-delivery-option="{{value}}">
-                    <span class="gmail__delivery-text"><span class="gmail__delivery-label">{{label}}</span><span class="gmail__delivery-description">{{description}}</span></span>
-                  </label>
-                  {{/each}}
-                </fieldset>
+                {{{deliveryChoiceHtml}}}
                 {{#if save.offerImport}}
                 <label class="gmail__import-option">
                   <input class="gmail__import-checkbox" type="checkbox" name="import" value="1"{{#if save.importChecked}} checked{{/if}}>

@@ -517,6 +517,7 @@ describe("initRewriteGmailFilter", () => {
 			domain: "read.place",
 			name: AliasNameSchema.parse("reading"),
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		const readersFilter = { id: "f-reader", query: "from:(boss@work.com)", forwardTo: saveByEmail.address };
 		gmail.store.set(readersFilter.id, readersFilter);

@@ -54,7 +54,7 @@ function entry(address: typeof ALL_ADDRESS, readlist: InboxAddressEntry["readlis
 	return {
 		address, userId: USER, name: AliasNameSchema.parse("gmail"),
 		token: InboxTokenSchema.parse(address.slice(6, 12)), createdAt: "2026-08-27T00:00:00.000Z",
-		disabledAt: undefined, purpose: "gmail-readlist", readlist,
+		disabledAt: undefined, purpose: "gmail-readlist", readlist, deliveryMode: undefined,
 	};
 }
 

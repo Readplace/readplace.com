@@ -82,6 +82,7 @@ export function initSendFirstInboxEmailNoticeHandler(
 				locale,
 				founderAvatarUrl: deps.founderAvatarUrl,
 				inboxAddress: detail.inboxAddress,
+				deliveryMode: detail.deliveryMode,
 				inboxUrl: trackedUrl({
 					appOrigin: deps.appOrigin,
 					path: buildInboxHighlightUrl({

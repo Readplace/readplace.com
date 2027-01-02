@@ -180,26 +180,29 @@ export const enUS = {
 			before: "The first email to your custom email ",
 			after: " just came through.",
 		},
-		paragraph:
-			"From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves the articles it links to into All, your main readlist, so you can read them later.",
+		paragraph: {
+			issue: "From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves the issue itself as an article in All, your main readlist, so you can read it later.",
+			links: "From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves the articles it links to into All, your main readlist, so you can read them later.",
+			both: "From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves both the issue itself and the articles it links to into All, your main readlist, so you can read them later.",
+		},
 		title: "Your first email landed in your Readplace Inbox",
 	},
 	automationSavesHeldEmail: {
-		title: "Links sent to your Readplace Inbox are waiting",
-		subject: "links sent to your Readplace Inbox are waiting",
+		title: "Emails sent to your Readplace Inbox are waiting",
+		subject: "emails sent to your Readplace Inbox are waiting",
 		openingBefore: {
 			withAddress: "An email to ",
 			noAddress: "An email",
 		},
 		openingAfter:
-			" just arrived in your Readplace Inbox, but the articles weren't saved to All — your account is on the free plan, and the Inbox saves automatically only on a paid plan.",
+			" just arrived in your Readplace Inbox, but nothing from it was saved to All — your account is on the free plan, and the Inbox saves automatically only on a paid plan.",
 		reassurancePrefix:
-			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once ",
+			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save the links yourself, and new emails go back to saving automatically, once ",
 		reassuranceLink: "you upgrade",
 		reassurancePlain:
-			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once you upgrade: {url}",
-		ctaLabel: "See the links waiting",
-		ctaPlain: "See the links waiting: {ctaUrl}",
+			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save the links yourself, and new emails go back to saving automatically, once you upgrade: {url}",
+		ctaLabel: "See what's waiting",
+		ctaPlain: "See what's waiting: {ctaUrl}",
 		optOut: {
 			before: "If you'd rather not continue, ",
 			link: "disable your custom emails",

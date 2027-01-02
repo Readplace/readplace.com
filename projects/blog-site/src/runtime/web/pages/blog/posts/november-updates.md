@@ -5,7 +5,7 @@ excerpt: "Android, highlights, Smart Readlists, book and audio uploads, Obsidian
 tldr: "Between 27 October and 3 December, Readplace shipped an Android app, highlights and notes that survive a publisher's edits, Smart Readlists that collect articles from your saves and newsletters, room for 15 readlists with 4 pinned, EPUB uploads, audio and video transcripts, an Obsidian plugin, and a free plan that keeps your account saving and reading after the trial."
 slug: "november-updates"
 date: "2026-12-03"
-lastModified: "2026-12-25"
+lastModified: "2027-01-02"
 author: "Fayner Brack"
 keywords: "readplace changelog, readplace updates, november 2026, readplace android app, highlights and notes, smart readlists, upload epub, audio transcript, obsidian plugin, free read-it-later app"
 tags: ["changelog"]
@@ -77,7 +77,7 @@ Upload an MP3, M4A or MP4 on the same page and Readplace turns it into a transcr
 Connect your Readplace account to Obsidian and your saved articles appear in your vault as Markdown notes.
 
 - The plugin syncs hourly while Obsidian is open, adding each article's text and its AI summary once it's ready.
-- Your highlights and reader notes come along at the end of each article's note. A new highlight doesn't update a note by itself, so run Refresh all notes to bring it in.
+- Your highlights and reader notes come along at the end of each article's note, and new ones arrive with the hourly sync unless you've edited the note.
 - The plugin is free on every plan. [Install it from Community plugins](https://community.obsidian.md/plugins/readplace).
 
 ![A saved article as a note inside an Obsidian vault](https://static.readplace.com/blog/november-updates/obsidian-note.webp)

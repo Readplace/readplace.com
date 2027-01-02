@@ -5,7 +5,7 @@ excerpt: "The AI leaves a highway teardown out of the Cities readlist, and the a
 tldr: "Each article link saved from a newsletter lands in All, and AI also files the links that fit a readlist's written purpose into that readlist. Readplace marks every call on the email page \"Fits\" or \"Not for\" with the readlist's name, plus a short reason unless the AI couldn't tell. 1 tap reverses it. A link the AI misjudges stays in All, and the newest 20 of those taps per readlist go to the AI as examples when it judges later issues."
 slug: "newsletter-articles-land-in-the-readlist-they-belong-to"
 date: "2026-11-05"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "sort newsletter articles automatically, ai newsletter filter, organize newsletter links by topic, read it later app for newsletters, save only relevant newsletter articles, readlist purpose, newsletter to readlist, readplace"
 ---
@@ -14,7 +14,7 @@ When a filter decides which articles get saved, a wrong call leaves nothing behi
 
 > **If the sorting can be wrong, sort after the save.**
 
-A readlist's purpose in Readplace gives the AI that smaller job. A reader writes what the readlist is for on its Preferences tab. The AI checks every newsletter sent to a custom email address, and every one from a Gmail sender set to save the articles each issue links to. Readplace saves every one of those articles in All, and AI also files the ones that fit the purpose into the readlist.
+A readlist's purpose in Readplace gives the AI that smaller job. A reader writes what the readlist is for on its Preferences tab. The AI checks every newsletter from a custom email address or a Gmail sender set to save the articles each issue links to. Readplace saves every one of those articles in All, and AI also files the ones that fit the purpose into the readlist.
 
 The purpose picks where else a saved link goes, and it can't take one out of All.
 

@@ -74,6 +74,37 @@ async function page(agent: TestAgent, path: string): Promise<Document> {
 	return parse(response.text);
 }
 
+async function shown(agent: TestAgent, path: string) {
+	const doc = await page(agent, path);
+	return {
+		rows: doc.querySelectorAll("[data-test-article-list] [data-test-article]").length,
+		controls: doc.querySelectorAll(ROW).length,
+		cards: doc.querySelectorAll(CARD).length,
+	};
+}
+
+async function seedTwoPagesAndThreeRead(harness: TestHarness): Promise<void> {
+	const userId = await readerId(harness);
+	await seed(
+		harness,
+		Array.from({ length: 23 }, (_, index) => ({
+			url: `https://example.com/tides-${index}`,
+			title: `Tides ${index}`,
+			minutes: 6,
+		})),
+	);
+	for (const index of [0, 1, 2]) {
+		const article = (await harness.articleStore.findArticlesByUser({ userId })).articles[index];
+		assert(article, "an article to mark read must be listed");
+		await harness.articleStore.updateArticleStatus(article.id, userId, "read");
+	}
+	await seed(harness, [
+		{ url: "https://example.com/tides-again-1", title: "Tides again 1", minutes: 6 },
+		{ url: "https://example.com/tides-again-2", title: "Tides again 2", minutes: 6 },
+		{ url: "https://example.com/tides-again-3", title: "Tides again 3", minutes: 6 },
+	]);
+}
+
 function element(root: ParentNode, selector: string): Element {
 	const found = root.querySelector(selector);
 	assert(found, `${selector} must be rendered`);
@@ -229,45 +260,37 @@ describe("GET /queue with minutes to spare", () => {
 		expect(other.querySelectorAll(CARD)).toHaveLength(0);
 	});
 
-	it("leaves the row out of a search, a filter, page 2, the Read tab and a list of two", async () => {
+	it("shows the row on the first page of a list of two pages", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedTwoPagesAndThreeRead(harness);
+
+		expect(await shown(agent, "/queue?queue=default&minutes=10")).toEqual({ rows: 20, controls: 1, cards: 1 });
+	});
+
+	it.each([
+		{ place: "a search", query: "q=tides", rows: 20 },
+		{ place: "a filter", query: "time=5-10", rows: 20 },
+		{ place: "page 2", query: "page=2", rows: 3 },
+		{ place: "the Read tab", query: "tab=done", rows: 3 },
+	])("leaves the row out of $place", async ({ query, rows }) => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedTwoPagesAndThreeRead(harness);
+
+		expect(await shown(agent, `/queue?queue=default&minutes=10&${query}`)).toEqual({ rows, controls: 0, cards: 0 });
+	});
+
+	it("leaves the row out of a list of two", async () => {
 		const harness = useApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
 		const pair = await createReadlist(agent, "Pair");
 		await seed(harness, [
-			...Array.from({ length: 23 }, (_, index) => ({
-				url: `https://example.com/tides-${index}`,
-				title: `Tides ${index}`,
-				minutes: 6,
-			})),
 			{ url: "https://example.com/first", title: "First", minutes: 5, readlist: pair },
 			{ url: "https://example.com/second", title: "Second", minutes: 6, readlist: pair },
 		]);
-		for (const index of [0, 1, 2]) {
-			const article = (await harness.articleStore.findArticlesByUser({ userId: await readerId(harness) })).articles[index];
-			assert(article, "an article to mark read must be listed");
-			await harness.articleStore.updateArticleStatus(article.id, await readerId(harness), "read");
-		}
-		await seed(harness, [
-			{ url: "https://example.com/tides-again-1", title: "Tides again 1", minutes: 6 },
-			{ url: "https://example.com/tides-again-2", title: "Tides again 2", minutes: 6 },
-			{ url: "https://example.com/tides-again-3", title: "Tides again 3", minutes: 6 },
-		]);
 
-		const shown = async (path: string) => {
-			const doc = await page(agent, path);
-			return {
-				rows: doc.querySelectorAll("[data-test-article-list] [data-test-article]").length,
-				controls: doc.querySelectorAll(ROW).length,
-				cards: doc.querySelectorAll(CARD).length,
-			};
-		};
-		expect(await shown("/queue?queue=default&minutes=10")).toEqual({ rows: 20, controls: 1, cards: 1 });
-
-		expect(await shown("/queue?queue=default&minutes=10&q=tides")).toEqual({ rows: 20, controls: 0, cards: 0 });
-		expect(await shown("/queue?queue=default&minutes=10&time=5-10")).toEqual({ rows: 20, controls: 0, cards: 0 });
-		expect(await shown("/queue?queue=default&minutes=10&page=2")).toEqual({ rows: 3, controls: 0, cards: 0 });
-		expect(await shown("/queue?queue=default&minutes=10&tab=done")).toEqual({ rows: 3, controls: 0, cards: 0 });
-		expect(await shown(`/queue?queue=${pair}&minutes=10`)).toEqual({ rows: 2, controls: 0, cards: 0 });
+		expect(await shown(agent, `/queue?queue=${pair}&minutes=10`)).toEqual({ rows: 2, controls: 0, cards: 0 });
 	});
 
 	it("keeps the row and drops the card when an article is marked read in a named readlist", async () => {

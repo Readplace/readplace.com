@@ -26,13 +26,12 @@
       {{#unless paidFeaturesLocked}}
       <form action="{{createAction}}" method="POST" class="inbox__create">
         <label class="form-field__label inbox__create-label" for="inbox-name">{{t "customEmails.page.create.label"}}</label>
-        <div class="inbox__create-row">
-          <input class="form-input inbox__name-input" id="inbox-name" name="name" type="text" value="{{submittedName}}" required maxlength="24" pattern="[A-Za-z0-9 -]+" placeholder="{{t "customEmails.page.create.placeholder"}}" autocomplete="off" aria-invalid="{{#if nameError}}true{{else}}false{{/if}}" {{#if nameError}}aria-describedby="inbox-name-error" autofocus {{/if}}data-test-inbox-name-input />
-          <button type="submit" class="btn btn--primary" data-test-inbox-create>{{t "customEmails.page.create.submit"}}</button>
-        </div>
+        <input class="form-input inbox__name-input" id="inbox-name" name="name" type="text" value="{{submittedName}}" required maxlength="24" pattern="[A-Za-z0-9 -]+" placeholder="{{t "customEmails.page.create.placeholder"}}" autocomplete="off" aria-invalid="{{#if nameError}}true{{else}}false{{/if}}" {{#if nameError}}aria-describedby="inbox-name-error" autofocus {{/if}}data-test-inbox-name-input />
         {{#each nameErrors}}
         <p class="form-field__error inbox__field-error" id="inbox-name-error" role="alert" data-test-inbox-field-error="{{key}}">{{message}}</p>
         {{/each}}
+        <div class="inbox__create-delivery">{{{createDeliveryChoiceHtml}}}</div>
+        <button type="submit" class="btn btn--primary" data-test-inbox-create>{{t "customEmails.page.create.submit"}}</button>
       </form>
       {{/unless}}
     </section>
@@ -52,10 +51,21 @@
               <span class="inbox__status inbox__status--enabled" data-test-inbox-status="enabled">{{t "customEmails.page.status.active"}}</span>
             </div>
             {{{this.copyableHtml}}}
-            <form action="{{../disableAction}}" method="POST" class="inbox__disable">
-              <input type="hidden" name="address" value="{{this.address}}" />
-              <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-disable aria-label="{{this.disableAriaLabel}}">{{t "customEmails.page.disable"}}</button>
-            </form>
+            {{#if this.delivery}}<p class="inbox__delivery" data-test-inbox-delivery="{{this.delivery.mode}}">{{this.delivery.label}}</p>{{/if}}
+            <div class="inbox__item-actions">
+              {{#with this.edit}}
+              <button type="button" class="btn btn--secondary btn--m inbox__edit-trigger" popovertarget="{{popoverId}}" onclick="document.getElementById('{{formId}}').reset()" aria-haspopup="dialog" aria-label="{{../editAriaLabel}}" data-test-inbox-edit>{{t "customEmails.page.edit.open"}}</button>
+              <details class="inbox__edit-fallback" data-test-inbox-edit-fallback>
+                <summary class="btn btn--secondary btn--m" aria-label="{{../editAriaLabel}}">{{t "customEmails.page.edit.open"}}</summary>
+                {{{fallbackFormHtml}}}
+              </details>
+              {{{popoverHtml}}}
+              {{/with}}
+              <form action="{{../disableAction}}" method="POST" class="inbox__disable">
+                <input type="hidden" name="address" value="{{this.address}}" />
+                <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-disable aria-label="{{this.disableAriaLabel}}">{{t "customEmails.page.disable"}}</button>
+              </form>
+            </div>
           </li>
           {{/each}}
         </ul>

@@ -43,6 +43,7 @@ import { readlistSortOptions } from "./readlist-sort";
 import { readlistTotalLabel } from "./readlist-tab-total.component";
 import { READLIST_PAGE_SIZE, readlistPageSizeForClient } from "./readlist-page-size";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
+import { loadHighlightsInContentVersion } from "./highlights-in-content-version";
 import { READLIST_ERROR_UNKNOWN_READLIST, collectStatusFlashParams, httpErrorMessageMapping, importFlashMapping, moveFlashMapping, saveFormRejectionMessage, saveableUrlErrorCodeMapping, skippedLinkReasonLabel, statusFlashMapping, } from "./readlist.error";
 import { HAND_PICKED_SCOPE, withHandPicked } from "./built-in-readlists";
 import { initRequireGmailConnectionAccess } from "../integrations/require-gmail-connection-access";
@@ -79,7 +80,7 @@ function readImportSkippedFlash(
 
 export function initReadlistListingRoutes(deps: Pick<
 		ReadlistDependencies,
-		"resolveCanonicalIdentity" | "readPersonalDecision" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions" | "listReceivedSenders"
+		"resolveCanonicalIdentity" | "readPersonalDecision" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions" | "listReceivedSenders" | "listArticleHighlights"
 	>, shared: ReadlistShared): Router {
 	const router = express.Router();
 	const { resolveListedOnView, resolveReadlistContext, requestReadlistContext, storeFor, rememberReadlistFilter, storeDiscoveryOf, recordOnboardingSignalBestEffort, gmailEligibleFor, renderReadlistListing } = shared;
@@ -186,10 +187,11 @@ export function initReadlistListingRoutes(deps: Pick<
 			const filtered = filterUrl && !lookup
 				? { ...result, articles: filteredArticles, total: filteredArticles.length }
 				: result;
-			const [loadedCrawlByUrl, loadedSummaryByUrl, readerProvenances] = await Promise.all([
+			const [loadedCrawlByUrl, loadedSummaryByUrl, readerProvenances, highlightsByUrl] = await Promise.all([
 				loadCrawls(deps.findArticleCrawlStatuses, filtered.articles, deps.logError),
 				loadSummaries({ findGeneratedSummaries: deps.findGeneratedSummaries, articles: filtered.articles, viewer: viewerFor(userId), generatedContent: generatedContentOf(req), logError: deps.logError }),
 				deps.resolveReaderProvenances(filtered.articles.map((article) => article.provenance)),
+				loadHighlightsInContentVersion(deps, { oauthClientId: req.oauthClientId, userId, articles: filtered.articles }),
 			]);
 			const readerProvenanceByUrl = new Map(
 				filtered.articles.map((article, index) => [article.url, readerProvenances[index]] as const),
@@ -234,6 +236,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: filtered.articles }),
 						summaryByUrl,
+						highlightsByUrl,
 						readerProvenanceByUrl,
 						totalLabel: readlistTotalLabel,
 						sort: { options: readlistSortOptions(), current: order },

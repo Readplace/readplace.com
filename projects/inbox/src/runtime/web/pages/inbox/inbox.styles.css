@@ -96,16 +96,13 @@
   margin: 0 0 8px;
 }
 
-.inbox__create-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+.inbox__name-input {
+  width: 100%;
+  min-width: 0;
 }
 
-.inbox__name-input {
-  flex: 1 1 200px;
-  min-width: 0;
+.inbox__create-delivery {
+  margin: 20px 0;
 }
 
 .inbox__field-error {
@@ -197,6 +194,51 @@
 .inbox__address-field {
   width: 100%;
   min-width: 0;
+}
+
+.inbox__delivery {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.inbox__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.inbox__edit-trigger {
+  display: none;
+}
+
+.inbox__edit-fallback[open] {
+  flex: 1 1 100%;
+}
+
+.inbox__edit-fallback > summary {
+  list-style: none;
+}
+
+.inbox__edit-fallback > summary::-webkit-details-marker {
+  display: none;
+}
+
+.inbox__edit-fallback > form {
+  margin-top: 16px;
+}
+
+@supports selector(:popover-open) {
+  .inbox__edit-trigger {
+    display: inline-flex;
+  }
+
+  .inbox__edit-fallback {
+    display: none;
+  }
 }
 
 .inbox__disable,

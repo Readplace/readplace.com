@@ -5,7 +5,7 @@ excerpt: "A vault is plain files on the owner's disk. A plugin that writes into 
 tldr: "Obsidian's community plugin directory now lists Readplace. The plugin copies every saved article into the vault as a Markdown note holding the article's text and its AI summary, checks for changes every 60 minutes while Obsidian is open, and updates a note only while it's unedited. An edited note stays as its owner left it, a removed article leaves its note behind, sync runs one way into Obsidian, and an account that stops paying can still sync the articles it saved."
 slug: "sync-saved-articles-into-obsidian"
 date: "2026-11-12"
-lastModified: "2026-12-25"
+lastModified: "2027-01-02"
 author: "Fayner Brack"
 keywords: "obsidian read it later plugin, sync saved articles into obsidian, save articles as markdown notes, obsidian article sync, read it later app with obsidian export, readplace obsidian plugin, obsidian community plugin, readplace"
 ---
@@ -28,7 +28,7 @@ The plugin is free and runs in Obsidian on macOS, Windows and Linux, and in Obsi
 
 ## The edit that ends the updates
 
-Until a note is touched, the plugin keeps it current. A recrawl's newer text, a summary that finished and a change in reading status each land on the next pass.
+Until a note is touched, the plugin keeps it current. A recrawl's newer text, a summary that finished, a new highlight and a change in reading status each land on the next pass.
 
 Editing the note changes its standing. Before updating a file, the plugin checks whether the file still matches what it wrote, and a file that differs is left exactly as it is. The paragraph of commentary you add under a quote stays put, and so does a sentence you deleted, no matter what the article does afterwards.
 
@@ -42,7 +42,7 @@ The subscription follows the same line. An account that stops paying keeps its s
 
 ## Where the sync stops
 
-Sync runs one way, from Readplace into Obsidian. An edit in the vault doesn't travel back. [Highlights made in the reader](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage) come across with their notes, at the end of the article's note, but a new highlight alone doesn't update a note already in the vault. Refresh all notes, in the plugin's commands, brings it in. Syncing each new highlight on its own is the row where [Readwise Reader is still ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader).
+Sync runs one way, from Readplace into Obsidian. An edit in the vault doesn't travel back. [Highlights made in the reader](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage) come across with their notes, at the end of the article's note, and a new one arrives on the next pass. A note edited in the vault doesn't receive it. Nothing syncs to Notion or Logseq, which is the row where [Readwise Reader is still ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader).
 
 TBH, the sync is also all or nothing: every saved article comes across, and a single readlist can't be chosen on its own yet.
 

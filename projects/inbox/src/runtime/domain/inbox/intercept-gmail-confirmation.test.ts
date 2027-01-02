@@ -50,6 +50,7 @@ function recipient(
 		disabledAt: undefined,
 		purpose: "gmail-forwarding",
 		readlist: undefined,
+		deliveryMode: undefined,
 		...overrides,
 	};
 	return { recipientAddress: resolved.address, resolved, userId: resolved.userId };

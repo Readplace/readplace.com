@@ -1006,6 +1006,7 @@ server.post('/e2e/seed-inbox-addresses', async (req, res) => {
 			domain: inboxAddressDomain,
 			name: inbox.name,
 			purpose: 'user-alias',
+			deliveryMode: 'links',
 		})
 		if (inbox.readlist !== undefined) {
 			await inboxAddressStore.setAddressReadlist({ userId, address: entry.address, readlist: inbox.readlist })

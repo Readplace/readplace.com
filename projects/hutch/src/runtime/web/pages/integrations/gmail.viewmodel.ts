@@ -27,7 +27,6 @@ import { INTEGRATIONS_PATH } from "./gmail-connect.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { gmailModifyReconnect, gmailUpgradeMessage } from "./gmail-connection-access";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
-import { gmailDeliveryCopy } from "./gmail-delivery-copy";
 import { type FormField, type GmailSurfaceLinks, gmailActionOnSurface, gmailBodyFields, gmailLinksOn } from "./gmail-form-fields";
 import { gmailMappingDestination, type GmailMappingsViewModel, toGmailMappingsViewModel } from "./gmail-mappings.viewmodel";
 import { type GmailChecklistCommand, type GmailChecklistGroup, type GmailSenderChecklist, toGmailSenderChecklist } from "./gmail-sender-checklist.viewmodel";
@@ -144,17 +143,6 @@ interface GmailDialogViewModel {
 	notices: GmailNoticeViewModel[];
 }
 
-interface GmailDeliveryOption {
-	value: EmailDeliveryMode;
-	label: string;
-	description: string;
-	checked: boolean;
-}
-
-interface GmailDeliveryChoiceViewModel {
-	options: GmailDeliveryOption[];
-}
-
 export interface GmailPageViewModel {
 	state: GmailConnectionState;
 	stateModifier: string;
@@ -193,7 +181,7 @@ export interface GmailPageViewModel {
 	checklist: GmailSenderChecklist;
 	results: GmailSenderResultsView;
 	readlistPicker: GmailReadlistPickerViewModel;
-	delivery: GmailDeliveryChoiceViewModel;
+	chosenDelivery: EmailDeliveryMode;
 	save: GmailSaveViewModel;
 	mappings: GmailMappingsViewModel;
 	alerts: GmailBannerViewModel[];
@@ -486,20 +474,6 @@ function dialogFor(input: {
 	};
 }
 
-const DELIVERY_ORDER: readonly EmailDeliveryMode[] = ["issue", "links", "both"];
-
-function deliveryChoice(input: { state: GmailPickerState; sender: GmailMapping | undefined }): GmailDeliveryChoiceViewModel {
-	const chosen = input.state.delivery ?? pickerDeliveryMode(input.sender);
-	return {
-		options: DELIVERY_ORDER.map((value) => ({
-			value,
-			label: gmailDeliveryCopy()[value].option,
-			description: gmailDeliveryCopy()[value].description,
-			checked: value === chosen,
-		})),
-	};
-}
-
 function readlistChoice(input: GmailPageInput, sender: GmailMapping | undefined): readonly ReadlistRef[] {
 	if (input.state.readlist !== undefined) {
 		const selected = new Set(gmailSelectedReadlists(input.state));
@@ -631,7 +605,7 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 		checklist: focus === "checklist" ? { ...checklist, groups: focusChecklist(checklist.groups) } : checklist,
 		results,
 		readlistPicker: readlistPicker({ page: input, state: pickerState, selected: selectedReadlists, pending, links }),
-		delivery: deliveryChoice({ state: pickerState, sender: anchor }),
+		chosenDelivery: pickerState.delivery ?? pickerDeliveryMode(anchor),
 		save,
 		mappings: toGmailMappingsViewModel({
 			userId: input.userId,

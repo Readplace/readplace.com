@@ -5,7 +5,7 @@ import assert from "node:assert";
 import type { FindArticlesResult, SortOrder } from "@packages/provider-contracts/article-store";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
-import { type EnclosureRead, MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_CONTENT_BYTES, MAX_BULK_PAGE_CONTENT_BYTES, MAX_UPLOAD_REQUEST_BYTES } from "@packages/domain/article";
+import { type EnclosureRead, type Highlight, MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_CONTENT_BYTES, MAX_BULK_PAGE_CONTENT_BYTES, MAX_UPLOAD_REQUEST_BYTES } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER, type ReadlistSlug } from "@packages/domain/readlist";
 import type { HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { setHomeReadlistPath } from "../pages/readlist/readlist-home";
@@ -130,6 +130,7 @@ export function toArticleCollectionEntity(
 		crawlByUrl?: ReadonlyMap<string, ArticleCrawl | undefined>;
 		enclosureByUrl?: ReadonlyMap<string, EnclosureRead>;
 		summaryByUrl?: ReadonlyMap<string, GeneratedSummary | undefined>;
+		highlightsByUrl?: ReadonlyMap<string, readonly Highlight[]>;
 		readerProvenanceByUrl?: ReadonlyMap<string, ReaderProvenance | undefined>;
 		totalLabel?: (input: { total: number }) => string;
 		sort?: { options: readonly SortOption[]; current: SortOrder };
@@ -267,6 +268,7 @@ export function toArticleCollectionEntity(
 				now: options.now,
 				crawl: options.crawlByUrl?.get(article.url),
 				summary: options.summaryByUrl?.get(article.url),
+				highlights: options.highlightsByUrl?.get(article.url),
 				enclosure: options.enclosureByUrl?.get(article.url),
 				readerProvenance: options.readerProvenanceByUrl?.get(article.url),
 				searchMatch: result.searchMatches?.get(article.id.value),

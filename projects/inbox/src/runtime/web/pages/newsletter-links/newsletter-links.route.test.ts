@@ -420,7 +420,7 @@ describe("Newsletter links line on the inbox", () => {
 		expect(sentencesOf(line)).toEqual([
 			"Removed 3 newsletter links from All and your readlists.",
 			"2 links stayed, because you read, highlighted or saved them again, or they couldn't be read.",
-			"Later emails from these newsletters still save their links to All. To stop that, stop forwarding the newsletter, disable its custom email, or for a Gmail newsletter change “What to save”.",
+			"Later emails from these newsletters still save what you chose to All. To change that, edit “What to save” for the newsletter's custom email or Gmail sender, stop forwarding the newsletter, or disable its custom email.",
 		]);
 		expect(line.querySelector("form")).toBeNull();
 	});
@@ -443,7 +443,7 @@ describe("Newsletter links line on the inbox", () => {
 		assert(line, "the result line must render");
 		expect(sentencesOf(line).slice(0, 2)).toEqual([
 			"Removed 1 newsletter link from All and your readlists.",
-			"Later emails from these newsletters still save their links to All. To stop that, stop forwarding the newsletter, disable its custom email, or for a Gmail newsletter change “What to save”.",
+			"Later emails from these newsletters still save what you chose to All. To change that, edit “What to save” for the newsletter's custom email or Gmail sender, stop forwarding the newsletter, or disable its custom email.",
 		]);
 		expect(
 			line.querySelector("[data-test-newsletter-links-remove]"),

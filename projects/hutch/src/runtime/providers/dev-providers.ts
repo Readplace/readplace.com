@@ -168,7 +168,7 @@ import {
 import { ALL_COVERAGE_RULES_OFF, isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { getEnv, requireEnv } from "@packages/require-env";
 import { parseAdminTotpSecrets } from "../web/pages/admin/admin-totp-secrets";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import { initInMemoryPendingViewHighlights } from "./pending-view-highlights/in-memory-pending-view-highlights";
@@ -636,12 +636,13 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 				domain: inboxAddressDomain,
 				name: DEFAULT_INBOX_ALIAS,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 			});
 		},
 		listInboxAddresses: inboxAddressStore.listAddressesByUserId,
 		setInboxAddressReadlist: inboxAddressStore.setAddressReadlist,
 		createRoutedInboxAddress: (input: Parameters<CreateRoutedInboxAddress>[0]) =>
-			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE }),
+			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE, deliveryMode: NEW_CUSTOM_EMAIL_DELIVERY_MODE }),
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: initLocalBulkOperations({ articles: articleStore, findArticleById: articleStore.findArticleById, findUserById: auth.findUserById,

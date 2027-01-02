@@ -7,12 +7,15 @@ import {
 	AliasNameSchema,
 	buildCustomEmailsUrl,
 	countLiveCappedAddresses,
+	customEmailDeliveryMode,
 	DEFAULT_INBOX_ADDRESS_PURPOSE,
+	EmailDeliveryModeSchema,
 	INBOX_ADDRESS_MAX_PER_USER,
 	InboxAddressLimitReachedError,
 	InboxAddressSchema,
 	isLiveAddress,
 	isCappedAddress,
+	NEW_CUSTOM_EMAIL_DELIVERY_MODE,
 	decideAliasName,
 	addressCapReached,
 	parseCustomEmailsOrigin,
@@ -33,7 +36,11 @@ interface CustomEmailsDependencies {
 }
 
 const AddressActionSchema = z.object({ address: InboxAddressSchema });
-const CreateAddressSchema = z.object({ name: z.string() });
+const SubmittedDeliverySchema = EmailDeliveryModeSchema.catch(NEW_CUSTOM_EMAIL_DELIVERY_MODE);
+const CreateAddressSchema = z
+	.object({ name: z.string(), delivery: SubmittedDeliverySchema })
+	.catch({ name: "", delivery: NEW_CUSTOM_EMAIL_DELIVERY_MODE });
+const EditDeliverySchema = AddressActionSchema.extend({ delivery: EmailDeliveryModeSchema });
 
 export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 	const router = express.Router();
@@ -47,6 +54,7 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 		const nameInvalid = req.query.error === "name";
 		const nameTaken = req.query.error === "name-taken";
 		const createdName = AliasNameSchema.safeParse(req.query.created);
+		const updatedName = AliasNameSchema.safeParse(req.query.updated);
 		// Banner shows whenever the cap is genuinely reached, not only after a
 		// rejected create. error=limit stays OR'd in so a just-rejected create
 		// still shows it even when the eventually-consistent live read
@@ -62,7 +70,9 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 			nameTaken,
 			limitReached,
 			createdName: createdName.success ? createdName.data : undefined,
+			updatedName: updatedName.success ? updatedName.data : undefined,
 			submittedName,
+			submittedDelivery: SubmittedDeliverySchema.parse(req.query.delivery),
 			origin: parseCustomEmailsOrigin(req.query),
 			paidFeaturesLocked: bannerState.paidFeaturesLocked === true,
 			surface: surfaceOf(req),
@@ -73,15 +83,17 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 	router.post("/create", deps.requireNotLocked, deps.requirePaidFeatures, async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
-		const parsed = CreateAddressSchema.safeParse(req.body);
+		const { name: requested, delivery } = CreateAddressSchema.parse(req.body);
 		// Best-effort like the per-user cap — the eventually-consistent list read can
 		// miss a just-minted row — so a rare racing pair may both land; harmless, since
 		// the random token still keeps the two addresses distinct.
 		const owned = await deps.inboxAddressStore.listAddressesByUserId(userId);
-		const decision = decideAliasName({ requested: parsed.success ? parsed.data.name : "", owned });
+		const decision = decideAliasName({ requested, owned });
 		if (!decision.ok) {
 			const error: Record<string, string> =
-				decision.reason === "name-taken" ? { error: "name-taken", name: decision.name } : { error: "name" };
+				decision.reason === "name-taken"
+					? { error: "name-taken", name: decision.name, delivery }
+					: { error: "name", delivery };
 			res.redirect(303, addressesUrl(req, error));
 			return;
 		}
@@ -92,23 +104,46 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 				domain: deps.inboxAddressDomain,
 				name,
 				purpose: DEFAULT_INBOX_ADDRESS_PURPOSE,
+				deliveryMode: delivery,
 			});
 		} catch (error) {
 			// Hitting the per-user cap is expected user behaviour, not a fault — echo
 			// it back as a friendly message instead of logging an alerting-worthy error.
 			if (error instanceof InboxAddressLimitReachedError) {
-				res.redirect(303, addressesUrl(req, { error: "limit", name }));
+				res.redirect(303, addressesUrl(req, { error: "limit", name, delivery }));
 				return;
 			}
 			deps.logError(
 				"[Inbox] Failed to create a forwarding address",
 				error instanceof Error ? error : new Error(String(error)),
 			);
-			res.redirect(303, addressesUrl(req, { error: "create", name }));
+			res.redirect(303, addressesUrl(req, { error: "create", name, delivery }));
 			return;
 		}
 		res.redirect(303, addressesUrl(req, { created: name }));
 	});
+
+	router.post(
+		"/delivery",
+		deps.requireNotLocked,
+		deps.requirePaidFeatures,
+		async (req: Request, res: Response) => {
+			assert(req.userId, "userId required - route must be protected by requireAuth");
+			const userId = req.userId;
+			const parsed = EditDeliverySchema.safeParse(req.body);
+			if (parsed.success) {
+				const { address, delivery } = parsed.data;
+				const owned = await deps.inboxAddressStore.listAddressesByUserId(userId);
+				const target = owned.find((entry) => entry.address === address);
+				if (target !== undefined && customEmailDeliveryMode(target) !== undefined) {
+					await deps.inboxAddressStore.setAddressDeliveryMode({ userId, address, deliveryMode: delivery });
+					res.redirect(303, addressesUrl(req, { updated: target.name }));
+					return;
+				}
+			}
+			res.redirect(303, addressesUrl(req, {}));
+		},
+	);
 
 	router.post("/disable", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");

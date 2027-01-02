@@ -1,7 +1,9 @@
+import type { EmailDeliveryMode } from "../mail-identity/email-delivery-mode";
 import type { ReadlistSlug } from "../readlist/readlist-name.schema";
 import type { UserId } from "../user";
 import type {
 	AliasName,
+	DEFAULT_INBOX_ADDRESS_PURPOSE,
 	InboxAddress,
 	InboxAddressPurpose,
 	InboxToken,
@@ -22,7 +24,12 @@ export interface InboxAddressEntry {
 	disabledAt: string | undefined;
 	purpose: InboxAddressPurpose;
 	readlist: ReadlistSlug | undefined;
+	deliveryMode: EmailDeliveryMode | undefined;
 }
+
+export type NewInboxAddressKind =
+	| { purpose: typeof DEFAULT_INBOX_ADDRESS_PURPOSE; deliveryMode: EmailDeliveryMode }
+	| { purpose: Exclude<InboxAddressPurpose, typeof DEFAULT_INBOX_ADDRESS_PURPOSE> };
 
 /** Account-deletion primitive: unlinks every address the user owns from them
  * without deleting any row (a freed hash could be re-minted for another user and
@@ -42,15 +49,13 @@ export interface InboxAddressStore {
 		userId: UserId;
 		domain: string;
 		name: AliasName;
-		purpose: InboxAddressPurpose;
-	}) => Promise<InboxAddressEntry>;
+	} & NewInboxAddressKind) => Promise<InboxAddressEntry>;
 	createRoutedAddress: (input: {
 		userId: UserId;
 		domain: string;
 		name: AliasName;
-		purpose: InboxAddressPurpose;
 		readlist: ReadlistSlug;
-	}) => Promise<InboxAddressEntry>;
+	} & NewInboxAddressKind) => Promise<InboxAddressEntry>;
 	/** Every address the user owns (1:N). The production adapter reads a DynamoDB
 	 * GSI, which is eventually consistent — an address created moments earlier may
 	 * be absent from the result — so callers must not assume read-your-write. The
@@ -70,6 +75,11 @@ export interface InboxAddressStore {
 		userId: UserId;
 		address: InboxAddress;
 		readlist: ReadlistSlug | undefined;
+	}) => Promise<void>;
+	setAddressDeliveryMode: (input: {
+		userId: UserId;
+		address: InboxAddress;
+		deliveryMode: EmailDeliveryMode;
 	}) => Promise<void>;
 	clearReadlistFromAddresses: (input: { userId: UserId; readlist: ReadlistSlug }) => Promise<void>;
 	/** Resolve a forwarding address to its owner. A single strongly-consistent

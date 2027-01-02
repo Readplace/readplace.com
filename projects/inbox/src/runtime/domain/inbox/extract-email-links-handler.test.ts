@@ -73,6 +73,7 @@ function makeInboxAddress(
 		disabledAt: undefined,
 		purpose: "user-alias",
 		readlist: undefined,
+		deliveryMode: undefined,
 		...overrides,
 	};
 }
@@ -131,7 +132,7 @@ function eventBody(
 			receivedAtMessageId: over.receivedAtMessageId ?? RAM,
 			recipientAddress: "in-3f9a2c@read.place",
 			origin: over.origin ?? "receive",
-			routing: over.routing ?? { kind: "inbox" },
+			routing: over.routing ?? { kind: "inbox", deliveryMode: "links" },
 		},
 	});
 }
@@ -190,11 +191,9 @@ function makeHarness(opts?: {
 		receivedAtMessageId: string;
 		inboxAddress: string;
 	}[] = [];
-	const firstInboxNotices: {
-		userId: UserId;
-		receivedAtMessageId: string;
-		inboxAddress: string;
-	}[] = [];
+	const firstInboxNotices: Parameters<
+		Parameters<typeof initExtractEmailLinksHandler>[0]["publishFirstInboxEmailNotice"]
+	>[0][] = [];
 	const publishOrder: (
 		| "notice"
 		| "first-notice"
@@ -590,6 +589,7 @@ describe("initExtractEmailLinksHandler", () => {
 				userId: USER,
 				receivedAtMessageId: RAM,
 				inboxAddress: "in-3f9a2c@read.place",
+				deliveryMode: "links",
 			},
 		]);
 	});
@@ -1377,6 +1377,7 @@ describe("initExtractEmailLinksHandler", () => {
 					userId: USER,
 					receivedAtMessageId: RAM,
 					inboxAddress: "in-3f9a2c@read.place",
+					deliveryMode: "links",
 				},
 			]);
 		});
@@ -1886,6 +1887,125 @@ describe("a Gmail newsletter whose reader keeps the issue", () => {
 	});
 });
 
+describe("a custom email whose reader chose what to save", () => {
+	const customEmail = (deliveryMode: "issue" | "links" | "both"): EmailReceivedDetail["routing"] => ({
+		kind: "inbox",
+		deliveryMode,
+	});
+	const firstNotice = (deliveryMode: "issue" | "links" | "both") => ({
+		userId: USER,
+		receivedAtMessageId: RAM,
+		inboxAddress: "in-3f9a2c@read.place",
+		deliveryMode,
+	});
+
+	it.each<{
+		deliveryMode: "issue" | "links" | "both";
+		publishOrder: string[];
+		saved: string[];
+	}>([
+		{
+			deliveryMode: "issue",
+			publishOrder: ["preview", "preview", "issue", "first-notice"],
+			saved: ["issue"],
+		},
+		{
+			deliveryMode: "links",
+			publishOrder: ["submit", "first-notice", "preview", "submit", "preview"],
+			saved: ["link#0000", "link#0001"],
+		},
+		{
+			deliveryMode: "both",
+			publishOrder: ["preview", "preview", "issue", "submit", "submit", "first-notice"],
+			saved: ["issue", "link#0000", "link#0001"],
+		},
+	])("saves what $deliveryMode names and announces the first save once", async ({ deliveryMode, publishOrder, saved }) => {
+		const harness = makeHarness({ derivedHtml: "https://a.test/x https://b.test/y" });
+
+		const result = await harness.run(eventBody({ routing: customEmail(deliveryMode) }));
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(harness.publishOrder).toEqual(publishOrder);
+		expect(harness.correlations.map(({ outputKey }) => outputKey)).toEqual(saved);
+		expect(harness.firstInboxNotices).toEqual([firstNotice(deliveryMode)]);
+	});
+
+	it("files the issue into the readlist its custom email is routed to, with the address it was sent to", async () => {
+		const harness = makeHarness({
+			derivedHtml: "https://a.test/x",
+			inboxAddress: makeInboxAddress({ readlist: WORK }),
+		});
+
+		await harness.run(eventBody({ routing: customEmail("issue") }));
+
+		expect(harness.issues.map(({ readlists, subject, delivery }) => ({ readlists, subject, delivery }))).toEqual([
+			{ readlists: [WORK], subject: "Digest", delivery: DIGEST_DELIVERY },
+		]);
+		const { meta } = await harness.linkStore.listLinksByEmail({ userId: USER, receivedAtMessageId: RAM });
+		expect(meta).toEqual({
+			truncated: false,
+			extractionFailed: false,
+			issueSave: { readlists: [{ readlist: WORK, label: "Work" }], held: false },
+		});
+	});
+
+	it("saves an issue that links to nothing", async () => {
+		const harness = makeHarness({ derivedHtml: "<p>An essay with no links.</p>" });
+
+		await harness.run(eventBody({ routing: customEmail("issue") }));
+
+		expect(harness.publishOrder).toEqual(["issue", "first-notice"]);
+	});
+
+	it("saves an issue delivered twice under the same output key, and skips it once it reached All", async () => {
+		const delivered = makeHarness({ derivedHtml: "https://a.test/x" });
+		await delivered.run(eventBody({ routing: customEmail("issue") }));
+		await delivered.run(eventBody({ routing: customEmail("issue") }));
+		const saved = makeHarness({ derivedHtml: "https://a.test/x", savedOutputs: new Set([ISSUE_OUTPUT_KEY]) });
+		await saved.run(eventBody({ routing: customEmail("issue") }));
+
+		expect(delivered.correlations).toEqual([
+			{ kind: "issue", outputKey: "issue" },
+			{ kind: "issue", outputKey: "issue" },
+		]);
+		expect(saved.issues).toEqual([]);
+	});
+
+	it.each(["issue", "both"] as const)("holds %s for a free account and tells them once", async (deliveryMode) => {
+		const harness = makeHarness({
+			derivedHtml: "https://a.test/x https://b.test/y",
+			subscription: FREE_SUBSCRIPTION,
+		});
+
+		await harness.run(eventBody({ routing: customEmail(deliveryMode) }));
+
+		expect([harness.issues, harness.submitted, harness.firstInboxNotices]).toEqual([[], [], []]);
+		expect(harness.heldNotices).toEqual([
+			{ userId: USER, receivedAtMessageId: RAM, inboxAddress: "in-3f9a2c@read.place" },
+		]);
+	});
+
+	it("saves the links of an email queued before custom emails had a choice", async () => {
+		const harness = makeHarness({ derivedHtml: "https://a.test/x" });
+
+		const result = await harness.run(
+			JSON.stringify({
+				detail: {
+					userId: USER,
+					receivedAtMessageId: RAM,
+					recipientAddress: "in-3f9a2c@read.place",
+					origin: "receive",
+					routing: { kind: "inbox" },
+				},
+			}),
+		);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(harness.publishOrder).toEqual(["submit", "first-notice", "preview"]);
+		expect(harness.firstInboxNotices).toEqual([firstNotice("links")]);
+	});
+});
+
 describe("Gmail destination snapshots", () => {
 	it("publishes no custom outcomes when metadata fails and extraction reaches its dead-letter queue", async () => {
 		const harness = makeHarness({ derivedHtml: "https://example.com/article", inboxAddress: makeInboxAddress({ readlist: WORK }), failMeta: true });
@@ -2267,7 +2387,7 @@ describe("direct social links in forwarded mail", () => {
 			origin: "receive",
 			routing: { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "links" },
 		},
-		{ scope: "a backfill replay", origin: "backfill", routing: { kind: "inbox" } },
+		{ scope: "a backfill replay", origin: "backfill", routing: { kind: "inbox", deliveryMode: "links" } },
 	])("keeps crawling them for $scope", async ({ origin, routing }) => {
 		const harness = makeHarness({ derivedHtml: `${LINKEDIN_FEED} ${ARTICLE}` });
 

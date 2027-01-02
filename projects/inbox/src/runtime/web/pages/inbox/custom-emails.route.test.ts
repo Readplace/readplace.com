@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
-import { AliasNameSchema, INBOX_ADDRESS_MAX_PER_USER } from "@packages/domain/inbox";
-import type { UserId } from "@packages/domain/user";
+import { AliasNameSchema, INBOX_ADDRESS_MAX_PER_USER, type NewInboxAddressKind } from "@packages/domain/inbox";
+import { type UserId, UserIdSchema } from "@packages/domain/user";
 import { loginAgent, useTestServer } from "../../../test-app";
 
 import {
@@ -65,6 +65,7 @@ async function seedAddressesToCap(fixture: TestAppFixture, userId: UserId): Prom
 			domain: "read.place",
 			name: SEED_NAME,
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 	}
 }
@@ -212,7 +213,7 @@ describe("Custom emails routes", () => {
 				.send({ name: "🎉🎉" });
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/newsletters/custom-emails?error=name");
+			expect(response.headers.location).toBe("/newsletters/custom-emails?error=name&delivery=issue");
 			const listed = await agent.get("/newsletters/custom-emails");
 			expect(addressFieldValue(listed.text)).toBeUndefined();
 		});
@@ -224,7 +225,7 @@ describe("Custom emails routes", () => {
 			const response = await agent.post("/newsletters/custom-emails/create");
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/newsletters/custom-emails?error=name");
+			expect(response.headers.location).toBe("/newsletters/custom-emails?error=name&delivery=issue");
 		});
 
 		it("surfaces the invalid-name alert on the redirect target, wired to the focused input", async () => {
@@ -257,7 +258,7 @@ describe("Custom emails routes", () => {
 				.send({ name: "My-Newsletter" });
 
 			expect(dup.status).toBe(303);
-			expect(dup.headers.location).toBe("/newsletters/custom-emails?error=name-taken&name=my-newsletter");
+			expect(dup.headers.location).toBe("/newsletters/custom-emails?error=name-taken&name=my-newsletter&delivery=issue");
 			const doc = new JSDOM((await agent.get(dup.headers.location)).text).window.document;
 			expect(alertKeys(doc)).toEqual([]);
 			expect(fieldErrorKeys(doc)).toEqual(["name-taken"]);
@@ -389,7 +390,7 @@ describe("Custom emails routes", () => {
 				.send({ name: "overflow" });
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/newsletters/custom-emails?error=limit&name=overflow");
+			expect(response.headers.location).toBe("/newsletters/custom-emails?error=limit&name=overflow&delivery=issue");
 			expect(errors.some((m) => m.includes("[Inbox] Failed to create"))).toBe(false);
 
 			const listed = await agent.get(response.headers.location);
@@ -410,7 +411,7 @@ describe("Custom emails routes", () => {
 
 			const dup = await agent.post("/newsletters/custom-emails/create").type("form").send({ name: SEED_NAME });
 
-			expect(dup.headers.location).toBe(`/newsletters/custom-emails?error=name-taken&name=${SEED_NAME}`);
+			expect(dup.headers.location).toBe(`/newsletters/custom-emails?error=name-taken&name=${SEED_NAME}&delivery=issue`);
 			const doc = new JSDOM((await agent.get(dup.headers.location)).text).window.document;
 			expect(alertKeys(doc)).toEqual(["limit"]);
 			expect(fieldErrorKeys(doc)).toEqual(["name-taken"]);
@@ -438,7 +439,7 @@ describe("Custom emails routes", () => {
 				.send({ name: "my-newsletter" });
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/newsletters/custom-emails?error=create&name=my-newsletter");
+			expect(response.headers.location).toBe("/newsletters/custom-emails?error=create&name=my-newsletter&delivery=issue");
 			expect(errors.some((m) => m.includes("[Inbox] Failed to create"))).toBe(true);
 		});
 
@@ -460,7 +461,7 @@ describe("Custom emails routes", () => {
 				.send({ name: "my-newsletter" });
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/newsletters/custom-emails?error=create&name=my-newsletter");
+			expect(response.headers.location).toBe("/newsletters/custom-emails?error=create&name=my-newsletter&delivery=issue");
 			expect(loggedErrors[0]).toBeInstanceOf(Error);
 			expect(loggedErrors[0]?.message).toBe("dynamo down");
 		});
@@ -531,6 +532,156 @@ describe("Custom emails routes", () => {
 			const response = await agent.get("/newsletters/custom-emails?created=NOT%20a%20name!");
 
 			expect(toastMessages(new JSDOM(response.text).window.document)).toEqual([]);
+		});
+	});
+
+	describe("what a custom email saves", () => {
+		const shownDeliveries = (html: string) =>
+			Array.from(new JSDOM(html).window.document.querySelectorAll("[data-test-inbox-delivery]"), (line) =>
+				line.getAttribute("data-test-inbox-delivery"),
+			);
+		const createChoice = (html: string) =>
+			new JSDOM(html).window.document
+				.querySelector(".inbox__create input[name=delivery]:checked")
+				?.getAttribute("value");
+
+		async function readerWithStoredEmail(input: { kind: NewInboxAddressKind }) {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+			assert(userId, "seeded login user must exist");
+			const store = fixture.inboxAddress.inboxAddressStore;
+			const entry = await store.createAddress({ userId, domain: "read.place", name: SEED_NAME, ...input.kind });
+			const storedChoice = async () => (await store.findByAddress(entry.address))?.deliveryMode;
+			return { harness, agent, userId, address: entry.address, storedChoice };
+		}
+
+		it.each(["issue", "links", "both"] as const)("creates a custom email that saves %s", async (delivery) => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			const created = await agent
+				.post("/newsletters/custom-emails/create")
+				.type("form")
+				.send({ name: "my-newsletter", delivery });
+
+			expect(shownDeliveries((await agent.get(created.headers.location)).text)).toEqual([delivery]);
+		});
+
+		it("saves the issue for a create that names no choice or an unknown one", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			await agent.post("/newsletters/custom-emails/create").type("form").send({ name: "no-choice" });
+			await agent.post("/newsletters/custom-emails/create").type("form").send({ name: "unknown", delivery: "everything" });
+
+			expect(shownDeliveries((await agent.get("/newsletters/custom-emails")).text)).toEqual(["issue", "issue"]);
+		});
+
+		it("starts the create form on the issue, and keeps the reader's choice when the name is refused", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			const fresh = await agent.get("/newsletters/custom-emails");
+			const refused = await agent
+				.post("/newsletters/custom-emails/create")
+				.type("form")
+				.send({ name: "🎉", delivery: "both" });
+
+			expect(createChoice(fresh.text)).toBe("issue");
+			expect(refused.headers.location).toBe("/newsletters/custom-emails?error=name&delivery=both");
+			expect(createChoice((await agent.get(refused.headers.location)).text)).toBe("both");
+		});
+
+		it("changes what an owned custom email saves and confirms it", async () => {
+			const { agent, address, storedChoice } = await readerWithStoredEmail({
+				kind: { purpose: "user-alias", deliveryMode: "links" },
+			});
+
+			const response = await agent
+				.post("/newsletters/custom-emails/delivery")
+				.type("form")
+				.send({ address, delivery: "both" });
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe("/newsletters/custom-emails?updated=inbox");
+			expect(await storedChoice()).toBe("both");
+			const page = (await agent.get(response.headers.location)).text;
+			expect(shownDeliveries(page)).toEqual(["both"]);
+			expect(toastMessages(new JSDOM(page).window.document)).toEqual(['Updated what "inbox" saves']);
+		});
+
+		it("changes nothing for a choice that does not exist", async () => {
+			const { agent, address, storedChoice } = await readerWithStoredEmail({
+				kind: { purpose: "user-alias", deliveryMode: "links" },
+			});
+
+			const response = await agent
+				.post("/newsletters/custom-emails/delivery")
+				.type("form")
+				.send({ address, delivery: "everything" });
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe("/newsletters/custom-emails");
+			expect(await storedChoice()).toBe("links");
+		});
+
+		it("changes nothing on an address Readplace made for Gmail", async () => {
+			const { agent, address, storedChoice } = await readerWithStoredEmail({ kind: { purpose: "gmail-mapped" } });
+
+			const response = await agent
+				.post("/newsletters/custom-emails/delivery")
+				.type("form")
+				.send({ address, delivery: "both" });
+
+			expect(response.headers.location).toBe("/newsletters/custom-emails");
+			expect(await storedChoice()).toBeUndefined();
+			const page = (await agent.get("/newsletters/custom-emails")).text;
+			expect(addressFieldValue(page)).toBe(address);
+			expect(shownDeliveries(page)).toEqual([]);
+		});
+
+		it("changes nothing on another reader's custom email", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const store = fixture.inboxAddress.inboxAddressStore;
+			const theirs = await store.createAddress({
+				userId: UserIdSchema.parse("someone-else"),
+				domain: "read.place",
+				name: SEED_NAME,
+				purpose: "user-alias",
+				deliveryMode: "links",
+			});
+
+			const response = await agent
+				.post("/newsletters/custom-emails/delivery")
+				.type("form")
+				.send({ address: theirs.address, delivery: "issue" });
+
+			expect(response.headers.location).toBe("/newsletters/custom-emails");
+			expect((await store.findByAddress(theirs.address))?.deliveryMode).toBe("links");
+		});
+
+		it("sends a free account to the plans page and changes nothing", async () => {
+			const { harness, agent, userId, address, storedChoice } = await readerWithStoredEmail({
+				kind: { purpose: "user-alias", deliveryMode: "links" },
+			});
+			await harness.subscriptionProviders.upsertTrialing({
+				userId,
+				trialEndsAt: new Date(Date.now() - ONE_DAY_MS).toISOString(),
+			});
+
+			const response = await agent
+				.post("/newsletters/custom-emails/delivery")
+				.type("form")
+				.send({ address, delivery: "issue" })
+				.set("Accept", "text/html");
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe("/account/plans");
+			expect(await storedChoice()).toBe("links");
 		});
 	});
 
@@ -879,16 +1030,17 @@ describe("Custom emails routes", () => {
 			assert(userId, "seeded login user must exist");
 			const store = fixture.inboxAddress.inboxAddressStore;
 			for (let i = 0; i < INBOX_ADDRESS_MAX_PER_USER - 1; i++) {
-				await store.createAddress({ userId, domain: "read.place", name: SEED_NAME, purpose: "user-alias" });
+				await store.createAddress({ userId, domain: "read.place", name: SEED_NAME, purpose: "user-alias", deliveryMode: "links" });
 			}
 			const target = await store.createAddress({
 				userId,
 				domain: "read.place",
 				name: SEED_NAME,
 				purpose: "user-alias",
+				deliveryMode: "links",
 			});
 			await store.disableAddress({ userId, address: target.address });
-			await store.createAddress({ userId, domain: "read.place", name: SEED_NAME, purpose: "user-alias" });
+			await store.createAddress({ userId, domain: "read.place", name: SEED_NAME, purpose: "user-alias", deliveryMode: "links" });
 
 			const response = await agent
 				.post("/newsletters/custom-emails/enable")
@@ -947,6 +1099,7 @@ describe("Custom emails routes", () => {
 				domain: "read.place",
 				name: SEED_NAME,
 				purpose: "user-alias",
+				deliveryMode: "links",
 			});
 			await store.disableAddress({ userId, address: entry.address });
 
@@ -999,7 +1152,7 @@ describe("Custom emails routes", () => {
 			const taken = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
 
 			expect(created.headers.location).toBe(`/newsletters/custom-emails?created=my-newsletter&${APP}`);
-			expect(taken.headers.location).toBe(`/newsletters/custom-emails?error=name-taken&name=my-newsletter&${APP}`);
+			expect(taken.headers.location).toBe(`/newsletters/custom-emails?error=name-taken&name=my-newsletter&delivery=issue&${APP}`);
 		});
 
 		it("returns a create refused at the limit to the page in the app", async () => {
@@ -1012,7 +1165,7 @@ describe("Custom emails routes", () => {
 
 			const limited = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "one-more" });
 
-			expect(limited.headers.location).toBe(`/newsletters/custom-emails?error=limit&name=one-more&${APP}`);
+			expect(limited.headers.location).toBe(`/newsletters/custom-emails?error=limit&name=one-more&delivery=issue&${APP}`);
 		});
 
 		it("returns a disable and an enable to the page in the app", async () => {

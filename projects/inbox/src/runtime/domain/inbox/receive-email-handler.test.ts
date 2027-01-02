@@ -15,6 +15,7 @@ import {
 	GMAIL_FORWARDING_ALIAS,
 	ISSUE_OUTPUT_KEY,
 	InboxAddressSchema,
+	type InboxAddressStore,
 	type InboxEmailStore,
 	type IngestionAttempt,
 	MessageIdSchema,
@@ -105,6 +106,7 @@ function makeHarness(opts?: {
 	routeGmailForwardedEmail?: RouteGmailForwardedEmail;
 	publishErrorOnce?: boolean;
 	connectedGmailAccount?: GmailAccountEmail | undefined;
+	findByAddress?: InboxAddressStore["findByAddress"];
 }) {
 	let publishError = opts?.publishErrorOnce === true;
 	const addressStore = initInMemoryInboxAddress({ now: () => new Date() });
@@ -154,7 +156,7 @@ function makeHarness(opts?: {
 		settleExtractedEmail: initSettleExtractedEmail({ getEmail: emailStore.getEmail, findLinksMeta: linkStore.findLinksMeta, recordDuplicateGmailOrigin }),
 		findConnectedGmailAccount: async () => (opts !== undefined && "connectedGmailAccount" in opts ? opts.connectedGmailAccount : GMAIL_ACCOUNT),
 		readRawEmail: async (key) => rawMap.get(key),
-		findByAddress: addressStore.findByAddress,
+		findByAddress: opts?.findByAddress ?? addressStore.findByAddress,
 		putEmail: emailStore.putEmail,
 		parseEmail: opts?.parseEmail ?? (async () => parsedOk()),
 		downloadEmailImages: async ({ html }) => {
@@ -242,6 +244,7 @@ async function mintAddress(
 		domain: "read.place",
 		name: DEFAULT_INBOX_ALIAS,
 		purpose: "user-alias",
+		deliveryMode: "links",
 	});
 	return entry.address;
 }
@@ -257,6 +260,65 @@ async function mintGatewayAddress(
 	});
 	return entry.address;
 }
+
+describe("what a custom email saves", () => {
+	const received = async (harness: ReturnType<typeof makeHarness>, address: string) => {
+		harness.rawMap.set(RAW_KEY, Buffer.from("raw"));
+		const result = await harness.run(address);
+		expect(result).toEqual({ batchItemFailures: [] });
+	};
+
+	it.each(["issue", "links", "both"] as const)("copies %s onto the email as it arrives", async (deliveryMode) => {
+		const harness = makeHarness();
+		const { address } = await harness.addressStore.createAddress({
+			userId: OWNER,
+			domain: "read.place",
+			name: DEFAULT_INBOX_ALIAS,
+			purpose: "user-alias",
+			deliveryMode,
+		});
+
+		await received(harness, address);
+
+		const [row] = await listEmails(harness.emailStore, OWNER);
+		expect(row.customEmailDeliveryMode).toBe(deliveryMode);
+		expect(harness.published.map(({ detail }) => detail.routing)).toEqual([{ kind: "inbox", deliveryMode }]);
+	});
+
+	it("keeps the links for an address that stored no choice", async () => {
+		const entry = await initInMemoryInboxAddress({ now: () => new Date() }).createAddress({
+			userId: OWNER,
+			domain: "read.place",
+			name: DEFAULT_INBOX_ALIAS,
+			purpose: "user-alias",
+			deliveryMode: "issue",
+		});
+		const harness = makeHarness({ findByAddress: async () => ({ ...entry, deliveryMode: undefined }) });
+
+		await received(harness, entry.address);
+
+		expect(harness.published.map(({ detail }) => detail.routing)).toEqual([{ kind: "inbox", deliveryMode: "links" }]);
+	});
+
+	it("keeps an email's own choice when it is delivered again after the reader changed the custom email", async () => {
+		const harness = makeHarness({ publishErrorOnce: true });
+		const { address } = await harness.addressStore.createAddress({
+			userId: OWNER,
+			domain: "read.place",
+			name: DEFAULT_INBOX_ALIAS,
+			purpose: "user-alias",
+			deliveryMode: "issue",
+		});
+		harness.rawMap.set(RAW_KEY, Buffer.from("raw"));
+
+		const interrupted = await harness.run(address);
+		await harness.addressStore.setAddressDeliveryMode({ userId: OWNER, address, deliveryMode: "links" });
+		await harness.run(address);
+
+		expect(interrupted).toEqual({ batchItemFailures: [{ itemIdentifier: "rec-1" }] });
+		expect(harness.published.map(({ detail }) => detail.routing)).toEqual([{ kind: "inbox", deliveryMode: "issue" }]);
+	});
+});
 
 describe("initReceiveEmailHandler", () => {
 	it("fails the record for a structurally invalid SES notification, writing no row", async () => {
@@ -550,6 +612,7 @@ describe("initReceiveEmailHandler", () => {
 			domain: "read.place",
 			name: DEFAULT_INBOX_ALIAS,
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		rawMap.set(RAW_KEY, Buffer.from("raw"));
 
@@ -579,6 +642,7 @@ describe("initReceiveEmailHandler", () => {
 			domain: "read.place",
 			name: DEFAULT_INBOX_ALIAS,
 			purpose: "user-alias",
+			deliveryMode: "links",
 		});
 		rawMap.set(RAW_KEY, Buffer.from("raw"));
 

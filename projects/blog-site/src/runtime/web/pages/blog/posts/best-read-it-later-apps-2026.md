@@ -5,7 +5,7 @@ excerpt: "After Pocket and Omnivore shut down, 7 alternatives get compared on pr
 tldr: "Pocket and Omnivore both shut down, so here are the real alternatives. For most readers I would start with Readplace: AI TL;DR summaries included on every plan ([current plans](/?utm_source=blog-best-read-it-later-apps-2026&utm_medium=internal&utm_content=pricing#pricing)), funded entirely by subscriptions (no ads, no investors, no data selling), and a free plan that needs no credit card: everything you saved stays, and new saves have daily limits. The narrower fits: Readwise Reader ($119.88/year) if you need highlight sync to Obsidian or Notion. Instapaper (free tier) if you read on a Kobo. Karakeep (free, self-hosted) for developers who want to run their own stack. Raindrop.io ($28/year) for bookmark-heavy workflows. Wallabag (free, self-hosted) for the longest open source track record. Matter ($60/year) for finding new articles to read."
 slug: "best-read-it-later-apps-2026"
 date: "2026-05-06"
-lastModified: "2026-12-26"
+lastModified: "2027-01-02"
 author: "Fayner Brack"
 keywords: "read it later apps, Pocket alternative, Omnivore alternative, best read it later 2026, Readwise Reader, Instapaper, Karakeep, Wallabag, Raindrop, Matter, Readplace"
 ---
@@ -40,7 +40,7 @@ The table above leaves out 3 things, shown here as each app documents them on Oc
 
 | App | PDFs | Newsletters | E-reader |
 |---|---|---|---|
-| **Readplace** | Every plan. Link, extension or iPhone share sheet, scans read by OCR | One address per newsletter, article links saved. A Gmail sender can save the whole issue | EPUB download per article |
+| **Readplace** | Every plan. Link, extension or iPhone share sheet, scans read by OCR | One address per newsletter, saves the whole issue, its article links or both | EPUB download per article |
 | **Readwise Reader** | Upload, up to 500 MB | Dedicated email address | Sends documents to a Kindle |
 | **Instapaper** | Premium only | Save-by-email address that takes newsletters | Kobo sync free, Kindle digests Premium |
 | **Raindrop.io** | Upload | No email intake | No |
@@ -72,7 +72,7 @@ The part that matters most after watching Pocket and Omnivore die: the subscript
 - The native apps cover iPhone, Mac and Android, but the feature set is smaller than Readwise Reader or Instapaper.
 - It is young. If you want a mature product with years of polish behind it, Readplace is not there.
 
-**Good fit for:** Readers who want a clean save-and-read loop with AI summaries and privacy, without paying Readwise prices, unless you need highlight sync into a note-taking system today, in which case read on.
+**Good fit for:** Readers who want a clean save-and-read loop with AI summaries and privacy, without paying Readwise prices, unless you need highlight sync to Notion or Logseq today, in which case read on.
 
 <div class="blog-cta">
 <p class="blog-cta__title">Try Readplace on your own reading</p>

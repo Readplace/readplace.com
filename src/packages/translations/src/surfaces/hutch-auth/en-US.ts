@@ -215,7 +215,7 @@ export const enUS = {
 		saveAndroidTitle: "Save your first article using the Android app",
 		saveAndroidDescription: "Open any page in your browser, tap Share, and choose Readplace to save it for later.",
 		emailTitle: "Get articles from email",
-		emailDescription: "Your account has its own custom email. Subscribe to a newsletter with it, or forward any email with links in it, and the links are saved here for you to read.",
+		emailDescription: "Your account has its own custom email. Subscribe to a newsletter with it, or forward any email to it, and Readplace saves the email, the articles it links to or both, whichever you choose.",
 		seeCustomEmail: "See your custom email",
 		emailDone: "I've done this already",
 		gmailTitle: "Connect your Gmail",
