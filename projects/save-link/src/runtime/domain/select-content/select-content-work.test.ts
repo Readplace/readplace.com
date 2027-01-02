@@ -1077,6 +1077,157 @@ describe("the post card fallback", () => {
 	});
 });
 
+describe("the social card fallback", () => {
+	const POST_URL = "https://www.facebook.com/riversiderowing/videos/1234567890/";
+	const PICTURE = "https://images.example-cdn.test/harbour.jpg";
+	const LOGIN_HTML = "<p>Log in or sign up</p>";
+	const CARD_HTML = `<p class="reader-embed-facade"><a href="${POST_URL}" target="_blank" rel="noopener noreferrer"><img src="${PICTURE}" alt="Riverside Rowing Club: Harbour clean-up | 40 volunteers" loading="lazy"></a></p><p>Harbour clean-up | 40 volunteers</p><p>We filled two skips.</p>`;
+	const earlierAttempt = SaveAttemptIdSchema.parse("earlier-attempt");
+	const socialRequest = { ...request, url: POST_URL, candidates: [], liveAttempt: { outcome: "body" as const } };
+	function loginPage(overrides: Partial<VerifiedTierSource["metadata"]> = {}, tier: VerifiedTierSource["tier"] = "tier-1"): VerifiedTierSource {
+		return { tier, html: LOGIN_HTML, metadata: { ...candidateProvenance({
+			metadata: { title: "15K views · 632 reactions | Harbour clean-up | 40 volunteers\nWe filled two skips. | Riverside Rowing Club", siteName: "facebook.com", excerpt: "Harbour clean-up | 40 volunteers\nWe filled...", wordCount: 5, estimatedReadTime: 1, imageUrl: PICTURE },
+			html: LOGIN_HTML, evaluationHtml: LOGIN_HTML, attemptId: request.saveAttemptId, originalUrl: POST_URL, sourceUrl: POST_URL, kind: tier === "tier-0" ? "extension" : "live", fetchedAt: NOW, httpStatus: 200, renderedThrough: "direct-egress",
+		}), id: cid("login-page"), ...overrides } };
+	}
+	function wholePost(tier: VerifiedTierSource["tier"], attemptId: SaveAttemptId): VerifiedTierSource {
+		const html = "<p>The whole post the reader can read</p>";
+		return { tier, html, metadata: { ...candidateProvenance({
+			metadata, html, evaluationHtml: html, attemptId, originalUrl: POST_URL, sourceUrl: POST_URL, kind: tier === "tier-0" ? "extension" : "live", fetchedAt: NOW, httpStatus: 200,
+		}), id: cid("whole-post") } };
+	}
+	function setupSocial(overrides: Partial<TestDependencies> = {}) {
+		return setup({
+			loadArticle: async () => article({ url: POST_URL }), resolveOriginalUrl: async () => POST_URL,
+			listAvailableTierSources: async () => [loginPage()],
+			selectMostCompleteContent: async () => ({ kind: "none", reason: "Login form" }),
+			...overrides,
+		});
+	}
+	function comparisonLine(logger: TestDependencies["logger"]) {
+		const line = jest.mocked(logger.info).mock.calls.map(([message]) => String(message)).find((message) => message.startsWith(COMPARISON_COMPLETED));
+		return JSON.parse(String(line).slice(COMPARISON_COMPLETED.length));
+	}
+	async function storedCard(): Promise<VerifiedTierSource> {
+		const { work, deps } = setupSocial();
+		await work(socialRequest);
+		const [{ tier, html, evaluationHtml, metadata: stored }] = jest.mocked(deps.putTierSource).mock.calls[0];
+		return { tier, html, evaluationHtml, metadata: stored };
+	}
+	const articleShowing = (card: VerifiedTierSource) => article({ url: POST_URL, contentSelection: { candidateId: card.metadata.id, tier: card.tier, revision: 1 } });
+
+	it("commits the card as this attempt's live candidate when a first save finds nothing readable", async () => {
+		const { work, deps, events } = setupSocial();
+
+		await work(socialRequest);
+
+		expect(deps.putTierSource).toHaveBeenCalledWith({
+			url: POST_URL, tier: "tier-1", html: CARD_HTML, evaluationHtml: CARD_HTML,
+			metadata: expect.objectContaining({ attemptId: request.saveAttemptId, originalUrl: POST_URL, sourceUrl: POST_URL, kind: "live", httpStatus: 200 }),
+		});
+		expect(deps.transitionAndPersist).toHaveBeenCalledTimes(1);
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(promoteTier, expect.objectContaining({ input: expect.objectContaining({
+			tier: "tier-1",
+			estimatedReadTime: 1,
+			metadata: expect.objectContaining({ title: "Riverside Rowing Club: Harbour clean-up | 40 volunteers", siteName: "Facebook", excerpt: "Harbour clean-up | 40 volunteers\nWe filled two skips.", wordCount: 9, imageUrl: PICTURE }),
+		}) }));
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: expect.objectContaining({ html: CARD_HTML, metadata: expect.objectContaining({ htmlLocation: "s3://bucket/card.html" }) }) });
+		expect(events).toEqual(["upload", "commit", "version", "completion"]);
+		const comparison = comparisonLine(deps.logger);
+		expect(comparison).toMatchObject({ outcome: "selected", selectionRule: "social-card-fallback", reason: "no readable candidate (Login form); served the social post card" });
+		expect(comparison.candidates.at(-1)).toMatchObject({ id: comparison.selectedCandidateId, kind: "live", httpStatus: 200, sourceUrl: POST_URL, readable: true, fresh: true });
+	});
+
+	it("promotes the card through the recrawl transition", async () => {
+		const { work, deps } = setupSocial();
+
+		await work({ ...socialRequest, mode: "recrawl" });
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlPromoteTier, expect.objectContaining({ input: expect.objectContaining({ winnerTier: "tier-1", metadata: expect.objectContaining({ siteName: "Facebook" }) }) }));
+	});
+
+	const failsTheSave = async ({ sources, reason }: { sources: VerifiedTierSource[]; reason: unknown }) => {
+		const { work, deps, events } = setupSocial({ listAvailableTierSources: async () => sources });
+
+		await work(socialRequest);
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: POST_URL, input: { reason, saveAttemptId: request.saveAttemptId }, selectionExpected: { snapshot: undefined } });
+		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
+		expect(events).toEqual(["commit", "completion"]);
+	};
+
+	it.each([
+		{ name: "caption", page: loginPage({ excerpt: "Content saved from www.facebook.com." }) },
+		{ name: "picture", page: loginPage({ imageUrl: undefined }) },
+	])("fails the save as it does today when the page holds no $name", async ({ page }) => {
+		await failsTheSave({ sources: [page], reason: { kind: "parse-error", detail: "no readable article candidate after render (direct-egress): Login form" } });
+	});
+
+	it("does not read a page an earlier attempt fetched", async () => {
+		await failsTheSave({ sources: [loginPage({ attemptId: earlierAttempt })], reason: { kind: "parse-error", detail: "no readable article candidate: Login form" } });
+	});
+
+	it("leaves a post that answered HTTP 404 as not found", async () => {
+		await failsTheSave({ sources: [loginPage({ httpStatus: 404 })], reason: { kind: "not-found", httpStatus: 404 } });
+	});
+
+	it("does not read a capture's metadata", async () => {
+		await failsTheSave({ sources: [loginPage({ wordCount: 0 }, "tier-0")], reason: expect.objectContaining({ kind: "capture-unreadable" }) });
+	});
+
+	it("lets the reader's own capture win without building a card", async () => {
+		const { work, deps } = setupSocial({ listAvailableTierSources: async () => [wholePost("tier-0", request.saveAttemptId), loginPage()] });
+
+		await work(socialRequest);
+
+		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
+		expect(comparisonLine(deps.logger)).toMatchObject({ selectionRule: "own-capture-over-verdict", selectedCandidateId: "whole-post" });
+	});
+
+	it.each([
+		{ ...socialRequest, mode: "refresh" as const, refresh: { bodyHash: "raw-body-hash", contentFetchedAt: NOW } },
+		{ ...socialRequest, mode: "recrawl" as const },
+		{ ...socialRequest, mode: "save" as const },
+	])("keeps a stored card through a later $mode whose fresh page is a login form", async (later) => {
+		const card = await storedCard();
+		const { work, deps } = setupSocial({
+			loadArticle: async () => articleShowing(card),
+			listAvailableTierSources: async () => [card, loginPage({ attemptId: laterRequest.saveAttemptId })],
+		});
+
+		await work({ ...later, saveAttemptId: laterRequest.saveAttemptId, candidates: [{ id: cid("login-page"), tier: "tier-1" }] });
+
+		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: card });
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "retained", selectionRule: "judge", selectedCandidateId: card.metadata.id });
+	});
+
+	it("replaces a stored card when the judge picks a fresh readable page", async () => {
+		const card = await storedCard();
+		const fresh = wholePost("tier-1", laterRequest.saveAttemptId);
+		const { work, deps } = setupSocial({
+			loadArticle: async () => articleShowing(card),
+			listAvailableTierSources: async () => [card, fresh],
+			selectMostCompleteContent: async () => ({ kind: "winner", candidateId: fresh.metadata.id, reason: "The whole post" }),
+		});
+
+		await work({ ...socialRequest, mode: "recrawl", saveAttemptId: laterRequest.saveAttemptId, candidates: [{ id: fresh.metadata.id, tier: "tier-1" }] });
+
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: fresh });
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "selected", selectionRule: "judge" });
+	});
+
+	it("verifies the stored card as the canonical of a later selection", async () => {
+		const card = await storedCard();
+		const { work, deps } = setupSocial({ loadArticle: async () => articleShowing(card), listAvailableTierSources: async () => [card] });
+
+		await work({ ...socialRequest, mode: "recrawl", saveAttemptId: laterRequest.saveAttemptId });
+
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: card });
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "retained" });
+	});
+});
+
 describe("a redriven direct resource on the row it finds", () => {
 	const A0 = SaveAttemptIdSchema.parse("attempt-0");
 	const A1 = SaveAttemptIdSchema.parse("attempt-1");

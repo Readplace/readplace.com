@@ -6,6 +6,8 @@ import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/arti
 import { initRecrawlContentExtractedHandler } from "../select-content/recrawl-content-extracted-handler";
 import { initRunMeteredLeg } from "../metered-leg/run-metered-leg";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
+import { initSelectMostCompleteContent } from "../select-content/select-content";
+import { labelForIndex } from "../select-content/select-content-prompt";
 import { COMPARISON_COMPLETED } from "../select-content/comparison-log";
 import { createHash } from "node:crypto";
 import { noopLogger } from "@packages/logger";
@@ -23,6 +25,7 @@ import { initFinalizeArticle, type FinalizeArticle, type FinalizedArticle } from
 import { initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import type { SQSEvent } from "aws-lambda";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
+import type { VerifiedTierSource } from "@packages/tier-source";
 import { initInMemoryMeteredLegLedger } from "@packages/test-fixtures/providers/metered-leg-ledger";
 import type { RenderOutcome, RenderPage, ResidentialEgress, WebUnlockerEgress } from "./render-page.types";
 import { legInputHash } from "../metered-leg/leg-input-hash";
@@ -2236,5 +2239,76 @@ describe("a blocked Reddit recrawl reaching content selection", () => {
 		await run(createHandler({ ...ledger, publishEvent, transitionAndPersist, consumeRenderCrawlBudget: async () => ({ allowed: false }), renderPage: renderPageAnswering({ direct: blocked(403) }) }), { url: postUrl, trigger: "recrawl", unsupportedReason: "blocked" });
 		expect(published).toEqual([]);
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: postUrl, input: { reason: { kind: "blocked", cause: outcome === "budget" ? "spend-capped" : "edge-block" }, saveAttemptId: "attempt-1" } });
+	});
+});
+
+describe("a rendered social post that comes back as a login form", () => {
+	const postUrl = "https://www.facebook.com/riversiderowing/videos/1234567890/";
+	const now = new Date("2026-10-28T12:00:00.000Z");
+	const loginForm = `<html><head>
+		<title>Log in</title>
+		<meta property="og:title" content="15K views · 632 reactions | Harbour clean-up | 40 volunteers&#10;We filled two skips. | Riverside Rowing Club">
+		<meta property="og:description" content="Harbour clean-up | 40 volunteers&#10;We filled...">
+		<meta property="og:image" content="${CDN_BASE_URL}/harbour.jpg">
+	</head><body><main><p>Log in or sign up</p></main></body></html>`;
+
+	it("is served as a card built from the page's own metadata", async () => {
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const stored: VerifiedTierSource[] = [];
+		const { parseHtml } = initReadabilityParser({ siteRules: [], readabilityAdditions, coverageRules: { inspect: () => [] }, logWarn: () => {}, logError: () => {} });
+		const finalizeArticle = initFinalizeArticle({
+			parseHtml,
+			downloadMedia: async () => [],
+			processContent: async ({ html }) => html,
+			fetchThumbnailImage: async ({ candidates }) => ({ image: hostedImage, provenUnusable: [], fetched: candidates }),
+			putImageObject: async () => {},
+			imagesCdnBaseUrl: CDN_BASE_URL,
+		});
+		await run(createHandler({
+			publishEvent, finalizeArticle, renderPage: renderPageAnswering({ direct: rendered({ html: loginForm, finalUrl: postUrl }) }),
+			putTierSource: async ({ tier, html, evaluationHtml, metadata }) => { stored.push({ tier, html, evaluationHtml, metadata }); return metadata; },
+		}), { url: postUrl, trigger: "recrawl" });
+		const [emitted] = published;
+		assert(emitted);
+		expect(emitted.detailType).toBe(RecrawlContentExtractedEvent.detailType);
+
+		const store = initInMemoryArticleStore();
+		store.seed({ url: postUrl, metadata: { title: "", siteName: "www.facebook.com", excerpt: "", wordCount: 0 }, estimatedReadTime: 0,
+			freshness: { contentFetchedAt: now.toISOString() }, crawl: { kind: "pending", pendingSince: now.toISOString() }, summary: { kind: "pending", pendingSince: now.toISOString() }, summaryAutoHeal: { attempts: 0 } });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled: () => {}, now: () => now });
+		const info = jest.fn();
+		const putCard = jest.fn(async ({ metadata }: Parameters<HandlerDeps["putTierSource"]>[0]) => metadata);
+		const select = initRecrawlContentExtractedHandler({
+			readServedBody: async () => undefined,
+			coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+			listAvailableTierSources: async () => stored,
+			selectMostCompleteContent: initSelectMostCompleteContent({
+				createChatCompletion: async () => ({ choices: [{ message: { content: JSON.stringify({ kind: "none", reason: "Login form", readability: [{ candidate: labelForIndex(0), readable: false }] }) } }] }),
+				logger: noopLogger, deepseekCallFailedLog: noopLogger,
+			}).selectMostCompleteContent,
+			runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => now }), logger: noopLogger, now: () => now }),
+			writeCanonicalContent: async ({ source }) => ({ candidateId: source.metadata.id, tier: source.tier, contentLocation: "s3://content/canonical.html" }),
+			putTierSource: putCard, recordCrawlVersion: async () => {}, loadArticle: store.load, readCanonicalContent: async () => undefined,
+			transitionAndPersist, resolveOriginalUrl: async () => postUrl, verifyWrapperSource: async () => undefined,
+			publishRenderCrawlCommand: async () => { throw new Error("a rendered page is never rendered again"); },
+			fetchYouTubeVideoCard: async () => undefined, fetchRedditPostCard: async () => undefined,
+			now: () => now, logger: { ...noopLogger, info }, deepseekCallFailedLog: noopLogger,
+		});
+		const event = createSqsEvent({ url: postUrl });
+		event.Records[0].body = JSON.stringify({ detail: emitted.detail });
+
+		expect(await select(event, buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [] });
+
+		const row = await store.load(postUrl);
+		assert(row);
+		expect(row.crawl).toEqual({ kind: "ready" });
+		expect(row.metadata).toMatchObject({ title: "Riverside Rowing Club: Harbour clean-up | 40 volunteers", siteName: "Facebook", wordCount: 9 });
+		const [[{ html, metadata: { imageUrl } }]] = putCard.mock.calls;
+		assert(imageUrl);
+		expect(imageUrl.startsWith(CDN_BASE_URL)).toBe(true);
+		expect(html).toBe(`<p class="reader-embed-facade"><a href="${postUrl}" target="_blank" rel="noopener noreferrer"><img src="${imageUrl}" alt="Riverside Rowing Club: Harbour clean-up | 40 volunteers" loading="lazy"></a></p><p>Harbour clean-up | 40 volunteers</p><p>We filled two skips.</p>`);
+		const comparison = info.mock.calls.map(([message]) => String(message)).find((line) => line.startsWith(COMPARISON_COMPLETED));
+		assert(comparison);
+		expect(JSON.parse(comparison.slice(COMPARISON_COMPLETED.length))).toMatchObject({ outcome: "selected", selectionRule: "social-card-fallback" });
 	});
 });

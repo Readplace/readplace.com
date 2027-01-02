@@ -4,7 +4,7 @@ import type { Handler, SQSBatchItemFailure, SQSBatchResponse, SQSEvent, SQSRecor
 import type { RenderCrawlDetail, SelectionSourceKind } from "@packages/infra-components";
 import { type CoverageRuleModes, type SaveAttemptId, hasWrapperShape } from "@packages/domain/article";
 import { blockedCauseForStatus, type CrawlFailureReason, type UserId } from "@packages/article-state-types";
-import { type FetchRedditPostCard, type FetchYouTubeVideoCard, isBlockClassStatus } from "@packages/crawl-article";
+import { type FetchRedditPostCard, type FetchYouTubeVideoCard, isBlockClassStatus, socialPostCardOf } from "@packages/crawl-article";
 import { estimatedReadTimeFromWordCount } from "@packages/finalize-article";
 import { formatErrorLogLine, type Logger } from "@packages/logger";
 import { type DeepseekCallFailedLogLine, describeAiProviderError, deepseekCallFailedLogLine } from "@packages/ai-message";
@@ -151,20 +151,31 @@ function keptCopyOutcome(params: { selection: PreparedContentSelection; saveAtte
 	return { kind: "kept", comparison: "compared" } as const;
 }
 
-type OEmbedCard = { selectionRule: "video-card-fallback" | "post-card-fallback"; served: string; siteName: string; title: string; excerpt: string; wordCount: number; sourceUrl: string; imageUrl: string | undefined; html: string };
+type FallbackCard = { selectionRule: "video-card-fallback" | "post-card-fallback" | "social-card-fallback"; served: string; siteName: string; title: string; excerpt: string; wordCount: number; sourceUrl: string; imageUrl: string | undefined; html: string };
 
-async function fetchOEmbedCard(deps: SelectContentDependencies, originalUrl: string, mode: SelectionMode): Promise<OEmbedCard | "not-found" | undefined> {
-	const video = await deps.fetchYouTubeVideoCard({ url: originalUrl });
+type CardRequest = { url: string; saveAttemptId: SaveAttemptId; originalUrl: string; mode: SelectionMode; sources: readonly VerifiedTierSource[] };
+
+function socialCardFrom(params: { sources: readonly VerifiedTierSource[]; saveAttemptId: SaveAttemptId }): FallbackCard | undefined {
+	const [card] = params.sources
+		.filter((source) => source.tier === "tier-1" && source.metadata.attemptId === params.saveAttemptId && isSuccessStatus(source.metadata.httpStatus))
+		.flatMap(({ metadata: { sourceUrl, title, excerpt, imageUrl } }) => socialPostCardOf({ sourceUrl, title, excerpt, imageUrl }) ?? []);
+	return card === undefined ? undefined : { selectionRule: "social-card-fallback", served: "social post card", siteName: card.siteName, title: card.title, excerpt: card.excerpt, wordCount: card.wordCount, sourceUrl: card.sourceUrl, imageUrl: card.imageUrl, html: card.html };
+}
+
+async function findFallbackCard(deps: SelectContentDependencies, params: CardRequest): Promise<FallbackCard | "not-found" | undefined> {
+	const video = await deps.fetchYouTubeVideoCard({ url: params.originalUrl });
 	if (video === "not-found") return video;
-	if (video !== undefined) return { selectionRule: "video-card-fallback", served: "video card", siteName: "YouTube", title: video.title, excerpt: video.excerpt, wordCount: 0, sourceUrl: video.watchUrl, imageUrl: video.posterUrl, html: video.html };
-	if (mode !== "recrawl") return undefined;
-	const post = await deps.fetchRedditPostCard({ url: originalUrl });
-	if (post !== undefined) return { selectionRule: "post-card-fallback", served: "post card", siteName: "Reddit", title: post.title, excerpt: post.excerpt, wordCount: post.wordCount, sourceUrl: post.postUrl, imageUrl: post.posterUrl, html: post.html };
+	if (video !== undefined) return { selectionRule: "video-card-fallback", served: "oEmbed video card", siteName: "YouTube", title: video.title, excerpt: video.excerpt, wordCount: 0, sourceUrl: video.watchUrl, imageUrl: video.posterUrl, html: video.html };
+	const social = socialCardFrom(params);
+	if (social !== undefined) return social;
+	if (params.mode !== "recrawl") return undefined;
+	const post = await deps.fetchRedditPostCard({ url: params.originalUrl });
+	if (post !== undefined) return { selectionRule: "post-card-fallback", served: "oEmbed post card", siteName: "Reddit", title: post.title, excerpt: post.excerpt, wordCount: post.wordCount, sourceUrl: post.postUrl, imageUrl: post.posterUrl, html: post.html };
 	return undefined;
 }
 
-async function recoverOEmbedCard(deps: SelectContentDependencies, params: { url: string; saveAttemptId: SaveAttemptId; originalUrl: string; mode: SelectionMode }): Promise<{ card: OEmbedCard; source: VerifiedTierSource } | "not-found" | undefined> {
-	const card = await fetchOEmbedCard(deps, params.originalUrl, params.mode);
+async function recoverFallbackCard(deps: SelectContentDependencies, params: CardRequest): Promise<{ card: FallbackCard; source: VerifiedTierSource } | "not-found" | undefined> {
+	const card = await findFallbackCard(deps, params);
 	if (card === undefined) return undefined;
 	if (card === "not-found") return card;
 	const metadata = candidateProvenance({
@@ -192,11 +203,11 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 		const keepRow = params.liveAttempt?.outcome === "deferred" || prepared.legacyCanonicalWithheld;
 		const uncomparable = prepared.committedBody === "uncomparable";
 		const nothingReadable = prepared.selected === undefined && !keepRow && !uncomparable && prepared.selectionRule !== "judge-deferred";
-		const cardLookup = nothingReadable ? await recoverOEmbedCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode }) : undefined;
+		const cardLookup = nothingReadable ? await recoverFallbackCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode, sources: prepared.sources }) : undefined;
 		const recovered = cardLookup === "not-found" ? undefined : cardLookup;
 		const selection: PreparedContentSelection = recovered === undefined ? prepared : {
 			...prepared, selected: recovered.source, outcome: "selected", selectionRule: recovered.card.selectionRule, sources: [...prepared.sources, recovered.source],
-			readableIds: new Set([...prepared.readableIds, recovered.source.metadata.id]), reason: `no readable candidate (${prepared.reason}); served the oEmbed ${recovered.card.served}`,
+			readableIds: new Set([...prepared.readableIds, recovered.source.metadata.id]), reason: `no readable candidate (${prepared.reason}); served the ${recovered.card.served}`,
 		};
 		const expected = selection.article.contentSelection;
 		const source = selection.selected;

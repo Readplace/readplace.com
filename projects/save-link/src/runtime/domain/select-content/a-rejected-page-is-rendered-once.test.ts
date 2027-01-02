@@ -171,6 +171,10 @@ describe("a save that a render cannot help keeps its outcome", () => {
 			name: "a video with a card", sources: [source()], transition: promoteTier,
 			deps: { fetchYouTubeVideoCard: async () => ({ title: "A talk", excerpt: "A channel", watchUrl: "https://www.youtube.com/watch?v=abcdefghijk", posterUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", html: "<p>A talk</p>" }) },
 		},
+		{
+			name: "an unrendered login form that describes a social post with a caption and a picture", transition: promoteTier,
+			sources: [source({ sourceUrl: "https://www.instagram.com/p/AbC123xyz/", title: 'Maple Street Bakery on Instagram: "Rye is back."', excerpt: "214 likes", imageUrl: "https://images.example-cdn.test/rye.jpg" })],
+		},
 	])("settles $name without a render", async ({ transition, ...params }) => {
 		const { commands, transitions } = await select(params);
 

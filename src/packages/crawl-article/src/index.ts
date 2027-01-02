@@ -19,6 +19,7 @@ export { initFetchYouTubeVideoCard } from "./youtube-video-card";
 export type { FetchYouTubeVideoCard } from "./youtube-video-card";
 export { initFetchRedditPostCard, parseRedditPostUrl } from "./reddit-post-card";
 export type { FetchRedditPostCard } from "./reddit-post-card";
+export { socialPostCardOf } from "./social-post-card";
 export {
 	extractThumbnailCandidates,
 	initFetchThumbnailImage,

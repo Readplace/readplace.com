@@ -31,7 +31,7 @@ export interface PreparedContentSelection {
 	selected: VerifiedTierSource | undefined;
 	outcome: "selected" | "retained" | "no-readable" | "refused";
 	reason: string;
-	selectionRule: "first-capture" | "superseded-by-canonical" | "direct-resource" | "unchanged-content" | "judge" | "provider-rejected-fallback" | "own-capture-over-verdict" | "lone-body" | "lone-error-status" | "near-identical-refresh" | "judge-deferred" | "video-card-fallback" | "post-card-fallback" | "refresh-refused" | "coverage-loss-retained" | "live-error-retained" | "uncomparable-canonical-retained";
+	selectionRule: "first-capture" | "superseded-by-canonical" | "direct-resource" | "unchanged-content" | "judge" | "provider-rejected-fallback" | "own-capture-over-verdict" | "lone-body" | "lone-error-status" | "near-identical-refresh" | "judge-deferred" | "video-card-fallback" | "post-card-fallback" | "social-card-fallback" | "refresh-refused" | "coverage-loss-retained" | "live-error-retained" | "uncomparable-canonical-retained";
 	ownCaptureFailed: boolean;
 	readableIds: ReadonlySet<CandidateId>;
 	audit?: SelectionAudit;
