@@ -27,9 +27,10 @@ import type { SelectMostCompleteContent } from "./select-content";
 import type { WriteCanonicalContent } from "./tier-source-access.types";
 import type { RecordCrawlVersion } from "./crawl-versions";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
+import { stripHtml } from "../generate-summary/strip-html";
 import { resolveCanonicalImageUrl } from "./resolve-canonical-image-url";
 import { resolveCanonicalPublishedOn } from "./resolve-canonical-published-on";
-import { type LiveAttempt, type PreparedContentSelection, type SelectionMode, initLogContentSelection, initPrepareContentSelection, isSuccessStatus } from "./prepare-content-selection";
+import { type LiveAttempt, type PreparedContentSelection, type SelectionMode, LONE_BODY_MIN_WORDS, initLogContentSelection, initPrepareContentSelection, isSuccessStatus } from "./prepare-content-selection";
 import { markNoReadableArticle } from "./mark-no-readable-article";
 import { keepUncomparableCanonical } from "./keep-uncomparable-canonical";
 import { SELECT_CONTENT_MAX_RECEIVE_COUNT } from "./max-receive-count";
@@ -162,6 +163,18 @@ function socialCardFrom(params: { sources: readonly VerifiedTierSource[]; saveAt
 	return card === undefined ? undefined : { selectionRule: "social-card-fallback", served: "social post card", siteName: card.siteName, title: card.title, excerpt: card.excerpt, wordCount: card.wordCount, sourceUrl: card.sourceUrl, imageUrl: card.imageUrl, html: card.html };
 }
 
+const CAPTION_OPENING_LENGTH = 40;
+const withoutWhitespace = (text: string) => text.replace(/\s+/g, "");
+
+function lacksPostCaption(params: { selected: VerifiedTierSource | undefined; sources: readonly VerifiedTierSource[]; saveAttemptId: SaveAttemptId }): boolean {
+	const { selected } = params;
+	if (selected?.tier !== "tier-1" || selected.metadata.wordCount >= LONE_BODY_MIN_WORDS) return false;
+	const card = socialCardFrom(params);
+	if (card === undefined) return false;
+	const captionOpening = withoutWhitespace(stripHtml(card.html)).replace(/(\.\.\.|…)$/, "").slice(0, CAPTION_OPENING_LENGTH);
+	return !withoutWhitespace(stripHtml(selected.html)).includes(captionOpening);
+}
+
 async function findFallbackCard(deps: SelectContentDependencies, params: CardRequest): Promise<FallbackCard | "not-found" | undefined> {
 	const video = await deps.fetchYouTubeVideoCard({ url: params.originalUrl });
 	if (video === "not-found") return video;
@@ -202,12 +215,13 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 		}
 		const keepRow = params.liveAttempt?.outcome === "deferred" || prepared.legacyCanonicalWithheld;
 		const uncomparable = prepared.committedBody === "uncomparable";
-		const nothingReadable = prepared.selected === undefined && !keepRow && !uncomparable && prepared.selectionRule !== "judge-deferred";
+		const postWithoutCaption = lacksPostCaption({ selected: prepared.selected, sources: prepared.sources, saveAttemptId: params.saveAttemptId });
+		const nothingReadable = (prepared.selected === undefined || postWithoutCaption) && !keepRow && !uncomparable && prepared.selectionRule !== "judge-deferred";
 		const cardLookup = nothingReadable ? await recoverFallbackCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode, sources: prepared.sources }) : undefined;
 		const recovered = cardLookup === "not-found" ? undefined : cardLookup;
 		const selection: PreparedContentSelection = recovered === undefined ? prepared : {
 			...prepared, selected: recovered.source, outcome: "selected", selectionRule: recovered.card.selectionRule, sources: [...prepared.sources, recovered.source],
-			readableIds: new Set([...prepared.readableIds, recovered.source.metadata.id]), reason: `no readable candidate (${prepared.reason}); served the ${recovered.card.served}`,
+			readableIds: new Set([...prepared.readableIds, recovered.source.metadata.id]), reason: `${postWithoutCaption ? "the chosen page lacks the post's caption" : "no readable candidate"} (${prepared.reason}); served the ${recovered.card.served}`,
 		};
 		const expected = selection.article.contentSelection;
 		const source = selection.selected;

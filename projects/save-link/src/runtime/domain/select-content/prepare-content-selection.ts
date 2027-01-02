@@ -43,7 +43,7 @@ export interface PreparedContentSelection {
 }
 
 const EMPTY_TEXT_HASH = computeCanonicalContentHash("");
-const LONE_BODY_MIN_WORDS = 100;
+export const LONE_BODY_MIN_WORDS = 100;
 
 function bodyIsReadable(body: { html: string; wordCount: number }): boolean {
 	return body.html.trim().length > 0 && (body.wordCount > 0 || /<(?:img|video|audio|iframe)\b/i.test(body.html));

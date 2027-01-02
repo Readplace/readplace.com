@@ -1084,10 +1084,10 @@ describe("the social card fallback", () => {
 	const CARD_HTML = `<p class="reader-embed-facade"><a href="${POST_URL}" target="_blank" rel="noopener noreferrer"><img src="${PICTURE}" alt="Riverside Rowing Club: Harbour clean-up | 40 volunteers" loading="lazy"></a></p><p>Harbour clean-up | 40 volunteers</p><p>We filled two skips.</p>`;
 	const earlierAttempt = SaveAttemptIdSchema.parse("earlier-attempt");
 	const socialRequest = { ...request, url: POST_URL, candidates: [], liveAttempt: { outcome: "body" as const } };
-	function loginPage(overrides: Partial<VerifiedTierSource["metadata"]> = {}, tier: VerifiedTierSource["tier"] = "tier-1"): VerifiedTierSource {
-		return { tier, html: LOGIN_HTML, metadata: { ...candidateProvenance({
+	function loginPage(overrides: Partial<VerifiedTierSource["metadata"]> = {}, tier: VerifiedTierSource["tier"] = "tier-1", html = LOGIN_HTML): VerifiedTierSource {
+		return { tier, html, metadata: { ...candidateProvenance({
 			metadata: { title: "15K views · 632 reactions | Harbour clean-up | 40 volunteers\nWe filled two skips. | Riverside Rowing Club", siteName: "facebook.com", excerpt: "Harbour clean-up | 40 volunteers\nWe filled...", wordCount: 5, estimatedReadTime: 1, imageUrl: PICTURE },
-			html: LOGIN_HTML, evaluationHtml: LOGIN_HTML, attemptId: request.saveAttemptId, originalUrl: POST_URL, sourceUrl: POST_URL, kind: tier === "tier-0" ? "extension" : "live", fetchedAt: NOW, httpStatus: 200, renderedThrough: "direct-egress",
+			html, evaluationHtml: html, attemptId: request.saveAttemptId, originalUrl: POST_URL, sourceUrl: POST_URL, kind: tier === "tier-0" ? "extension" : "live", fetchedAt: NOW, httpStatus: 200, renderedThrough: "direct-egress",
 		}), id: cid("login-page"), ...overrides } };
 	}
 	function wholePost(tier: VerifiedTierSource["tier"], attemptId: SaveAttemptId): VerifiedTierSource {
@@ -1200,6 +1200,64 @@ describe("the social card fallback", () => {
 		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
 		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: card });
 		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "retained", selectionRule: "judge", selectedCandidateId: card.metadata.id });
+	});
+
+	const picksTheLoginPage: TestDependencies["selectMostCompleteContent"] = async () => ({ kind: "winner", candidateId: cid("login-page"), reason: "The title holds the post" });
+	const CAPTION_LACKING = "the chosen page lacks the post's caption (The title holds the post); served the social post card";
+
+	it.each([
+		{ ...socialRequest, mode: "refresh" as const, refresh: { bodyHash: "raw-body-hash", contentFetchedAt: NOW } },
+		{ ...socialRequest, mode: "recrawl" as const },
+		{ ...socialRequest, mode: "save" as const },
+	])("serves the card when a $mode's judge picks the login form", async (chosen) => {
+		const { work, deps } = setupSocial({ selectMostCompleteContent: picksTheLoginPage });
+
+		await work(chosen);
+
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: expect.objectContaining({ html: CARD_HTML }) });
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "selected", selectionRule: "social-card-fallback", reason: CAPTION_LACKING });
+	});
+
+	it.each([
+		{ name: "the judge keeps", freshHtml: "<p>Log in to your account</p>" },
+		{ name: "the fresh page repeats", freshHtml: LOGIN_HTML },
+	])("replaces a stored login form that $name", async ({ freshHtml }) => {
+		const stored = loginPage({ id: cid("stored-login-page"), attemptId: earlierAttempt });
+		const fresh = loginPage({ attemptId: laterRequest.saveAttemptId }, "tier-1", freshHtml);
+		const { work, deps } = setupSocial({
+			loadArticle: async () => article({ url: POST_URL, freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(LOGIN_HTML) }, contentSelection: { candidateId: stored.metadata.id, tier: "tier-1", revision: 1 } }),
+			listAvailableTierSources: async () => [stored, fresh],
+			selectMostCompleteContent: async () => ({ kind: "winner", candidateId: stored.metadata.id, reason: "The title holds the post" }),
+		});
+
+		await work({ ...socialRequest, mode: "recrawl", saveAttemptId: laterRequest.saveAttemptId, candidates: [{ id: fresh.metadata.id, tier: "tier-1" }] });
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledTimes(1);
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlPromoteTier, expect.objectContaining({ input: expect.objectContaining({ metadata: expect.objectContaining({ title: "Riverside Rowing Club: Harbour clean-up | 40 volunteers" }) }) }));
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "selected", selectionRule: "social-card-fallback" });
+	});
+
+	it.each([
+		{ name: "holds the caption across inline tags", page: loginPage({}, "tier-1", "<p>Harbour <b>clean-up</b> | 40 volunteers</p><p>We filled two <i>skips</i>.</p>") },
+		{ name: "holds 100 words or more", page: loginPage({ wordCount: 100 }) },
+		{ name: "holds no picture for a card", page: loginPage({ imageUrl: undefined }) },
+		{ name: "is the reader's own capture", page: loginPage({}, "tier-0") },
+	])("keeps the judge's pick when it $name", async ({ page }) => {
+		const { work, deps } = setupSocial({ listAvailableTierSources: async () => [page], selectMostCompleteContent: picksTheLoginPage });
+
+		await work(socialRequest);
+
+		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
+		expect(deps.writeCanonicalContent).toHaveBeenCalledWith({ url: POST_URL, source: page });
+	});
+
+	it("writes nothing over a stored login form while the live crawl is deferred", async () => {
+		const stored = loginPage({ attemptId: socialRequest.saveAttemptId });
+		const { work, deps } = setupSocial({ loadArticle: async () => articleShowing(stored), listAvailableTierSources: async () => [stored] });
+
+		await work({ ...socialRequest, mode: "recrawl", liveAttempt: { outcome: "deferred" } });
+
+		expect(deps.putTierSource).toHaveBeenCalledTimes(0);
 	});
 
 	it("replaces a stored card when the judge picks a fresh readable page", async () => {
