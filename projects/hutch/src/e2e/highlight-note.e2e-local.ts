@@ -410,6 +410,9 @@ async function addNotedHighlight(page: Page, note: string): Promise<string> {
 	await dialog.locator('[data-test-action="highlight-note-save"]').click();
 	await expect(page.locator(PREVIEW)).toHaveCount(1, { timeout: SETTLE_MS });
 	await expect(page.locator(OPEN_NOTE_DIALOG)).toHaveCount(0);
+	await expect(page.locator(HTMX_IN_MOTION)).toHaveCount(0, {
+		timeout: SETTLE_MS,
+	});
 	const highlightId = await page
 		.locator(RAIL_ROW)
 		.getAttribute("data-test-highlight-row");
