@@ -127,7 +127,7 @@ const ARTICLE_PROPERTY_DOCS = {
 	contentState:
 		"<code>available</code>, <code>processing</code> or <code>unavailable</code>: whether the article has readable content, is still being prepared, or ended without any.",
 	contentVersion:
-		"changes when the article's content, metadata, crawl outcome or summary changes. Fetch the document again when it does.",
+		"changes when the article's content, metadata, crawl outcome or summary changes. Fetch the document again when it does. A highlight or its note doesn't change it.",
 	mediaKind:
 		'the kind of an uploaded file, such as <code>"book"</code> or <code>"audio"</code>; <code>null</code> for a saved link.',
 	durationSeconds: "the length in seconds of an uploaded audio file the reader owns; <code>null</code> otherwise.",

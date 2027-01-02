@@ -4,6 +4,7 @@ import { HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./buil
 import { generatedContentOf } from "../../generated-content-of";
 import { toArticleSubEntity } from "../../api/article-siren";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
+import { loadHighlightsInContentVersion } from "./highlights-in-content-version";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 
 import assert from "node:assert";
@@ -98,7 +99,7 @@ const ArticleMoveBodySchema = z.union([
 export function initReadlistCardRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent"
+		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent" | "listArticleHighlights" | "logError"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -249,7 +250,10 @@ export function initReadlistCardRoutes(
 			deps.resolveReaderProvenance(article.provenance),
 		]);
 		if (wantsSiren(req)) {
-			const context = await resolveReadlistContext(req, userId);
+			const [context, highlightsByUrl] = await Promise.all([
+				resolveReadlistContext(req, userId),
+				loadHighlightsInContentVersion(deps, { oauthClientId: req.oauthClientId, userId, articles: [article] }),
+			]);
 			const { state } = context;
 			const { rel: _rel, ...entity } = toArticleSubEntity(article, {
 				addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
@@ -265,6 +269,7 @@ export function initReadlistCardRoutes(
 				now: deps.now(),
 				pollCount: parsePollParam(req.query.poll, MAX_POLLS) + 1,
 				enclosure: ownedEnclosure({ viewer: viewerFor(userId), article }),
+				highlights: highlightsByUrl.get(article.url),
 				readerProvenance,
 			});
 			res.set("Cache-Control", "private, no-cache");
