@@ -171,7 +171,6 @@ import { parseAdminTotpSecrets } from "../web/pages/admin/admin-totp-secrets";
 import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema, NEW_CUSTOM_EMAIL_DELIVERY_MODE } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
-import { initInMemoryPendingViewHighlights } from "./pending-view-highlights/in-memory-pending-view-highlights";
 
 /**
  * Hutch SSR does not run PDF extraction in-process — the
@@ -612,7 +611,6 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			logError,
 		}),
 		importSessionStore,
-		...initInMemoryPendingViewHighlights({ now: () => new Date() }),
 		...initInMemoryMediaUploadSessions(),
 		...mediaPending,
 		presignMediaImage: initInMemoryPresignMediaImage().presignMediaImage,

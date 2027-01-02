@@ -1,6 +1,5 @@
 import { ARTICLE_HIGHLIGHT_CLASS } from "./article-highlight-class";
 import { highlightTabStop, PANEL_ATTRIBUTE } from "./highlight-popover.client";
-import { HIGHLIGHTS_RENDERED_EVENT } from "./highlights-rendered-event";
 import { assert, boundariesOf, type Passage, passageOf } from "./pending-highlight.client";
 import { type PlacementViewport, VIEWPORT_GUTTER_PX } from "./place-clear-of-passage";
 
@@ -190,7 +189,6 @@ export function initSelectionMode(deps: SelectionModeDeps): SelectionMode {
 
 	document.addEventListener("htmx:beforeSwap", keep);
 	document.addEventListener("htmx:afterSettle", reconcile);
-	document.addEventListener(HIGHLIGHTS_RENDERED_EVENT, reconcile);
 	document.addEventListener("htmx:historyRestore", () => exit({ restoreFocus: false }));
 
 	applyHold();

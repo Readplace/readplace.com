@@ -91,9 +91,9 @@ function collectReferencedEvents(queries: readonly string[]): Set<string> {
 }
 
 describe("buildAnalyticsDashboardBody — drift prevention", () => {
-	it("emits 72 widgets (7 traffic+audience, 3 conversions, 3 imports+medium, 3 subscriptions, 2 view-funnel, 1 internal-clicks, 5 save-funnel, 1 summary-engagement, 2 audience-device, 1 errors, 3 homepage, 1 landing-path-signups, 1 arm-tier-signups, 2 page-depth, 1 blog-traffic, 2 signup-form, 2 checkout-funnel, 1 paid-conversions, 1 oauth-client-acquisition, 1 save-refusals, 2 public-reader-controls, 1 public-save-limit-funnel, 1 epub-downloads, 2 paid EPUB campaign, 5 queue-digest, 3 key-event-counters, 2 gmail-failure-counters, 1 gmail-failures-by-reason, 1 deepseek-cost, 1 checkout-by-source-and-offer, 1 activation-threshold, 1 trial-emails, 1 keep-offer, 3 highlights, 1 highlights-reanchored, 1 logged-out-highlights, 1 highlights-copied, 1 highlights-shared) — adding or dropping one without updating this count is a deliberate signal to review the dashboard's scope", () => {
+	it("emits 71 widgets (7 traffic+audience, 3 conversions, 3 imports+medium, 3 subscriptions, 2 view-funnel, 1 internal-clicks, 5 save-funnel, 1 summary-engagement, 2 audience-device, 1 errors, 3 homepage, 1 landing-path-signups, 1 arm-tier-signups, 2 page-depth, 1 blog-traffic, 2 signup-form, 2 checkout-funnel, 1 paid-conversions, 1 oauth-client-acquisition, 1 save-refusals, 2 public-reader-controls, 1 public-save-limit-funnel, 1 epub-downloads, 2 paid EPUB campaign, 5 queue-digest, 3 key-event-counters, 2 gmail-failure-counters, 1 gmail-failures-by-reason, 1 deepseek-cost, 1 checkout-by-source-and-offer, 1 activation-threshold, 1 trial-emails, 1 keep-offer, 3 highlights, 1 highlights-reanchored, 1 highlights-copied, 1 highlights-shared) — adding or dropping one without updating this count is a deliberate signal to review the dashboard's scope", () => {
 		const body = buildBody();
-		expect(body.widgets).toHaveLength(72);
+		expect(body.widgets).toHaveLength(71);
 	});
 
 	it.each([
@@ -714,20 +714,6 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		expect(query).toContain("| stats count(*) as highlights by event, action, bin(1d)");
 	});
 
-	it("follows logged-out highlights from kept in the browser to claimed into an account", () => {
-		const widget = buildBody().widgets.find(
-			({ properties }) => properties.title === "Logged-out highlights: kept, limit reached, handed over, claimed",
-		);
-		assert(widget, "the logged-out highlights widget must exist");
-		expect(widget).toMatchObject({ type: "log", x: 0, y: 350, width: 24, height: 8, properties: { view: "table" } });
-		const query = widget.properties.query;
-		assert(typeof query === "string");
-		expect(query).toContain(
-			`event in ["${ANALYTICS_EVENTS.viewHighlight}","${ANALYTICS_EVENTS.viewHighlightsHandedOver}","${ANALYTICS_EVENTS.viewHighlightsClaimed}"]`,
-		);
-		expect(query).toContain("by event, action, bin(1d)");
-	});
-
 	it("counts highlight creates and creates deleted within 30 s, by origin, beside the created / deleted chart", () => {
 		const widget = buildBody().widgets.find(
 			({ properties }) => properties.title === "Highlights by origin: creates and quick deletes",
@@ -771,7 +757,7 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		expect(query).toContain("| stats count(*) as opened by origin, bin(1d)");
 	});
 
-	it("charts highlights copied per day by surface, panel and rail alike, with logged-out /view copies as their own series, on a row of its own below the logged-out highlights, above the counter row", () => {
+	it("charts highlights copied per day by surface, panel and rail alike, above the counter row", () => {
 		const widget = buildBody().widgets.find(
 			({ properties }) => properties.title === "Highlights copied per day, by surface",
 		);
@@ -779,7 +765,7 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		expect(widget).toMatchObject({
 			type: "log",
 			x: 0,
-			y: 358,
+			y: 350,
 			width: 12,
 			height: 8,
 			properties: { view: "timeSeries" },
@@ -787,9 +773,9 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		const query = widget.properties.query;
 		assert(typeof query === "string");
 		expect(query).toContain(
-			`| filter stream = "${STREAMS.analytics}" and (event = "${ANALYTICS_EVENTS.highlightCopied}" or (event = "${ANALYTICS_EVENTS.viewHighlight}" and action = "copied"))`,
+			`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.highlightCopied}"`,
 		);
-		expect(query).toContain('| fields coalesce(surface, "view") as copiedOn | stats count(*) as copied by copiedOn, bin(1d)');
+		expect(query).toContain("| stats count(*) as copied by surface, bin(1d)");
 	});
 
 	it("charts highlights shared per day by method beside the highlights copied, with no highlight text in the query", () => {
@@ -800,7 +786,7 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		expect(widget).toMatchObject({
 			type: "log",
 			x: 12,
-			y: 358,
+			y: 350,
 			width: 12,
 			height: 8,
 			properties: { view: "timeSeries" },

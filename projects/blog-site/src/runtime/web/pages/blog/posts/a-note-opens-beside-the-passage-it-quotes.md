@@ -1,14 +1,16 @@
 ---
 title: "A note opens beside the passage it quotes"
-description: "A note now opens in a small panel beside its passage, not in a dialog over a blurred article. Shared pages carry the same note and delete actions."
+description: "A note now opens in a small panel beside its passage, not in a dialog over a blurred article."
 excerpt: "The dialog that blurred the article is gone. A note is typed beside the words it quotes."
-tldr: "Notes on a highlight now open in a small panel beside the passage they quote, instead of a dialog that dimmed and blurred the whole article. Readplace places the panel above or below the words, keeps it with them while the page scrolls, and leaves the rest of the article readable while the note is typed. Shared article pages carry the same note and delete actions too, signed out included, and a note typed there no longer disappears when the page checks for its TL;DR in the background."
+tldr: "Notes on a highlight now open in a small panel beside the passage they quote, instead of a dialog that dimmed and blurred the whole article. Readplace places the panel above or below the words, keeps it with them while the page scrolls, and leaves the rest of the article readable while the note is typed."
 slug: "a-note-opens-beside-the-passage-it-quotes"
 date: "2026-11-23"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "add notes to highlights, annotate articles online, margin notes while reading, read it later with notes, highlight and annotate web articles, notes on saved articles, annotate shared articles, readplace notes"
 ---
+
+*Updated 1 January 2027: shared pages no longer offer highlights to a signed-out visitor, so the section on shared links describes how they worked from November 2026 until then. The panel works as described for signed-in readers.*
 
 Add note asked for words about a passage it had just hidden. The editor opened as a dialog in the centre of the screen, the article behind it went dim and blurred, and the highlighted sentence sat somewhere behind the blur. Writing about it meant remembering it.
 
@@ -30,7 +32,7 @@ That matters most on the notes that take a while... the ones where the sentence 
 
 ## A shared link carries the same pen
 
-A shared Readplace page already lets a visitor without an account [keep up to 5 highlights in the browser](/blog/highlight-a-shared-article-without-an-account?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=post-highlight-a-shared-article-without-an-account). Managing them was another matter. A kept mark answered nothing on hover or click, couldn't be reached from the keyboard or described by a screen reader, and its note went away only by opening the form and deleting the text.
+A shared Readplace page already let a visitor without an account [keep up to 5 highlights in the browser](/blog/highlight-a-shared-article-without-an-account?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=post-highlight-a-shared-article-without-an-account), a feature since removed. Managing them was another matter. A kept mark answered nothing on hover or click, couldn't be reached from the keyboard or described by a screen reader, and its note went away only by opening the form and deleting the text.
 
 The shared page now renders the reader's own controls. Hovering or tapping a mark opens the preview and its actions, Add note opens the same panel beside the passage, and Delete highlight asks before anything goes. The rows of the Highlights card gained a Delete note of their own. All of it stays in the browser, like the marks themselves, until an account claims them.
 
@@ -40,4 +42,4 @@ One background job lost its claws along the way. The shared page polls for the a
 
 A note written tonight outlives tonight's copy of the article: when a fresh crawl replaces the body, [the highlight under it finds its sentence again](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage) and the note rides with it.
 
-Select a sentence in any article on [the readlist](/queue?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=readlist) and the toolbar offers Add note. On a shared link the same selection works signed out, with the first 5 marks held by the browser. A saved article is the only thing the panel needs, and [readplace.com](/?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=home) turns any link into one.
+Select a sentence in any article on [the readlist](/queue?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=readlist) and the toolbar offers Add note. A saved article is the only thing the panel needs, and [readplace.com](/?utm_source=blog-a-note-opens-beside-the-passage-it-quotes&utm_medium=internal&utm_content=home) turns any link into one.

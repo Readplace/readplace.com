@@ -53,7 +53,6 @@ const baseInput: ViewPageInput = {
 	],
 	backLink: undefined,
 	endCta: undefined,
-	offersLocalHighlights: false,
 };
 
 const endCta: ViewEndCta = {
@@ -578,17 +577,11 @@ describe("ViewPage", () => {
 		expect(doc.querySelector("[data-test-view-cta] > .reading-frame > .view__cta-content")).not.toBeNull();
 	});
 
-	it("renders no highlight panels beside a public view's article, which keeps its highlights in the browser", () => {
+	it("renders no highlight panels beside a public view's article", () => {
 		const doc = render(baseInput);
 
 		expect(doc.querySelector("[data-test-reader-content]")).not.toBeNull();
 		expect(doc.querySelector("#manage-highlights")).toBeNull();
-	});
-
-	it("marks the Save bar as the floor a docked Highlight bar sits above", () => {
-		const doc = render(baseInput);
-
-		expect(doc.querySelector("[data-test-view-cta]")?.hasAttribute("data-highlight-toolbar-floor")).toBe(true);
 	});
 
 	it("keeps the rail an unnamed div holding only the hidden table of contents while the reader view is pending", () => {

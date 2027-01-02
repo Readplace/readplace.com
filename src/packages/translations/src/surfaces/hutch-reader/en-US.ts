@@ -389,33 +389,6 @@ export const enUS = {
 				other: "Readplace book: {count} articles",
 			},
 		},
-		highlights: {
-			title: "Highlights",
-			kept: "Kept in this browser only. Up to {limit}.",
-			elsewhere: "On other articles",
-			notFound: "Not found in this version",
-			jump: "Jump",
-			addNote: "Add note",
-			editNote: "Edit note",
-			noteLabel: "Note",
-			saveNote: "Save note",
-			popup: {
-				title: "Keep your highlights",
-				body: "This browser keeps up to {limit} highlights. Create a free account to keep them and add as many as you like.",
-				tooLong: "A passage or note longer than {max} characters needs an account.",
-			},
-			actions: {
-				signup: "Create a free account",
-				login: "Log in",
-				notNow: "Not now",
-			},
-		},
-		highlightsClaim: {
-			title: "Keep your highlights",
-			body: "Adding the highlights you made in this browser to your account.",
-			submit: "Keep my highlights",
-			seoTitle: "Keep your highlights — Readplace",
-		},
 		endCta: {
 			founderLine:
 				"You just read one of my posts in Readplace. I built it so the articles I meant to read would still be there when I had time for them.",

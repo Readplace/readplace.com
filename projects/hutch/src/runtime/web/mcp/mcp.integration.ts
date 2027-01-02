@@ -12,7 +12,6 @@ import type { TestAppHarness } from "../../test-app";
 import { MCP_PROTOCOL_VERSION } from "./protocol";
 import {
 	GET_ARTICLE_SUMMARY_LEGACY_NAME,
-	GET_RELATED_ARTICLES_LEGACY_NAME,
 	TOOL_DEFINITIONS,
 } from "./tool-definitions";
 
@@ -316,7 +315,7 @@ describe("MCP server over the real app", () => {
 		expect(list.body.result.structuredContent.total).toBe(0);
 	});
 
-	it("advertises the read tools, the status writes, and the app-only delete", async () => {
+	it("advertises the save, read and highlight tools, readlist creation, and the app-only delete", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const accessToken = await obtainAccessToken(harness);
 		const response = await callTool(harness, accessToken, {
@@ -333,9 +332,6 @@ describe("MCP server over the real app", () => {
 			"get_article_content",
 			"find_quotes",
 			"create_readlist",
-			"add_to_readlist",
-			"mark_as_read",
-			"mark_as_unread",
 			"get_article_deletion_steps",
 			"list_highlights",
 			"create_highlight",
@@ -531,14 +527,11 @@ describe("MCP server over the real app", () => {
 		expect(legacy.body.result).toEqual(current.body.result);
 	});
 
-	it("accepts the retired delete name while advertising only the new name", async () => {
+	it("refuses the retired delete name as an unknown tool", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const token = await obtainAccessToken(harness);
-		const advertised = await callTool(harness, token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
-		expect(advertised.body.result.tools.filter((entry: { name: string }) => entry.name === "delete_article")).toEqual([]);
-		const legacy = await callTool(harness, token, tool("delete_article"));
-		const current = await callTool(harness, token, tool("get_article_deletion_steps"));
-		expect(legacy.body.result).toEqual(current.body.result);
+		const retired = await callTool(harness, token, tool("delete_article"));
+		expect(retired.body.error).toEqual({ code: -32602, message: "Unknown tool: delete_article" });
 	});
 
 	it("creates readlists, saves into two, resolves their articles, and files by a new name", async () => {
@@ -606,11 +599,6 @@ describe("MCP server over the real app", () => {
 		expect(article.readlists).toEqual([work]);
 		const fetched = await callTool(harness, token, tool("get_article", { id: article.id }));
 		expect(fetched.body.result.structuredContent.article).toEqual(article);
-		const related = await callTool(harness, token, tool(GET_RELATED_ARTICLES_LEGACY_NAME, { id: article.id }));
-		expect(related.body.result.structuredContent).toEqual({ status: "skipped" });
-		expect(related.body.result.content).toEqual([
-			{ type: "text", text: "No related saves are available for that article." },
-		]);
 		const marked = await callTool(harness, token, tool("mark_as_read", { id: article.id }));
 		expect(marked.body.result.structuredContent.article.status).toBe("read");
 		const restored = await callTool(harness, token, tool("add_to_readlist", { id: article.id, readlist: DEFAULT_READLIST_SLUG }));
@@ -747,20 +735,6 @@ describe("MCP server over the real app", () => {
 		expect(highlights.body.result.structuredContent.highlights).toHaveLength(1);
 		const discovered = await callTool(harness, token, tool("list_readlists"));
 		expect(discovered.body.result.structuredContent.readlists.map((r: { name: string }) => r.name)).toEqual(["All", "Work"]);
-		const listed = await callTool(harness, token, { jsonrpc: "2.0", id: nextId++, method: "tools/list" });
-		expect(listed.body.result.tools).toHaveLength(TOOL_DEFINITIONS.length);
-	});
-
-	it("refuses the related articles to a caller on the free plan, as the reader page locks Next read", async () => {
-		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-		const token = await obtainAccessToken(harness);
-		const id = await saveAndGetFirstId(harness, token);
-		const user = await harness.auth.findUserByEmail("mcp@example.com");
-		assert(user);
-		await harness.subscriptionProviders.upsertTrialing({ userId: user.userId, trialEndsAt: "2000-01-01T00:00:00.000Z" });
-		const related = await callTool(harness, token, tool(GET_RELATED_ARTICLES_LEGACY_NAME, { id }));
-		expect(related.body.result.isError).toBe(true);
-		expect(related.body.result.structuredContent).toBeUndefined();
 		const listed = await callTool(harness, token, { jsonrpc: "2.0", id: nextId++, method: "tools/list" });
 		expect(listed.body.result.tools).toHaveLength(TOOL_DEFINITIONS.length);
 	});

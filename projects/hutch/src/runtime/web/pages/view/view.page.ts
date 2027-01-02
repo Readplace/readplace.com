@@ -766,11 +766,6 @@ function handleViewArticle(
 					readerNotice: readerNoticeOf(state.readerView),
 					backLink: req.userId === undefined ? undefined : publicViewBackLink(),
 					endCta: endCta ?? endSend,
-					offersLocalHighlights:
-						req.userId === undefined &&
-						state.content !== undefined &&
-						readerNoticeOf(state.readerView) === undefined &&
-						!isPrivateItemUrl(articleUrl),
 					now: deps.now(),
 					signedIn: req.userId !== undefined,
 				}),

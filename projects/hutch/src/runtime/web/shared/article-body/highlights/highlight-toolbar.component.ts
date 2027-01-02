@@ -71,7 +71,6 @@ export function renderHighlightToolbar(input: {
 	refusal: HighlightRefusal | undefined;
 }): string {
 	return render(HIGHLIGHT_TOOLBAR_TEMPLATE, {
-		local: false,
 		readerKey: `${input.scope.articleId}:${input.section ?? ""}`,
 		checkUrl: readerCheckUrl(input.scope),
 		retryLoaderHtml: RETRY_LOADER,
@@ -89,21 +88,9 @@ export function renderHighlightToolbar(input: {
 		pushesHistory: pushesHistory(input.scope),
 		noteFormSelector: `#${HIGHLIGHT_NOTE_DIALOG_ID} form`,
 		noteDialogHtml: renderHighlightNoteDialog({
-			target: { kind: "server", scope: input.scope },
+			scope: input.scope,
 			hiddenFields: HIGHLIGHT_NOTE_CREATE_HIDDEN_FIELDS,
 			autofocus: !input.rowNoteOpen,
 		}),
-	}).trim();
-}
-
-export function renderLocalHighlightToolbar(input: { openedUrl: string; copiedUrl: string }): string {
-	return render(HIGHLIGHT_TOOLBAR_TEMPLATE, {
-		local: true,
-		openedUrl: input.openedUrl,
-		copiedUrl: input.copiedUrl,
-		copyStatusHtml: renderHighlightCopyStatus(),
-		createFormSelector: "[data-highlight-create-form]",
-		noteFormSelector: `#${HIGHLIGHT_NOTE_DIALOG_ID} form`,
-		noteDialogHtml: renderHighlightNoteDialog({ target: { kind: "local" }, hiddenFields: HIGHLIGHT_NOTE_CREATE_HIDDEN_FIELDS, autofocus: true }),
 	}).trim();
 }

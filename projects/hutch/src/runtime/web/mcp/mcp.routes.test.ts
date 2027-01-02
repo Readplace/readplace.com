@@ -46,13 +46,12 @@ function buildObservedApp(overrides: Partial<McpServerDeps> = {}): { app: Expres
 		getArticle: async () => null,
 		getArticleContent: async () => ({ status: "not_found" }),
 		getArticleSummary: async () => ({ status: "not_found" }),
-		getRelatedArticles: async () => ({ status: "not_found" }),
 		markAsRead: async () => ({ status: "not_found" }),
 		markAsUnread: async () => ({ status: "not_found" }),
 		findQuotes: async () => ({ status: "not_found" }),
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
-		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),
+		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false }),
 		claimRateLimitUnits: async () => {
 			throw new Error("claimRateLimitUnits must not be called for an account without a daily limit");
 		},
@@ -401,66 +400,46 @@ describe("MCP transport routes", () => {
 
 describe("MCP article reads for a reader in China mainland", () => {
 	const articleUrl = "https://example.com/withheld";
-	const relatedUrl = "https://example.com/related";
 
-	async function readArticle(headers: Record<string, string>) {
+	async function readArticleSummary(headers: Record<string, string>) {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const summary = createFakeSummaryProvider({ findItemOwner: async () => undefined });
 		const harness = useApp({ ...fixture, summary });
 		const token = await createAccessToken(harness);
 		const userId = UserIdSchema.parse("test-user-123");
-		for (const url of [relatedUrl, articleUrl]) {
-			await harness.articleStore.saveArticle({
-				userId,
-				url,
-				metadata: { title: url, siteName: "example.com", excerpt: "Parsed blurb.", wordCount: 3 },
-				estimatedReadTime: MinutesSchema.parse(1),
-				provenance: { kind: "web" },
-				savedAt: new Date("2026-09-30T01:02:03.000Z"),
-				saveTrigger: "manual",
-			});
-			await harness.articleStore.writeContent({ url, content: "<p>Body copy.</p>" });
-			await harness.articleCrawl.markCrawlReady({ url });
-		}
-		summary.markSummaryReady({ url: articleUrl, summary: "Model-written summary.", excerpt: "Generated blurb." });
-		await fixture.relatedArticles.markRelatedArticlesReady({
+		await harness.articleStore.saveArticle({
 			userId,
 			url: articleUrl,
-			relatedArticles: [{ url: relatedUrl, reason: "Model-written reason" }],
-			inputTokens: 0,
-			outputTokens: 0,
-			at: new Date("2026-09-30T01:02:03.000Z"),
+			metadata: { title: articleUrl, siteName: "example.com", excerpt: "Parsed blurb.", wordCount: 3 },
+			estimatedReadTime: MinutesSchema.parse(1),
+			provenance: { kind: "web" },
+			savedAt: new Date("2026-09-30T01:02:03.000Z"),
+			saveTrigger: "manual",
 		});
+		await harness.articleStore.writeContent({ url: articleUrl, content: "<p>Body copy.</p>" });
+		await harness.articleCrawl.markCrawlReady({ url: articleUrl });
+		summary.markSummaryReady({ url: articleUrl, summary: "Model-written summary.", excerpt: "Generated blurb." });
 		const article = await harness.articleStore.findArticleByUrl(articleUrl);
 		assert(article, "the saved article must have a row");
 
-		const call = (name: string, id: number) =>
-			request(harness.server)
-				.post("/mcp")
-				.set("Authorization", `Bearer ${token}`)
-				.set("Content-Type", "application/json")
-				.set(headers)
-				.send(JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: { id: article.id.value } } }));
-		const summaryResponse = await call("get_article_summary", 1);
-		const relatedResponse = await call("get_related_articles", 2);
-		expect(summaryResponse.status).toBe(200);
-		expect(relatedResponse.status).toBe(200);
-		return { summary: JSON.stringify(summaryResponse.body), related: JSON.stringify(relatedResponse.body) };
+		const response = await request(harness.server)
+			.post("/mcp")
+			.set("Authorization", `Bearer ${token}`)
+			.set("Content-Type", "application/json")
+			.set(headers)
+			.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_article_summary", arguments: { id: article.id.value } } }));
+		expect(response.status).toBe(200);
+		return JSON.stringify(response.body);
 	}
 
-	it("returns no summary and no related-article reasons for the China storefront header", async () => {
-		const { summary, related } = await readArticle({ "x-readplace-storefront": "CHN" });
+	it("returns no summary for the China storefront header", async () => {
+		const summary = await readArticleSummary({ "x-readplace-storefront": "CHN" });
 
 		expect(summary).not.toContain("Model-written summary.");
 		expect(summary).not.toContain("Generated blurb.");
-		expect(related).not.toContain("Model-written reason");
-		expect(related).not.toContain(relatedUrl);
 	});
 
-	it("returns the summary and the related-article reasons for another storefront's header", async () => {
-		const { summary, related } = await readArticle({ "x-readplace-storefront": "AUS" });
-
-		expect(summary).toContain("Model-written summary.");
-		expect(related).toContain("Model-written reason");
+	it("returns the summary for another storefront's header", async () => {
+		expect(await readArticleSummary({ "x-readplace-storefront": "AUS" })).toContain("Model-written summary.");
 	});
 });

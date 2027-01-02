@@ -76,7 +76,7 @@ describe("toIntegrationsIndexViewModel", () => {
 		assert.equal(row.iconName, "sparkles");
 		assert.equal(
 			row.description,
-			"Let ChatGPT, Gemini, or Claude save links, mark articles read, and file them into readlists for you.",
+			"Let ChatGPT, Gemini, or Claude save links into your readlists and read your saved articles back to you.",
 		);
 		assert.equal(row.accountEmail, undefined);
 		assert.deepEqual(

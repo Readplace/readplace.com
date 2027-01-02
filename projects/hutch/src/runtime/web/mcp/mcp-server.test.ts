@@ -9,8 +9,10 @@ import { decodeReadlistCursor, encodeReadlistCursor } from "./cursor";
 import { initMcpServer } from "./mcp-server";
 import type { McpArticle, McpHighlight, CreateHighlightResult, FindQuotesResult, ListHighlightsResult, CreateReadlistResult, AddToReadlistResult, McpHandshakeRecord, McpServerDeps, McpToolCallRecord } from "./mcp-ports.types";
 import {
+	ADD_TO_READLIST_LEGACY_NAME,
 	GET_ARTICLE_SUMMARY_LEGACY_NAME,
-	GET_RELATED_ARTICLES_LEGACY_NAME,
+	MARK_AS_READ_LEGACY_NAME,
+	MARK_AS_UNREAD_LEGACY_NAME,
 	TOOL_DEFINITIONS,
 } from "./tool-definitions";
 import { articleBody } from "@packages/test-fixtures";
@@ -37,13 +39,12 @@ function fakeDeps(overrides?: Partial<McpServerDeps>): McpServerDeps {
 		getArticle: async () => null,
 		getArticleContent: async () => ({ status: "not_found" }),
 		getArticleSummary: async () => ({ status: "not_found" }),
-		getRelatedArticles: async () => ({ status: "not_found" }),
 		markAsRead: async () => ({ status: "not_found" }),
 		markAsUnread: async () => ({ status: "not_found" }),
 		findQuotes: async () => ({ status: "not_found" }),
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
-		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),
+		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false }),
 		claimRateLimitUnits: async () => {
 			throw new Error("claimRateLimitUnits must not be called for an account without a daily limit");
 		},
@@ -106,15 +107,14 @@ describe("initMcpServer", () => {
 		});
 	});
 
-	it("instructs that the mark tools change the readlist and only deleting stays app-only", async () => {
+	it("instructs that marking, filing a saved article and deleting stay in the app", async () => {
 		const server = initMcpServer(fakeDeps());
 		const response = await server.handle(
 			{ jsonrpc: "2.0", id: 1, method: "initialize", params: {} },
 			context,
 		);
 		for (const claim of [
-			"mark_as_read and mark_as_unread really change the readlist",
-			"a summary you produced is not the same as the user reading it",
+			"No listed tool marks an article read or unread, or files one that is already saved: the user does both in the Readplace app",
 			"Each article's url opens its private Readplace reader view",
 			"Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save",
 			"get_article_deletion_steps changes nothing",
@@ -154,9 +154,6 @@ describe("initMcpServer", () => {
 					{ name: "get_article_content", annotations: { readOnlyHint: true } },
 					{ name: "find_quotes", annotations: { readOnlyHint: true } },
 					{ name: "create_readlist", annotations: { readOnlyHint: false } },
-					{ name: "add_to_readlist", annotations: { readOnlyHint: false } },
-					{ name: "mark_as_read", annotations: { readOnlyHint: false } },
-					{ name: "mark_as_unread", annotations: { readOnlyHint: false } },
 					{ name: "get_article_deletion_steps", annotations: { readOnlyHint: true } },
 					{ name: "list_highlights", annotations: { readOnlyHint: true } },
 					{ name: "create_highlight", annotations: { readOnlyHint: false, destructiveHint: false } },
@@ -165,28 +162,30 @@ describe("initMcpServer", () => {
 		});
 	});
 
-	it("stops listing get_article_summary and get_related_articles but still answers a call to either", async () => {
-		const server = initMcpServer(
-			fakeDeps({
-				getArticleSummary: async () => ({ status: "ready", summary: "The gist." }),
-				getRelatedArticles: async () => ({ status: "skipped" }),
-			}),
-		);
+	it.each([
+		GET_ARTICLE_SUMMARY_LEGACY_NAME,
+		ADD_TO_READLIST_LEGACY_NAME,
+		MARK_AS_READ_LEGACY_NAME,
+		MARK_AS_UNREAD_LEGACY_NAME,
+	])("stops listing %s but still answers a call to it", async (unlisted) => {
+		const server = initMcpServer(fakeDeps());
 		const listed = await server.handle({ jsonrpc: "2.0", id: 3, method: "tools/list" }, context);
-		for (const unlisted of [GET_ARTICLE_SUMMARY_LEGACY_NAME, GET_RELATED_ARTICLES_LEGACY_NAME]) {
-			expect(listed).toMatchObject({
-				result: {
-					tools: expect.not.arrayContaining([expect.objectContaining({ name: unlisted })]),
-				},
-			});
-		}
+		expect(listed).toMatchObject({
+			result: {
+				tools: expect.not.arrayContaining([expect.objectContaining({ name: unlisted })]),
+			},
+		});
 		expect(
-			await call(server, 4, GET_ARTICLE_SUMMARY_LEGACY_NAME, { id: "x".repeat(32) }),
-		).toMatchObject({ result: { content: [{ text: "The gist." }] } });
-		expect(
-			await call(server, 5, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) }),
-		).toMatchObject({
-			result: { content: [{ text: "No related saves are available for that article." }] },
+			await call(server, 4, unlisted, { id: "x".repeat(32), create_name: "Work" }),
+		).toMatchObject({ result: { structuredContent: { found: false } } });
+	});
+
+	it.each(["get_related_articles", "delete_article"])("no longer answers the retired %s", async (retired) => {
+		const server = initMcpServer(fakeDeps());
+		expect(await call(server, 5, retired, { id: "x".repeat(32) })).toEqual({
+			jsonrpc: "2.0",
+			id: 5,
+			error: { code: -32602, message: `Unknown tool: ${retired}` },
 		});
 	});
 
@@ -1306,136 +1305,6 @@ describe("initMcpServer", () => {
 		});
 	});
 
-	describe("tools/call the unlisted get_related_articles", () => {
-		it("lists each relation with the reason it was picked and how far the reader got", async () => {
-			const server = initMcpServer(
-				fakeDeps({
-					getRelatedArticles: async () => ({
-						status: "ready",
-						articles: [
-							{
-								id: "y".repeat(32),
-								title: "Earlier read",
-								siteName: "Example",
-								reason: "Same argument",
-								status: "read",
-								savedAt: "2026-06-01T00:00:00.000Z",
-								readAt: "2026-07-01T00:00:00.000Z",
-							},
-							{
-								id: "z".repeat(32),
-								title: "Still to read",
-								siteName: "Example",
-								reason: "Follow-up",
-								status: "unread",
-								savedAt: "2026-05-01T00:00:00.000Z",
-							},
-						],
-					}),
-				}),
-			);
-			const response = await call(server, 57, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: {
-					content: [
-						{
-							text: `Earlier read (Example) [read]: https://readplace.test/queue/${"y".repeat(32)}/view?from=mcp\nReason: Same argument\nStill to read (Example) [unread]: https://readplace.test/queue/${"z".repeat(32)}/view?from=mcp\nReason: Follow-up`,
-						},
-					],
-					structuredContent: {
-						status: "ready",
-						articles: [
-							{
-								id: "y".repeat(32),
-								url: `https://readplace.test/queue/${"y".repeat(32)}/view?from=mcp`,
-							},
-							{
-								id: "z".repeat(32),
-								url: `https://readplace.test/queue/${"z".repeat(32)}/view?from=mcp`,
-							},
-						],
-					},
-				},
-			});
-			expect(response).not.toHaveProperty(
-				"result.structuredContent.articles.0.readerUrl",
-			);
-		});
-
-		it("says so plainly when nothing in the readlist relates", async () => {
-			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles: async () => ({ status: "ready", articles: [] }) }),
-			);
-			const response = await call(server, 58, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: { content: [{ text: expect.stringContaining("No saves in the readlist") }] },
-			});
-		});
-
-		it("says so plainly when no related saves have been worked out", async () => {
-			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles: async () => ({ status: "pending" }) }),
-			);
-			const response = await call(server, 59, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: { content: [{ text: expect.stringContaining("No related saves have been worked out") }] },
-			});
-		});
-
-		it("reports a skipped computation", async () => {
-			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles: async () => ({ status: "skipped" }) }),
-			);
-			const response = await call(server, 66, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: { content: [{ text: "No related saves are available for that article." }] },
-			});
-		});
-
-		it("reports not found", async () => {
-			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles: async () => ({ status: "not_found" }) }),
-			);
-			const response = await call(server, 67, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: { content: [{ text: expect.stringContaining("No saved article") }] },
-			});
-		});
-
-		it("rejects a missing id", async () => {
-			const server = initMcpServer(fakeDeps());
-			const response = await call(server, 68, GET_RELATED_ARTICLES_LEGACY_NAME, {});
-			expect(response).toMatchObject({ result: { isError: true } });
-		});
-
-		it("logs the cause when the lookup throws and answers without echoing it", async () => {
-			const logError = jest.fn();
-			const server = initMcpServer(
-				fakeDeps({
-					logError,
-					getRelatedArticles: async () => {
-						throw new Error("related fail");
-					},
-				}),
-			);
-			const response = await call(server, 69, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				result: {
-					isError: true,
-					content: [
-						{
-							text: "Could not load the related articles — something went wrong on Readplace's side. Try again in a moment.",
-						},
-					],
-				},
-			});
-			expect(logError).toHaveBeenCalledWith(
-				"MCP get_related_articles failed",
-				new Error("related fail"),
-			);
-		});
-	});
-
 	describe("tools/call reading-status write tools", () => {
 		const id = "x".repeat(32);
 
@@ -1581,20 +1450,17 @@ describe("initMcpServer", () => {
 	});
 
 	describe("tools/call the app-only write tool", () => {
-		it.each(["get_article_deletion_steps", "delete_article"])(
-			"redirects %s to the app without deleting",
-			async (name) => {
-				const server = initMcpServer(fakeDeps());
-				const response = await call(server, 61, name);
-				expect(response).toMatchObject({
-					id: 61,
-					result: {
-						content: [{ text: expect.stringContaining("Readplace app") }],
-						structuredContent: { action: "get_article_deletion_steps", performed: false },
-					},
-				});
-			},
-		);
+		it("redirects get_article_deletion_steps to the app without deleting", async () => {
+			const server = initMcpServer(fakeDeps());
+			const response = await call(server, 61, "get_article_deletion_steps");
+			expect(response).toMatchObject({
+				id: 61,
+				result: {
+					content: [{ text: expect.stringContaining("Readplace app") }],
+					structuredContent: { action: "get_article_deletion_steps", performed: false },
+				},
+			});
+		});
 
 		it("points the deletion steps at the readlist on the app's own origin", async () => {
 			const server = initMcpServer(fakeDeps());
@@ -1613,7 +1479,6 @@ describe("initMcpServer", () => {
 		const free: McpServerDeps["resolveToolAccess"] = async () => ({
 			state: "ok",
 			dailyLimited: true,
-			paidFeatures: false,
 		});
 		const unlimited = initInMemoryRateLimit({ now: () => new Date("2026-06-16T00:00:00.000Z") }).claimRateLimitUnits;
 
@@ -1667,7 +1532,6 @@ describe("initMcpServer", () => {
 				"mark_as_read",
 				"mark_as_unread",
 				"get_article_deletion_steps",
-				"delete_article",
 				"list_highlights",
 			]) {
 				const response = await call(server, 71, tool, { id: "x".repeat(32) });
@@ -1677,63 +1541,6 @@ describe("initMcpServer", () => {
 			expect(listReadlist).toHaveBeenCalled();
 			expect(markAsRead).toHaveBeenCalledTimes(1);
 			expect(markAsUnread).toHaveBeenCalledTimes(1);
-		});
-
-		it("refuses the related articles to a free account without loading them, saying they are paid-only, and records the paywalled outcome", async () => {
-			const getRelatedArticles = jest.fn(fakeDeps().getRelatedArticles);
-			const recordToolCall = jest.fn();
-			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles, recordToolCall, resolveToolAccess: free, claimRateLimitUnits: unlimited }),
-			);
-			const response = await call(server, 78, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				id: 78,
-				result: {
-					isError: true,
-					content: [{ type: "text", text: "Related articles are only on Readplace's paid plans, and this account is on the free plan. Upgrading to a paid plan in Readplace turns them on." }],
-				},
-			});
-			expect(getRelatedArticles).not.toHaveBeenCalled();
-			expect(recordToolCall).toHaveBeenCalledWith(expect.objectContaining({ tool: GET_RELATED_ARTICLES_LEGACY_NAME, outcome: "paywalled" }));
-		});
-
-		it("does not spend a free account's daily tool calls on a refused related-articles call", async () => {
-			const claimRateLimitUnits = jest.fn(unlimited);
-			const server = initMcpServer(fakeDeps({ resolveToolAccess: free, claimRateLimitUnits }));
-			await call(server, 79, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(claimRateLimitUnits).not.toHaveBeenCalled();
-		});
-
-		it("serves the related articles to an account with the paid features", async () => {
-			const getRelatedArticles = jest.fn(fakeDeps().getRelatedArticles);
-			const server = initMcpServer(fakeDeps({ getRelatedArticles }));
-			const response = await call(server, 80, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).not.toMatchObject({ result: { isError: true } });
-			expect(getRelatedArticles).toHaveBeenCalledTimes(1);
-		});
-
-		it("refuses the related articles without loading them when the subscription check throws", async () => {
-			const getRelatedArticles = jest.fn(fakeDeps().getRelatedArticles);
-			const recordToolCall = jest.fn();
-			const server = initMcpServer(
-				fakeDeps({
-					getRelatedArticles,
-					recordToolCall,
-					resolveToolAccess: async () => {
-						throw new Error("subscription store unavailable");
-					},
-				}),
-			);
-			const response = await call(server, 81, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(response).toMatchObject({
-				id: 81,
-				result: {
-					isError: true,
-					content: [{ type: "text", text: "Related articles weren't loaded because the subscription check didn't go through. Try again in a moment." }],
-				},
-			});
-			expect(getRelatedArticles).not.toHaveBeenCalled();
-			expect(recordToolCall).toHaveBeenCalledWith(expect.objectContaining({ tool: GET_RELATED_ARTICLES_LEGACY_NAME, outcome: "access_check_failed" }));
 		});
 
 		const ACCESS_CHECK_FAILED_MESSAGE =
@@ -1887,7 +1694,7 @@ describe("initMcpServer", () => {
 			const recordToolCall = jest.fn<void, [McpToolCallRecord]>();
 			const server = initMcpServer(
 				fakeDeps({
-					resolveToolAccess: async () => ({ state: "ok", dailyLimited: true, paidFeatures: false }),
+					resolveToolAccess: async () => ({ state: "ok", dailyLimited: true }),
 					claimRateLimitUnits,
 					mcpCallRule: { limit: 2, windowSeconds: 86_400 },
 					recordToolCall,
@@ -2210,7 +2017,7 @@ describe("initMcpServer", () => {
 
 		it("records save_refused once for a save_link refused by the daily save limit and answers with its tool error", async () => {
 			const { response, refusals } = callRecordingRefusals({
-				access: { state: "ok", dailyLimited: false, paidFeatures: true },
+				access: { state: "ok", dailyLimited: false },
 				name: "save_link",
 				args: { url: "https://example.com/a" },
 				saveLink: async () => ({ ok: false, refused: "daily-save-limit", message: "limit reached" }),
@@ -2226,7 +2033,7 @@ describe("initMcpServer", () => {
 			{ outcomes: "neither address can be saved", reason: "invalid_link" as const, refused: 0 },
 		])("records save_refused $refused time(s) for a save_links call when $outcomes", async ({ reason, refused }) => {
 			const { response, refusals } = callRecordingRefusals({
-				access: { state: "ok", dailyLimited: false, paidFeatures: true },
+				access: { state: "ok", dailyLimited: false },
 				name: "save_links",
 				args: { urls: ["https://example.com/a", "https://example.com/b"] },
 				saveLinks: async ({ urls }) => ({ ok: true, links: urls.map((url) => ({ url, repeat: false, outcome: { status: "not_saved", reason } })) }),
@@ -2237,7 +2044,7 @@ describe("initMcpServer", () => {
 
 		it("records no save_refused when save_link fails for a reason other than the daily save limit", async () => {
 			const { response, refusals } = callRecordingRefusals({
-				access: { state: "ok", dailyLimited: false, paidFeatures: true },
+				access: { state: "ok", dailyLimited: false },
 				name: "save_link",
 				args: { url: "https://example.com/a" },
 				saveLink: async () => ({ ok: false, message: "nope" }),

@@ -1,18 +1,20 @@
 ---
 title: "Your AI Assistant Can Read Your Saved Articles"
-description: "Connect an AI assistant to Readplace and it can read your saved articles: the cleaned reader text, looked up by id. It can also mark one read or unread, the same write the app makes and just as easy to undo. Deleting is the one thing that stays with you."
-excerpt: "A connected assistant can now read a saved article and mark it read, but it still can't delete it."
-tldr: "An assistant connected to Readplace used to do two things: save a page to your readlist and list back what you saved. It can now open a saved article and read it, the cleaned reader text, looked up by the id from your list. It can also mark that article read, or unread again. Marking read shipped as a tool that refused, and I changed my mind: it is an ordinary write you ask for, and one call to `mark_as_unread` puts it back where it was. Deleting is the one tool that still only hands the assistant a note pointing you at the app, and every lookup, read or write, is tied to your account. The per-client setup is the same one page as before, at [readplace.com/mcp](https://readplace.com/mcp)."
+description: "Connect an AI assistant to Readplace and it can read the clean text of your saved articles, looked up by id. Marking read and deleting stay in the app."
+excerpt: "A connected assistant can read a saved article, but it can't mark it read or delete it."
+tldr: "An assistant connected to Readplace used to do two things: save a page to your readlist and list back what you saved. It can also open a saved article and read it, the cleaned reader text, looked up by the id from your list. For a while in 2026 it could mark that article read or unread too, and since 1 January 2027 that happens in the app. Deleting was kept in the app from the start: the tool for it only hands the assistant a note pointing you there, and every lookup is tied to your account. The per-client setup is the same one page as before, at [readplace.com/mcp](https://readplace.com/mcp)."
 slug: "ai-assistant-reads-your-saved-articles"
 date: "2026-06-22"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
-keywords: "AI assistant read saved articles, Claude read it later, ChatGPT read saved articles, MCP read article content, get_article_content, mark_as_read, mark_as_unread, mark an article read from your assistant, Readplace MCP, read your reading list with AI, MCP read it later"
+keywords: "AI assistant read saved articles, Claude read it later, ChatGPT read saved articles, MCP read article content, get_article_content, Readplace MCP, read your reading list with AI, MCP read it later"
 tags: ["changelog"]
-banner: "Your AI assistant can now read your saved articles and mark them read"
+banner: "Your AI assistant can now read your saved articles"
 ---
 
-An AI assistant connected to Readplace can now read every word of an article you saved, and mark it read once you have. It still can't delete it.
+*Updated 1 January 2027: Readplace no longer offers assistants the tools that mark an article read or unread. [The button in your readlist](/blog/mark-articles-read-undo-in-one-tap?utm_source=blog-ai-assistant-reads-your-saved-articles&utm_medium=internal&utm_content=post-mark-articles-read-undo-in-one-tap) does both. Reading works as described, and the sections on marking describe the 2026 version.*
+
+An AI assistant connected to Readplace can now read every word of an article you saved. It still can't delete it.
 
 Reading the article was the whole of this when I first shipped it, and marking read was a tool I deliberately built to refuse. I changed my mind about that half, and the section below says why. Deleting stays where it is, on purpose.
 
@@ -58,10 +60,10 @@ The other tools follow the same habit. While Readplace is still fetching the rea
 
 People pay for Claude, ChatGPT, and Perplexity to read things and boil them down. That help used to stop at the edge of your saved reading, since the assistant could see the list but not the words on it.
 
-Now you can ask it to read the three pieces you saved this week and tell you which one to start with. You can ask which saved article made a point you half remember, and it can check the text rather than guess from a title. Finish one and you can say so in the same breath, and your readlist moves without you going anywhere. The reading you set aside turns into something you and the assistant can work through together.
+Now you can ask it to read the three pieces you saved this week and tell you which one to start with. You can ask which saved article made a point you half remember, and it can check the text rather than guess from a title. The reading you set aside turns into something you and the assistant can work through together.
 
 A reading list pays off in the stretch between saving an article and getting to it. An assistant that reads the list for you makes that stretch shorter. One that could also empty it would only add risk to the same place.
 
-Reading your saved articles, and moving them along as you get through them, is the half I gave the assistant. Emptying the list is the half I kept.
+Reading your saved articles is the half I gave the assistant. Emptying the list is the half I kept.
 
 The setup is the same one page for every client, at [readplace.com/mcp](https://readplace.com/mcp), and it still asks for [no API key](/blog/connect-ai-assistant-without-an-api-key?utm_source=blog-ai-assistant-reads-your-saved-articles&utm_medium=internal&utm_content=post-connect-ai-assistant-without-an-api-key), only a sign-in you approve. In ChatGPT, [Readplace is now an official plugin](/blog/connect-chatgpt-in-one-click?utm_source=blog-ai-assistant-reads-your-saved-articles&utm_medium=internal&utm_content=post-connect-chatgpt-in-one-click), so connecting it is an Add button and that one sign-in. Connect once, then ask your assistant to read back something you saved.

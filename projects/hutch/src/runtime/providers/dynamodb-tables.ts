@@ -16,7 +16,6 @@ const DynamoTablesSchema = z.strictObject({
 	pendingSignups: TableName,
 	importSessions: TableName,
 	mediaUploadSessions: TableName,
-	pendingViewHighlights: TableName,
 	media: TableName,
 	inboxAddresses: TableName,
 	inboxEmails: TableName,

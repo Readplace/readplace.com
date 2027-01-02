@@ -2,8 +2,8 @@ import type { AuthenticatedUserId } from "@packages/domain/user";
 import {
 	ArticleIdArgs,
 	GET_ARTICLE_DELETION_STEPS_TOOL,
-	MARK_AS_READ_TOOL,
-	MARK_AS_UNREAD_TOOL,
+	MARK_AS_READ_LEGACY_NAME,
+	MARK_AS_UNREAD_LEGACY_NAME,
 } from "../tool-definitions";
 import type { ArticleStatusResult, McpServerDeps, McpRequestContext } from "../mcp-ports.types";
 import { type ToolOutputs, type ToolResult, data, toolError, notFoundResult, formatArticle } from "../tool-result";
@@ -57,7 +57,7 @@ export function initArticleStatusTools(
 	): Promise<ToolResult> {
 		return runStatusChange(
 			{
-				tool: MARK_AS_READ_TOOL.name,
+				tool: MARK_AS_READ_LEGACY_NAME,
 				confirmation:
 					"Marked read — it stays in your Readplace readlist and has left your unread list.",
 				apply: deps.markAsRead,
@@ -73,7 +73,7 @@ export function initArticleStatusTools(
 	): Promise<ToolResult> {
 		return runStatusChange(
 			{
-				tool: MARK_AS_UNREAD_TOOL.name,
+				tool: MARK_AS_UNREAD_LEGACY_NAME,
 				confirmation: "Marked unread — it is back in your unread list.",
 				apply: deps.markAsUnread,
 			},

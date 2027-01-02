@@ -1,14 +1,16 @@
 ---
 title: "Highlight a shared article without an account"
-description: "Shared Readplace article pages now show the highlight toolbar signed out. Up to 5 highlights with their notes live in the browser alone, and creating an account or logging in moves them in, with the article saved alongside."
-excerpt: "The highlight toolbar stopped checking for an account. The first 5 marks belong to the browser."
-tldr: "Up to 5 highlights can now be made on a shared article page with no account behind them. Readplace draws each mark in the browser, lists it in a Highlights card, and keeps it in that browser alone. Creating an account or logging in hands the marks to the server first, because finishing either wipes the browser's stored data, and the new account starts with the article saved and every mark and note on it. The 6th highlight, or a passage or note over 1,000 characters, is where the popup asks for an account."
+description: "Retired in January 2027: 5 highlights on a shared article with no account, kept in the browser alone until signing up or logging in moved them over."
+excerpt: "How 5 highlights lived in a browser with no account behind them, until January 2027."
+tldr: "Retired in January 2027: highlighting on Readplace now takes an account. From November 2026, up to 5 highlights could be made on a shared article page with no account behind them. Readplace drew each mark in the browser, listed it in a Highlights card, and kept it in that browser alone. Creating an account or logging in handed the marks to the server first, because finishing either wipes the browser's stored data, and the new account started with the article saved and every mark and note on it. The 6th highlight, or a passage or note over 1,000 characters, was where the popup asked for an account."
 slug: "highlight-a-shared-article-without-an-account"
 date: "2026-11-18"
-lastModified: "2026-12-25"
+lastModified: "2027-01-01"
 author: "Fayner Brack"
 keywords: "highlight articles without an account, highlight a shared article, web highlighter no sign up, annotate an article before signing up, keep highlights after signing up, logged out highlights, read it later app with highlights, pocket alternative with highlights, readplace"
 ---
+
+*Updated 1 January 2027: Readplace removed this feature. A shared article no longer shows the highlight toolbar to a signed-out visitor, and [highlights and notes](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-highlight-a-shared-article-without-an-account&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage) need an account. The rest of this post describes the November 2026 version.*
 
 5 highlights now fit in a browser with no account behind it.
 
@@ -48,10 +50,10 @@ Pressing Create a free account posts the 5 to Readplace, which holds them for 24
 
 The article lands saved on the new account, and each mark is recreated from its quote, the exact words plus the text around them, [the way every highlight here is stored](/blog/highlights-find-their-sentence-again?utm_source=blog-highlight-a-shared-article-without-an-account&utm_medium=internal&utm_content=post-highlights-find-their-sentence-again). The character positions the browser measured are discarded rather than trusted.
 
-The Save button on a shared page, the save form under the article and the Log in link all hand the marks over the same way before the account pages load, so saving the article doesn't cost the marks either. A handover that no sign-up follows expires: after 24 hours the server's copy can no longer be claimed, and it is deleted within a few days after that, as [the privacy page](/privacy?utm_source=blog-highlight-a-shared-article-without-an-account&utm_medium=internal&utm_content=privacy) spells out.
+The Save button on a shared page, the save form under the article and the Log in link all hand the marks over the same way before the account pages load, so saving the article doesn't cost the marks either. A handover that no sign-up follows expires: after 24 hours the server's copy can no longer be claimed, and it is deleted within a few days after that.
 
 ## Group chats already send the passage
 
 Open a link a friend shared, select the passage worth keeping, and the toolbar is already there.
 
-The 6th mark is when the account is worth making, and a new one at [readplace.com](/?utm_source=blog-highlight-a-shared-article-without-an-account&utm_medium=internal&utm_content=home) arrives with the first 5 already in it.
+The 6th mark was when the account was worth making. Now the 1st one is, and [readplace.com](/?utm_source=blog-highlight-a-shared-article-without-an-account&utm_medium=internal&utm_content=home) is where to make it.

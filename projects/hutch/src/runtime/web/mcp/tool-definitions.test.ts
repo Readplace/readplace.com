@@ -4,12 +4,11 @@ import {
 } from "@packages/domain/readlist";
 import {
 	AddToReadlistArgs,
-	ADD_TO_READLIST_TOOL,
+	ADD_TO_READLIST_LEGACY_NAME,
 	CreateReadlistArgs,
 	CREATE_READLIST_TOOL,
 	CreateHighlightArgs,
 	CREATE_HIGHLIGHT_TOOL,
-	DELETE_ARTICLE_LEGACY_NAME,
 	FIND_QUOTES_TOOL,
 	FindQuotesArgs,
 	LIST_HIGHLIGHTS_TOOL,
@@ -20,11 +19,10 @@ import {
 	GET_ARTICLE_DELETION_STEPS_TOOL,
 	GET_ARTICLE_SUMMARY_LEGACY_NAME,
 	GET_ARTICLE_TOOL,
-	GET_RELATED_ARTICLES_LEGACY_NAME,
 	LIST_READLIST_ARTICLES_TOOL,
 	ListReadlistArticlesArgs,
-	MARK_AS_READ_TOOL,
-	MARK_AS_UNREAD_TOOL,
+	MARK_AS_READ_LEGACY_NAME,
+	MARK_AS_UNREAD_LEGACY_NAME,
 	SAVE_LINKS_TOOL,
 	SAVE_LINK_TOOL,
 	SaveLinkArgs,
@@ -33,7 +31,7 @@ import {
 } from "./tool-definitions";
 
 describe("MCP tool definitions", () => {
-	it("exposes the save, list, by-id read and status-write tools, the app-only delete and the highlight tools", () => {
+	it("exposes the save, list and by-id read tools, readlist creation, the app-only delete and the highlight tools", () => {
 		expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
 			"save_link",
 			"save_links",
@@ -43,31 +41,20 @@ describe("MCP tool definitions", () => {
 			"get_article_content",
 			"find_quotes",
 			"create_readlist",
-			"add_to_readlist",
-			"mark_as_read",
-			"mark_as_unread",
 			"get_article_deletion_steps",
 			"list_highlights",
 			"create_highlight",
 		]);
-		expect(
-			TOOL_DEFINITIONS.filter(
-				(tool) => tool.name === LIST_READLIST_ARTICLES_LEGACY_NAME,
-			),
-		).toEqual([]);
-		expect(
-			TOOL_DEFINITIONS.filter((tool) => tool.name === DELETE_ARTICLE_LEGACY_NAME),
-		).toEqual([]);
-		expect(
-			TOOL_DEFINITIONS.filter(
-				(tool) => tool.name === GET_ARTICLE_SUMMARY_LEGACY_NAME,
-			),
-		).toEqual([]);
-		expect(
-			TOOL_DEFINITIONS.filter(
-				(tool) => tool.name === GET_RELATED_ARTICLES_LEGACY_NAME,
-			),
-		).toEqual([]);
+	});
+
+	it.each([
+		LIST_READLIST_ARTICLES_LEGACY_NAME,
+		GET_ARTICLE_SUMMARY_LEGACY_NAME,
+		ADD_TO_READLIST_LEGACY_NAME,
+		MARK_AS_READ_LEGACY_NAME,
+		MARK_AS_UNREAD_LEGACY_NAME,
+	])("leaves %s, which the server answers under its old name, off the catalogue", (legacyName) => {
+		expect(TOOL_DEFINITIONS.filter((tool) => tool.name === legacyName)).toEqual([]);
 	});
 
 	it("annotates every tool with its read/write and reach hints", () => {
@@ -79,17 +66,10 @@ describe("MCP tool definitions", () => {
 				openWorldHint: true,
 			});
 		}
-		for (const tool of [
-			CREATE_READLIST_TOOL,
-			ADD_TO_READLIST_TOOL,
-			MARK_AS_READ_TOOL,
-			MARK_AS_UNREAD_TOOL,
-		]) {
-			expect(tool.annotations).toMatchObject({
-				readOnlyHint: false,
-				openWorldHint: false,
-			});
-		}
+		expect(CREATE_READLIST_TOOL.annotations).toMatchObject({
+			readOnlyHint: false,
+			openWorldHint: false,
+		});
 		for (const tool of [
 			LIST_READLISTS_TOOL,
 			LIST_READLIST_ARTICLES_TOOL,
@@ -235,25 +215,6 @@ describe("MCP tool definitions", () => {
 		});
 	});
 
-	describe("reading-status write tools", () => {
-		it.each([
-			["mark_as_read", MARK_AS_READ_TOOL],
-			["mark_as_unread", MARK_AS_UNREAD_TOOL],
-		])("advertises %s as a non-destructive, id-only write", (_name, tool) => {
-			expect(tool.inputSchema).toMatchObject({
-				required: ["id"],
-				properties: { id: { type: "string" } },
-			});
-			expect(tool.inputSchema.properties).not.toHaveProperty("status");
-			expect(tool.annotations).toEqual({
-				readOnlyHint: false,
-				destructiveHint: false,
-				idempotentHint: true,
-				openWorldHint: false,
-			});
-		});
-	});
-
 	describe("app-only write tool", () => {
 		it("advertises get_article_deletion_steps as a read-only, non-destructive redirect", () => {
 			expect(GET_ARTICLE_DELETION_STEPS_TOOL.annotations).toMatchObject({
@@ -345,14 +306,9 @@ describe("readlist tool arguments", () => {
 		});
 	});
 
-	it("leaves trimmed name validation to the shared operation in both input shapes", () => {
+	it("leaves trimmed name validation to the shared operation", () => {
 		expect(CREATE_READLIST_TOOL.inputSchema.properties).toEqual({
 			name: { type: "string", description: expect.stringContaining("after trimming") },
-		});
-		expect(ADD_TO_READLIST_TOOL.inputSchema.properties).toEqual({
-			id: { type: "string", description: expect.any(String) },
-			readlist: { type: "string", description: expect.any(String) },
-			create_name: { type: "string", description: expect.stringContaining("after trimming") },
 		});
 		for (const name of ["", "a".repeat(READLIST_LABEL_MAX_LENGTH + 1), ` ${"a".repeat(READLIST_LABEL_MAX_LENGTH)} `]) {
 			expect(CreateReadlistArgs.parse({ name, userId: "victim" })).toEqual({ name });
@@ -361,23 +317,6 @@ describe("readlist tool arguments", () => {
 	});
 
 	it("requires exactly one add_to_readlist selector and preserves only its declared arguments", () => {
-		expect(ADD_TO_READLIST_TOOL.inputSchema).toMatchObject({
-			required: ["id"],
-			properties: {
-				id: {
-					type: "string",
-					description: expect.stringContaining("list_readlist_articles"),
-				},
-				readlist: {
-					type: "string",
-					description: expect.stringContaining("exactly one"),
-				},
-				create_name: {
-					type: "string",
-					description: expect.stringContaining("exactly one"),
-				},
-			},
-		});
 		expect(
 			AddToReadlistArgs.parse({
 				id: "article",

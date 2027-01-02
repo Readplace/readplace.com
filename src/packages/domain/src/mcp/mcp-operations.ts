@@ -49,7 +49,7 @@ export const MCP_OPERATIONS = [
 		name: "list_readlists",
 		title: "List the user's readlists",
 		description:
-			"List the user's Readplace readlists. Each entry carries an opaque `id` and the `name` the user gave it, and the first is All, the built-in readlist that receives every save. An article removed from All can still belong to another readlist. Pass an `id` to list_readlist_articles to list only that readlist, to save_link to file a new save into it, or to add_to_readlist to file an article that is already saved. Read the id from here rather than deriving one from a name.",
+			"List the user's Readplace readlists. Each entry carries an opaque `id` and the `name` the user gave it, and the first is All, the built-in readlist that receives every save. An article removed from All can still belong to another readlist. Pass an `id` to list_readlist_articles to list only that readlist, or to save_link to file a new save into it. Read the id from here rather than deriving one from a name.",
 		summary: "lists the user's readlists, each with the opaque id every other tool takes.",
 		effect: "read",
 	},
@@ -96,36 +96,6 @@ export const MCP_OPERATIONS = [
 		description:
 			"Create a readlist in the user's Readplace account under a name they choose, and return its opaque id for the other tools. A name a readlist already carries returns that readlist rather than making a second one, so calling this twice with the same name is safe. A user can keep a limited number of named readlists beside All; past that, creating one is refused and nothing changes.",
 		summary: "creates a readlist under a name the user chooses and returns its id.",
-		effect: "update",
-	},
-	{
-		name: "add_to_readlist",
-		title: "Add a saved article to a readlist",
-		description:
-			"File one already-saved article into one of the user's readlists, looked up by the id from a list_readlist_articles result. Pass either `readlist` — an id from list_readlists — or `create_name`, a name to file it under, which is created when no readlist carries it yet and reused when one does. Pass exactly one of the two. The article stays everywhere it already is; this adds it, it does not move it. " +
-			ARTICLE_LINK_GUIDANCE,
-		summary:
-			"files one saved article into a readlist, named by id or by a name it reuses or creates.",
-		effect: "update",
-	},
-	{
-		name: "mark_as_read",
-		title: "Mark a saved article read",
-		description:
-			"Mark one saved article read in the user's Readplace readlist, looked up by the id from a list_readlist_articles result. The article stays in the readlist and leaves the unread list. An article the user filed into more than one readlist is marked read in every one of them, not just the first. Marking an already-read article read again changes nothing. Do this when the user has read the piece or asks you to — a summary you produced is not the same as the user reading it. " +
-			ARTICLE_LINK_GUIDANCE,
-		summary:
-			"marks one saved article read in every readlist it is on; it stays in the readlist and leaves the unread list.",
-		effect: "update",
-	},
-	{
-		name: "mark_as_unread",
-		title: "Mark a saved article unread",
-		description:
-			"Mark one saved article unread in the user's Readplace readlist, looked up by the id from a list_readlist_articles result. It returns to the unread list and its read date is cleared, in every readlist the user filed it into. This is the undo for mark_as_read. " +
-			ARTICLE_LINK_GUIDANCE,
-		summary:
-			"marks one saved article unread again in every readlist it is on; the undo for mark_as_read.",
 		effect: "update",
 	},
 	{

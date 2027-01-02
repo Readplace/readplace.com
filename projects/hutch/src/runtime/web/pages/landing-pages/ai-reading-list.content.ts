@@ -4,7 +4,7 @@ import { READLIST_SHOT, founderLine, PLAN_CHOICES, CREATE_FREE_ACCOUNT, SIGNUP_N
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const AI_READING_LIST_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-26",
+	lastModified: "2027-01-01",
 	title: "Save Links from Claude, ChatGPT or Gemini — MCP | Readplace",
 	description:
 		"Connect Readplace to your assistant once, then save links mid-conversation and read them later. It can add to your readlist and read it back, never delete.",
@@ -15,7 +15,7 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 	titleLead: "Your assistant can add to your readlist. It cannot ",
 	titleHighlight: "empty",
 	titleTail: " it.",
-	lede: "Connect it once, then save links out of a conversation as they come up and read them later in a clean readlist. Your assistant can read that readlist back too — an article's details, its reader view, your highlights — and mark one read or unread when you have got to it. Deleting stays in the app, on purpose.",
+	lede: "Connect it once, then save links out of a conversation as they come up and read them later in a clean readlist. Your assistant can read that readlist back too — an article's details, its reader view, your highlights. Deleting stays in the app, on purpose.",
 	ogImageAlt:
 		"Readplace — connect Claude, ChatGPT or Gemini to a reading readlist they can add to but not empty.",
 	primaryAction: { key: "connect", label: "Set up the connection", href: "/mcp" },
@@ -47,12 +47,12 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 		},
 		founderLine: founderLine("ai-reading-list"),
 	},
-	mechanismTitle: "11 tools that act, 1 that refuses",
+	mechanismTitle: "10 tools that act, 1 that refuses",
 	mechanismLede: "The refusal is the design, not a gap in it.",
 	mechanismParagraphs: [
-		"11 tools do something: save a link, list your readlists and what is in them, create a readlist or file an article into one, pull an article's details or its reader view, mark one read or unread, and list its highlights or highlight a passage you quote.",
-		"One more — delete — exists only to tell your assistant to send you to the app. It returns without changing anything. An assistant that misreads a sentence can add a link to your readlist or mark one read; it cannot empty it.",
-		"That asymmetry is deliberate. A stray save costs you one line in a list, and a stray read mark costs you one sentence to undo. A stray highlight is edited or removed in the reader. A stray delete costs you something you meant to read.",
+		"10 tools do something: save one link or several, list your readlists and what is in them, create a readlist, pull an article's details or its reader view, find a quote in its text, and list its highlights or highlight a passage you quote.",
+		"One more — delete — exists only to tell your assistant to send you to the app. It returns without changing anything. An assistant that misreads a sentence can add a link to your readlist; it cannot empty it.",
+		"That asymmetry is deliberate. A stray save costs you one line in a list. A stray highlight is edited or removed in the reader. A stray delete costs you something you meant to read.",
 	],
 	comparisons: [],
 	limitsTitle: "What this does not do",
@@ -71,7 +71,7 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 		{
 			question: "Can my assistant delete things from my readlist?",
 			answer:
-				"No. Delete returns without acting and tells the assistant to send you to the app. It can save a link, create a readlist, file an article into one, and mark an article read or unread. Taking one out of the readlist is yours to do.",
+				"No. Delete returns without acting and tells the assistant to send you to the app. It can save a link, create a readlist, and highlight a passage. Marking an article read and taking one out of the readlist are yours to do.",
 		},
 		{
 			question: "What do I paste into the connector?",
@@ -95,7 +95,7 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 		{
 			question: "What happens to the connection if I stop paying?",
 			answer:
-				"It stays connected, and the account moves to the free plan, the same as it does in a browser. Your assistant can keep saving links, list your readlist, pull an article or its reader view, create highlights, and mark things read or unread as you work through them, all within the free plan's daily limits.",
+				"It stays connected, and the account moves to the free plan, the same as it does in a browser. Your assistant can keep saving links, list your readlist, pull an article or its reader view, and create highlights, all within the free plan's daily limits.",
 		},
 	],
 	offer: {
@@ -103,7 +103,7 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 		paragraphs: [
 			`Connecting costs nothing. The readlist behind the connection takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
 			`${pricingPlans().yearly.periodDisplay} is the whole business. No ad path, no data resale, and nothing your assistant saves is sold to anyone.`,
-			"If the subscription lapses, the account moves to the free plan. Your assistant can keep saving links, list your readlist, pull an article's text, and mark things read as you work through them, all within daily limits.",
+			"If the subscription lapses, the account moves to the free plan. Your assistant can keep saving links, list your readlist, and pull an article's text, all within daily limits.",
 		],
 		note: SIGNUP_NOTE,
 	},

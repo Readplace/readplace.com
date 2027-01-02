@@ -51,7 +51,7 @@ function textareaOf(doc: Document): HTMLTextAreaElement {
 describe("renderHighlightNoteDialog", () => {
 	const doc = parse(
 		renderHighlightNoteDialog({
-			target: { kind: "server", scope: WEB_SCOPE },
+			scope: WEB_SCOPE,
 			hiddenFields: [
 				{ name: "exact", value: "" },
 				{ name: "answer", value: "dialog" },
@@ -135,7 +135,7 @@ describe("renderHighlightNoteEditDialog", () => {
 		const doc = parse(
 			renderHighlightNoteEditDialog({
 				highlightId: HIGHLIGHT_ID,
-				target: { kind: "server", scope: WEB_SCOPE },
+				scope: WEB_SCOPE,
 			}),
 		);
 		const popover = popoverOf(doc);
@@ -160,7 +160,7 @@ describe("renderHighlightNoteEditDialog", () => {
 			renderHighlightNoteEditDialog({
 				highlightId: HIGHLIGHT_ID,
 				note: "my thought",
-				target: { kind: "server", scope: WEB_SCOPE },
+				scope: WEB_SCOPE,
 			}),
 		);
 		const form = doc.querySelector("form");
@@ -239,7 +239,7 @@ describe("renderHighlightNoteFallbackForm", () => {
 describe("note dialogs in the app surface", () => {
 	it("posts the bar's note dialog with the readlist, then the surface, both as action and hx-post", () => {
 		const form = parse(
-			renderHighlightNoteDialog({ target: { kind: "server", scope: APP_SCOPE }, hiddenFields: [], autofocus: true }),
+			renderHighlightNoteDialog({ scope: APP_SCOPE, hiddenFields: [], autofocus: true }),
 		).querySelector("form");
 		const expected =
 			"/queue/abc/highlights?queue=work&platform=ios&utm_source=highlight-toolbar&utm_medium=internal&utm_content=save-note";
@@ -253,7 +253,7 @@ describe("note dialogs in the app surface", () => {
 		for (const html of [
 			renderHighlightNoteEditDialog({
 				highlightId: HIGHLIGHT_ID,
-				target: { kind: "server", scope: APP_SCOPE },
+				scope: APP_SCOPE,
 			}),
 			renderHighlightNoteFallbackForm({
 				highlightId: HIGHLIGHT_ID,
@@ -284,7 +284,7 @@ describe("Delete note", () => {
 		const doc = parse(
 			renderHighlightNoteDeleteForm({
 				highlightId: HIGHLIGHT_ID,
-				target: { kind: "server", scope: WEB_SCOPE },
+				scope: WEB_SCOPE,
 			}),
 		);
 
@@ -322,7 +322,7 @@ describe("Delete note", () => {
 		const form = parse(
 			renderHighlightNoteDeleteForm({
 				highlightId: HIGHLIGHT_ID,
-				target: { kind: "server", scope: APP_SCOPE },
+				scope: APP_SCOPE,
 			}),
 		).querySelector("form");
 
@@ -337,7 +337,7 @@ describe("Delete note", () => {
 			renderHighlightNoteEditDialog({
 				highlightId: HIGHLIGHT_ID,
 				note: "kept",
-				target: { kind: "server", scope: WEB_SCOPE },
+				scope: WEB_SCOPE,
 			}),
 		);
 
@@ -382,7 +382,7 @@ describe("Delete note", () => {
 		const doc = parse(
 			renderHighlightNoteEditDialog({
 				highlightId: HIGHLIGHT_ID,
-				target: { kind: "server", scope: WEB_SCOPE },
+				scope: WEB_SCOPE,
 			}),
 		);
 
@@ -395,7 +395,7 @@ describe("Delete note", () => {
 	it("is not offered in the bar's Add a note dialog or the no-popover note form", () => {
 		expect(
 			buttonRowOf(
-				parse(renderHighlightNoteDialog({ target: { kind: "server", scope: WEB_SCOPE }, hiddenFields: [], autofocus: true })),
+				parse(renderHighlightNoteDialog({ scope: WEB_SCOPE, hiddenFields: [], autofocus: true })),
 			),
 		).toEqual(["highlight-note-cancel", "highlight-note-save"]);
 		expect(
@@ -430,18 +430,14 @@ describe("note editors beside the passage", () => {
 
 	it("opens the toolbar's Add a note as a manual panel beside the passage", () => {
 		expect(
-			editorOf(renderHighlightNoteDialog({ target: { kind: "server", scope: WEB_SCOPE }, hiddenFields: [], autofocus: true })),
+			editorOf(renderHighlightNoteDialog({ scope: WEB_SCOPE, hiddenFields: [], autofocus: true })),
 		).toEqual(besidePassage);
 	});
 
 	it("opens a highlight's note editor as a manual panel beside the passage", () => {
 		expect(
-			editorOf(renderHighlightNoteEditDialog({ highlightId: HIGHLIGHT_ID, note: "kept", target: { kind: "server", scope: WEB_SCOPE } })),
+			editorOf(renderHighlightNoteEditDialog({ highlightId: HIGHLIGHT_ID, note: "kept", scope: WEB_SCOPE })),
 		).toEqual(besidePassage);
-	});
-
-	it("opens the logged-out reader's Add a note as a manual panel beside the passage", () => {
-		expect(editorOf(renderHighlightNoteDialog({ target: { kind: "local" }, hiddenFields: [], autofocus: true }))).toEqual(besidePassage);
 	});
 
 	it("keeps the editor marker on a refused create form, which replaces the one inside the panel", () => {
@@ -467,52 +463,5 @@ describe("note editors beside the passage", () => {
 
 		assert(form, "the inline form must be rendered");
 		expect(form.hasAttribute("data-highlight-note-editor")).toBe(false);
-	});
-});
-
-describe("Local forms", () => {
-	it("deletes a note in the browser through a dialog form naming the highlight, keeping the row's form id", () => {
-		const form = parse(
-			renderHighlightNoteDeleteForm({ highlightId: HIGHLIGHT_ID, target: { kind: "local" } }),
-		).querySelector("form");
-		assert(form);
-
-		expect(form.id).toBe(`delete-note-highlight-${HIGHLIGHT_ID}`);
-		expect(form.getAttribute("method")).toBe("dialog");
-		expect(form.getAttribute("data-highlight-local")).toBe("delete-note");
-		expect(form.getAttribute("data-highlight-local-id")).toBe(HIGHLIGHT_ID);
-		expect(form.hasAttribute("action")).toBe(false);
-		expect(form.hasAttribute("hx-boost")).toBe(false);
-		expect(form.querySelector('[data-test-action="highlight-note-delete"]')?.textContent).toBe("Delete note");
-	});
-
-	it("edits a highlight's note in the browser through a dialog form naming the highlight", () => {
-		const doc = parse(
-			renderHighlightNoteEditDialog({
-				highlightId: HIGHLIGHT_ID,
-				note: "Kept note",
-				target: { kind: "local" },
-			}),
-		);
-		const editor = doc.getElementById(highlightNoteEditPopoverId(HIGHLIGHT_ID));
-		const form = editor?.querySelector("form");
-		assert(form);
-
-		expect(form.getAttribute("method")).toBe("dialog");
-		expect(form.getAttribute("data-highlight-local")).toBe("note");
-		expect(form.getAttribute("data-highlight-local-id")).toBe(HIGHLIGHT_ID);
-		expect(form.hasAttribute("action")).toBe(false);
-		expect(form.hasAttribute("hx-boost")).toBe(false);
-		expect(form.querySelector("[data-highlight-note-text]")?.textContent).toBe("Kept note");
-		expect(
-			form.querySelector('[data-test-action="highlight-note-delete"]')?.getAttribute("form"),
-		).toBe(`delete-note-highlight-${HIGHLIGHT_ID}`);
-	});
-
-	it("names the selection's create form as a create without a highlight id", () => {
-		const form = parse(renderHighlightNoteDialog({ target: { kind: "local" }, hiddenFields: [], autofocus: true })).querySelector("form");
-
-		expect(form?.getAttribute("data-highlight-local")).toBe("create");
-		expect(form?.hasAttribute("data-highlight-local-id")).toBe(false);
 	});
 });

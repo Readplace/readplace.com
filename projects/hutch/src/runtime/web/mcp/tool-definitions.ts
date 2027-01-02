@@ -38,11 +38,13 @@ interface McpToolDefinition {
 
 export const LIST_READLIST_ARTICLES_LEGACY_NAME = "list_queue";
 
-export const DELETE_ARTICLE_LEGACY_NAME = "delete_article";
-
 export const GET_ARTICLE_SUMMARY_LEGACY_NAME = "get_article_summary";
 
-export const GET_RELATED_ARTICLES_LEGACY_NAME = "get_related_articles";
+export const ADD_TO_READLIST_LEGACY_NAME = "add_to_readlist";
+
+export const MARK_AS_READ_LEGACY_NAME = "mark_as_read";
+
+export const MARK_AS_UNREAD_LEGACY_NAME = "mark_as_unread";
 
 export const SaveLinkArgs = z.object({
 	url: z.string().min(1),
@@ -303,66 +305,6 @@ export const CREATE_READLIST_TOOL: McpToolDefinition = {
 	},
 };
 
-export const ADD_TO_READLIST_TOOL: McpToolDefinition = {
-	...mcpOperationMetadata("add_to_readlist"),
-	inputSchema: {
-		type: "object",
-		properties: {
-			...ID_PROPERTY,
-			readlist: {
-				type: "string",
-				description:
-					"A readlist id from a list_readlists result. Pass exactly one of readlist or create_name.",
-			},
-			create_name: {
-				type: "string",
-				description:
-					`A readlist name to file under, 1–${READLIST_LABEL_MAX_LENGTH} characters after trimming, created when no readlist carries it. Pass exactly one of readlist or create_name.`,
-			},
-		},
-		required: ["id"],
-		additionalProperties: false,
-	},
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: false,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
-};
-
-export const MARK_AS_READ_TOOL: McpToolDefinition = {
-	...mcpOperationMetadata("mark_as_read"),
-	inputSchema: {
-		type: "object",
-		properties: { ...ID_PROPERTY },
-		required: ["id"],
-		additionalProperties: false,
-	},
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: false,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
-};
-
-export const MARK_AS_UNREAD_TOOL: McpToolDefinition = {
-	...mcpOperationMetadata("mark_as_unread"),
-	inputSchema: {
-		type: "object",
-		properties: { ...ID_PROPERTY },
-		required: ["id"],
-		additionalProperties: false,
-	},
-	annotations: {
-		readOnlyHint: false,
-		destructiveHint: false,
-		idempotentHint: true,
-		openWorldHint: false,
-	},
-};
-
 export const GET_ARTICLE_DELETION_STEPS_TOOL: McpToolDefinition = {
 	...mcpOperationMetadata("get_article_deletion_steps"),
 	inputSchema: {
@@ -439,9 +381,6 @@ export const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
 	GET_ARTICLE_CONTENT_TOOL,
 	FIND_QUOTES_TOOL,
 	CREATE_READLIST_TOOL,
-	ADD_TO_READLIST_TOOL,
-	MARK_AS_READ_TOOL,
-	MARK_AS_UNREAD_TOOL,
 	GET_ARTICLE_DELETION_STEPS_TOOL,
 	LIST_HIGHLIGHTS_TOOL,
 	CREATE_HIGHLIGHT_TOOL,

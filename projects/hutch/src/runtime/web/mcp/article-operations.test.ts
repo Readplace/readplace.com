@@ -25,7 +25,6 @@ import type {
 } from "@packages/provider-contracts/article-store";
 import type { FindGeneratedSummary, GeneratedSummary } from "@packages/provider-contracts/article-summary";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
-import type { FindRelatedArticles } from "@packages/provider-contracts/related-articles";
 import {
 	initMcpArticleOperations,
 	toMcpArticle,
@@ -80,7 +79,6 @@ interface DepOverrides {
 	readArticleContent?: ReadArticleContent;
 	findArticleCrawlStatus?: FindArticleCrawlStatus;
 	findGeneratedSummary?: FindGeneratedSummary;
-	findRelatedArticles?: FindRelatedArticles;
 	updateArticleStatusAcrossReadlists?: UpdateArticleStatusAcrossReadlists;
 }
 
@@ -119,8 +117,6 @@ function buildOps(overrides: DepOverrides = {}) {
 		findArticleCrawlStatus: overrides.findArticleCrawlStatus ?? (async () => undefined),
 		findGeneratedSummary:
 			overrides.findGeneratedSummary ?? (async () => undefined),
-		findRelatedArticles:
-			overrides.findRelatedArticles ?? (async () => ({ status: "pending" })),
 		updateArticleStatusAcrossReadlists:
 			overrides.updateArticleStatusAcrossReadlists ?? (async () => null),
 	});
@@ -350,7 +346,6 @@ describe("initMcpArticleOperations", () => {
 		expect(await ops.getArticle(params)).toMatchObject({ id: article.id.value, readlists: [{ id: work, name: "Work" }] });
 		expect(await ops.getArticleContent(params)).toEqual({ status: "pending" });
 		expect(await ops.getArticleSummary(params)).toEqual({ status: "pending" });
-		expect(await ops.getRelatedArticles(params)).toEqual({ status: "skipped" });
 		expect(await ops.markAsRead(params)).toMatchObject({ status: "ok", article: { status: "read" } });
 		expect(await ops.markAsUnread(params)).toMatchObject({ status: "ok", article: { status: "unread" } });
 		expect(updateArticleStatusAcrossReadlists.mock.calls).toEqual([
@@ -694,108 +689,6 @@ describe("initMcpArticleOperations", () => {
 			expect(
 				await ops.getArticleSummary({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: article.id.value }),
 			).toEqual({ status: "skipped" });
-		});
-	});
-
-	describe("getRelatedArticles", () => {
-		it("reports unavailable relations for a named-only save without querying the All-only relation store", async () => {
-			const article = buildArticle();
-			const work = ReadlistSlugSchema.parse("work");
-			const findRelatedArticles = jest.fn(async (): ReturnType<FindRelatedArticles> => ({ status: "pending" }));
-			const ops = buildOps({
-				listReadlistDefinitions: async () => [
-					{ slug: work, label: "Work", createdAt: new Date("2026-01-01") },
-				],
-				findReadlistArticleById: async () => article,
-				findRelatedArticles,
-			});
-
-			expect(await ops.getRelatedArticles({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: article.id.value })).toEqual({ status: "skipped" });
-			expect(findRelatedArticles.mock.calls).toEqual([]);
-		});
-
-		it("reports not_found when the id does not resolve", async () => {
-			const ops = buildOps({ findArticleById: async () => null });
-			expect(await ops.getRelatedArticles({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: "0".repeat(32) })).toEqual({
-				status: "not_found",
-			});
-		});
-
-		it("reports pending while the relations have not been worked out", async () => {
-			const article = buildArticle();
-			const ops = buildOps({
-				findArticleById: async () => article,
-				findRelatedArticles: async () => ({ status: "pending" }),
-			});
-			expect(
-				await ops.getRelatedArticles({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: article.id.value }),
-			).toEqual({ status: "pending" });
-		});
-
-		it("reports a skipped computation", async () => {
-			const article = buildArticle();
-			const ops = buildOps({
-				findArticleById: async () => article,
-				findRelatedArticles: async () => ({ status: "skipped" }),
-			});
-			expect(
-				await ops.getRelatedArticles({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: article.id.value }),
-			).toEqual({ status: "skipped" });
-		});
-
-		it("flattens each relation to the id an agent can look up again, tagged with how far the reader got", async () => {
-			const article = buildArticle();
-			const relatedId = ReaderArticleHashId.from("https://example.com/earlier");
-			const laterId = ReaderArticleHashId.from("https://example.com/later");
-			const ops = buildOps({
-				findArticleById: async () => article,
-				findRelatedArticles: async () => ({
-					status: "ready",
-					items: [
-						{
-							id: relatedId,
-							title: "Earlier read",
-							siteName: siteLabel("Example"),
-							reason: "Same argument",
-							status: "read",
-							savedAt: new Date("2026-06-01T00:00:00.000Z"),
-							readAt: new Date("2026-07-01T00:00:00.000Z"),
-						},
-						{
-							id: laterId,
-							title: "Still to read",
-							siteName: siteLabel("Example"),
-							reason: "Follow-up",
-							status: "unread",
-							savedAt: new Date("2026-05-01T00:00:00.000Z"),
-						},
-					],
-				}),
-			});
-			expect(
-				await ops.getRelatedArticles({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, userId, id: article.id.value }),
-			).toEqual({
-				status: "ready",
-				articles: [
-					{
-						id: relatedId.value,
-						title: "Earlier read",
-						siteName: "Example",
-						reason: "Same argument",
-						status: "read",
-						savedAt: "2026-06-01T00:00:00.000Z",
-						readAt: "2026-07-01T00:00:00.000Z",
-					},
-					{
-						id: laterId.value,
-						title: "Still to read",
-						siteName: "Example",
-						reason: "Follow-up",
-						status: "unread",
-						savedAt: "2026-05-01T00:00:00.000Z",
-					},
-				],
-			});
 		});
 	});
 

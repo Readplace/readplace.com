@@ -104,20 +104,12 @@
   line-height: 1.5;
 }
 
-.page-view .highlights-rail__copy-status {
-  bottom: calc(var(--view-cta-height) + var(--page-gutter));
-}
-
 @media (min-width: 768px) {
   .highlights-rail__copy-status {
     left: auto;
     right: var(--header-inset);
     bottom: var(--header-inset);
     max-width: 440px;
-  }
-
-  .page-view .highlights-rail__copy-status {
-    bottom: calc(var(--view-cta-height) + var(--header-inset));
   }
 }
 

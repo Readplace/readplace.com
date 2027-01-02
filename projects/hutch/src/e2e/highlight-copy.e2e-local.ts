@@ -106,20 +106,4 @@ test.describe("Copying a highlight from the Highlights rail", () => {
 			await copyAndCheck(page, { row: "[data-test-highlight-row]", exact: LONG_PASSAGE });
 		});
 	}
-
-	test("a logged-out visitor copies a kept row's quote on /view", async ({ page }, testInfo) => {
-		const exact = "every request returns the same body";
-		await page.setViewportSize({ width: 1280, height: 900 });
-		await page.goto(
-			`${BASE_URL}/view?url=${encodeURIComponent(`${BASE_URL}/e2e/article/highlight-copy-${testInfo.workerIndex}-${Date.now()}`)}`,
-			{ waitUntil: "domcontentloaded" },
-		);
-		await page.waitForSelector(READY_SLOT, { timeout: SETTLE_MS });
-		await page.reload({ waitUntil: "domcontentloaded" });
-		await page.waitForSelector("body.page-view");
-		await highlight(page, { content: ".article-body__content", exact });
-		await expect(page.locator("[data-test-view-highlight-row]")).toHaveCount(1, { timeout: SETTLE_MS });
-
-		await copyAndCheck(page, { row: "[data-test-view-highlight-row]", exact });
-	});
 });

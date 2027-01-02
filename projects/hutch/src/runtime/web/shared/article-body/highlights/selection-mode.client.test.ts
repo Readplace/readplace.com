@@ -6,7 +6,6 @@ import { type DOMWindow, JSDOM } from "jsdom";
 import { parseHTML } from "linkedom";
 import { renderReaderReady } from "../reader-slot/reader-ready.component";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../reader-slot/section-pages";
-import { HIGHLIGHTS_RENDERED_EVENT } from "./highlights-rendered-event";
 import { initHighlightToolbar, SELECTION_DEBOUNCE_MS } from "./highlight-toolbar.client";
 import { renderHighlightToolbar } from "./highlight-toolbar.component";
 import {
@@ -355,7 +354,7 @@ describe("holding a highlight on a touch-first reader", () => {
 		const [segment] = segmentsOf(h, FIRST);
 		assert(segment);
 		segment.append(h.doc.createElement("button"));
-		h.doc.dispatchEvent(new h.window.Event(HIGHLIGHTS_RENDERED_EVENT));
+		h.doc.dispatchEvent(new h.window.Event("htmx:afterSettle", { bubbles: true }));
 
 		expect(segment.hasAttribute(HOLD_ATTRIBUTE)).toBe(false);
 	});
@@ -663,17 +662,6 @@ describe("selection mode across a refresh of the same article", () => {
 		expect(root(h).hasAttribute(SELECTING_ATTRIBUTE)).toBe(false);
 		expect(barOf(h).hidden).toBe(true);
 		expect(segmentsOf(h, FIRST).map((segment) => segment.hasAttribute(HOLD_ATTRIBUTE))).toEqual([true]);
-	});
-
-	it("reapplies the hold to highlights a local redraw adds", () => {
-		const h = harness();
-		const [segment] = segmentsOf(h, FIRST);
-		assert(segment);
-		segment.removeAttribute(HOLD_ATTRIBUTE);
-
-		h.doc.dispatchEvent(new h.window.Event(HIGHLIGHTS_RENDERED_EVENT));
-
-		expect(segment.hasAttribute(HOLD_ATTRIBUTE)).toBe(true);
 	});
 });
 

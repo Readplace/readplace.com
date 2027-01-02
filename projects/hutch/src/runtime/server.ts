@@ -341,15 +341,6 @@ import { initViewRoutes } from "./web/pages/view/view.page";
 import { initSendEpubRoutes } from "./web/pages/send-epub/send-epub.page";
 import { initSendArticleEpub } from "./web/shared/epub/send-article-epub";
 import { initBuildArticleEpub } from "./web/shared/epub/article-epub";
-import { initViewHighlightsRoutes } from "./web/pages/view/view-highlights.page";
-import { VIEW_HIGHLIGHTS_MOUNT } from "./web/pages/view/view-highlights-paths";
-import { initClaimViewHighlights } from "./web/pages/view/claim-view-highlights";
-import { initCreateHighlightByQuote } from "./web/shared/article-body/highlights/create-highlight-by-quote";
-import type {
-	FindPendingViewHighlights,
-	ReleasePendingViewHighlights,
-	StorePendingViewHighlights,
-} from "./providers/pending-view-highlights/pending-view-highlights.types";
 import { initAdminRoutes } from "./web/pages/admin/admin.routes";
 import { initExportRoutes } from "./web/pages/export/export.page";
 import { initAllHighlightsRoutes } from "./web/pages/highlights/all-highlights.page";
@@ -684,9 +675,6 @@ export interface AppDependencies extends MetaMeasurement {
 	transcriptAllowanceSeconds: number;
 	chargeTranscriptQuota: ChargeTranscriptQuota;
 	refundUnstartedCharge: RefundUnstartedCharge;
-	storePendingViewHighlights: StorePendingViewHighlights;
-	findPendingViewHighlights: FindPendingViewHighlights;
-	releasePendingViewHighlights: ReleasePendingViewHighlights;
 	markMediaUploadCommitted: MarkMediaUploadCommitted;
 	createAnyMediaUploadSession: CreateAnyMediaUploadSession;
 	findMediaUploadByCapability: FindMediaUploadByCapability;
@@ -1825,39 +1813,6 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const saveRouter = initSaveRoutes({ buildBannerState, recordAnalyticsEvent, salt: deps.salt, now: deps.now, secureCookies, generatePendingSaveId: randomUUID, ownHost });
 	app.use("/save", saveRouter);
-
-	app.use(
-		VIEW_HIGHLIGHTS_MOUNT,
-		initViewHighlightsRoutes({
-			appOrigin,
-			validateSaveableUrl: deps.validateSaveableUrl,
-			storePendingViewHighlights: deps.storePendingViewHighlights,
-			findPendingViewHighlights: deps.findPendingViewHighlights,
-			releasePendingViewHighlights: deps.releasePendingViewHighlights,
-			claimViewHighlights: initClaimViewHighlights({
-				now: deps.now,
-				validateNewSaveUrl,
-				claimDailySaves,
-				refreshArticleIfStale: deps.refreshArticleIfStale,
-				saveArticleAtReadlistTop,
-				createHighlightByQuote: initCreateHighlightByQuote({
-					readArticleContent: deps.readArticleContent,
-					readCanonicalSnapshot: deps.readCanonicalSnapshot,
-					createHighlight: createReaderHighlight,
-					appOrigin,
-				}),
-			}),
-			generatePendingId: randomUUID,
-			secureCookies,
-			consumeRateLimit: deps.consumeRateLimit,
-			keepRateLimitRule: deps.rateLimitRules.signup,
-			buildBannerState,
-			recordAnalyticsEvent,
-			recordUngatedAnalyticsEvent,
-			salt: deps.salt,
-			now: deps.now,
-		}),
-	);
 
 	const viewRouter = initViewRoutes(viewDependenciesFrom(deps, {
 		appOrigin,

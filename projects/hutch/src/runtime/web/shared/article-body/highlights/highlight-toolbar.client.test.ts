@@ -56,7 +56,7 @@ function railHtml(): string {
 
 function rowNoteFormsHtml(): string {
 	const scope = { articleId: "abc", readlist: [], surface: [] };
-	return `${renderHighlightNoteEditDialog({ highlightId: HIGHLIGHT_ID, note: "Row note", target: { kind: "server", scope } })}<details class="highlight-note__fallback">${renderHighlightNoteFallbackForm({ highlightId: HIGHLIGHT_ID, note: "Row note", scope, open: false })}</details>`;
+	return `${renderHighlightNoteEditDialog({ highlightId: HIGHLIGHT_ID, note: "Row note", scope })}<details class="highlight-note__fallback">${renderHighlightNoteFallbackForm({ highlightId: HIGHLIGHT_ID, note: "Row note", scope, open: false })}</details>`;
 }
 
 function notedBeta(): Highlight {
@@ -1165,18 +1165,6 @@ describe("initHighlightToolbar", () => {
 
 				expect(coarseShownAt(h)).toBe(`${800 - 16 - 44}px`);
 				expect(toolbarOf(h).hidden).toBe(false);
-			});
-
-			it("moves above the selection when the slot below would cross a bottom bar the page marks", () => {
-				const h = harness(`${mainHtml()}<aside data-highlight-toolbar-floor></aside>`);
-				const floor = h.doc.querySelector("[data-highlight-toolbar-floor]");
-				assert(floor);
-				Object.defineProperty(floor, "getBoundingClientRect", {
-					value: () => ({ top: 400 }),
-					configurable: true,
-				});
-
-				expect(coarseShownAt(h)).toBe(`${300 - 64 - 44}px`);
 			});
 
 			it("submits a long-pressed selection with origin longpress", () => {

@@ -36,13 +36,13 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("Connected AI assistants");
 		expect(response.text).toContain("A connected assistant can save one link or several at a time to your readlists, list what you have saved");
 		expect(response.text).toContain("which assistant asked, and &mdash; when it saves links &mdash; the websites they point to.");
-		expect(response.text).toContain("read a saved article's details, reader text and summary, look for quotes in its saved text, see which");
+		expect(response.text).toContain("read a saved article's details, reader text and summary, and look for quotes in its saved text. An assistant still using Readplace's older list of actions can also add a saved article to a readlist and mark an article read or unread.");
 		expect(response.text).toContain("Readplace does not record what you typed to the assistant, the wording of its request, the quotes it looks for, or the full address of a saved link.");
 		expect(response.text).toContain("A browser session an app opened can continue");
 		expect(response.text).toContain("Sign an assistant out under");
 		expect(response.text).toContain("on your Account page");
 		expect(response.text).toContain("revokes its Readplace token");
-		expect(response.text).toContain("list your readlists, create a readlist and add a saved article to one");
+		expect(response.text).toContain("list your readlists, create a readlist, read");
 		expect(response.text).toContain("Resetting your password or deleting your account revokes all app grants. Changing your password revokes other grants and can preserve the grant associated with your current session.");
 		const doc = new JSDOM(response.text).window.document;
 		expect(Array.from(doc.querySelectorAll('.legal-page__section a[href^="/account"]')).map((link) => link.getAttribute("href"))).toEqual([
@@ -216,15 +216,6 @@ describe("GET /privacy", () => {
 		expect(items).toContain("Files uploaded before signing up: the file, its name and size, and what Readplace reads from it: a book's title, authors and chapter titles, or an audio file's length.");
 	});
 
-	it("lists highlights kept before signing up among the data Readplace collects", async () => {
-		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-		const response = await request(server).get("/privacy");
-
-		const doc = new JSDOM(response.text).window.document;
-		const items = Array.from(doc.querySelectorAll("li"), (item) => item.textContent);
-		expect(items).toContain("Highlights kept before signing up: the passages you highlight on a shared article, your notes on them, and the address of each article. They stay in your browser until you choose to create an account or log in, and are then sent to Readplace to add to that account.");
-	});
-
 	it("says what records Gmail imports and message updates keep, and how long the original copies stay", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -291,25 +282,11 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("When you upload a PDF to your library, Readplace also keeps the text it read from that file so uploading the same file again does not read it twice, and deletes that text within 367 days, or sooner when you delete your account.");
 	});
 
-	it("says how long highlights sent before signing up are kept", async () => {
-		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-		const response = await request(server).get("/privacy");
-
-		expect(response.text).toContain("Highlights you send to Readplace before signing up, with their notes, are added to your account when you finish signing up or logging in, and are deleted then. If that doesn't happen within 24 hours, they can no longer be added, and they are deleted within a few days after that.");
-	});
-
 	it("names the cookie that holds the language the reader chose", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
 		expect(response.text).toContain("the language you chose (1 year)");
-	});
-
-	it("names the cookie that holds highlights waiting for a new account", async () => {
-		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-		const response = await request(server).get("/privacy");
-
-		expect(response.text).toContain("functional cookies for sign-in state, pending saves, highlights waiting to be added to your new account (24 hours), imports, extension detection, and banners you have dismissed.");
 	});
 
 	it("lists the optional display name among the account information Readplace keeps", async () => {

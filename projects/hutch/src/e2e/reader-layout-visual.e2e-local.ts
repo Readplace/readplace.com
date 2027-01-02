@@ -68,7 +68,6 @@ const HIGHLIGHT_TOOLBAR = "[data-test-highlight-toolbar]";
 const HIGHLIGHT_BUTTON = '[data-test-action="highlight"]';
 const MARK = `${CONTENT} mark.article-highlight`;
 const JUMP = `${RAIL} [data-test-action="highlight-jump"]`;
-const VIEW_JUMP = `${RAIL} [data-test-action="view-highlight-jump"]`;
 const SETTLE_MS = 45000;
 
 const DESKTOP_MAIN_TRACK = 812;
@@ -678,22 +677,16 @@ async function highlightPassage(page: Page): Promise<void> {
 	await waitForBrandFonts(page, ["Inter"]);
 }
 
-async function jumpFromTheTop(page: Page, jump: string): Promise<{ railStart: number }> {
+async function jumpFromTheTop(page: Page): Promise<{ railStart: number }> {
 	await scrollToY(page, 0);
 	const rail = await page.evaluate(measureContentBox, RAIL);
-	await page.locator(jump).click();
+	await page.locator(JUMP).click();
 	await expect(page.locator(MARK)).toBeInViewport();
 	await page.mouse.move(0, 0);
 	return { railStart: rail.y };
 }
 
-function jumpedCheckpoint(input: {
-	name: string;
-	target: string;
-	railStart: number;
-	floor: (page: Page) => Promise<number>;
-	pinnedText: VisualCheckpoint["pinnedText"];
-}): VisualCheckpoint {
+function jumpedCheckpoint(input: { name: string; railStart: number }): VisualCheckpoint {
 	return {
 		name: input.name,
 		settled: layoutSettled,
@@ -705,7 +698,7 @@ function jumpedCheckpoint(input: {
 				{ actual: content.y, expected: input.railStart, tolerance: 0.5 },
 				"the rail's first card stays where it was before the jump",
 			);
-			const floor = await input.floor(page);
+			const floor = await page.evaluate(() => window.innerHeight);
 			assertNear(
 				{ actual: top.y + top.height, expected: floor - TOP_INSET, tolerance: 0.5 },
 				"Top rests its inset above the bottom edge the page gives the rail",
@@ -715,9 +708,9 @@ function jumpedCheckpoint(input: {
 				"the rail's scroll area ends one gap above Top, so Top covers no row",
 			);
 		},
-		target: input.target,
+		target: TOP,
 		capture: "page-from-top",
-		pinnedText: input.pinnedText,
+		pinnedText: [SAVED_PIN],
 	};
 }
 
@@ -896,36 +889,12 @@ test.describe("The article after a Jump from the rail", () => {
 				query: "",
 			});
 			await highlightPassage(page);
-			const { railStart } = await jumpFromTheTop(page, JUMP);
+			const { railStart } = await jumpFromTheTop(page);
 			await captureCheckpoint(
 				page,
 				jumpedCheckpoint({
 					name: `reader-rail-after-jump-desktop-${scheme}`,
-					target: TOP,
 					railStart,
-					floor: async () => 900,
-					pinnedText: [SAVED_PIN],
-				}),
-			);
-		});
-
-		test(`the public view's rail stays in place and ends at the CTA bar (${scheme})`, async ({ page }, testInfo) => {
-			await quietReader(page);
-			await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-			await openSettledPublicView(page, {
-				stamp: `jumped-${scheme}-${testInfo.workerIndex}-${Date.now()}`,
-				content: HIGHLIGHTED_ARTICLE,
-			});
-			await highlightPassage(page);
-			const { railStart } = await jumpFromTheTop(page, VIEW_JUMP);
-			await captureCheckpoint(
-				page,
-				jumpedCheckpoint({
-					name: `view-rail-after-jump-desktop-${scheme}`,
-					target: VIEW_CTA,
-					railStart,
-					floor: async (measured) => (await measuredBox(measured, VIEW_CTA)).y,
-					pinnedText: [],
 				}),
 			);
 		});

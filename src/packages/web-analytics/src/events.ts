@@ -29,9 +29,6 @@ export const ANALYTICS_EVENTS = {
 	highlightOpened: "highlight_opened",
 	highlightCopied: "highlight_copied",
 	highlightShared: "highlight_shared",
-	viewHighlight: "view_highlight",
-	viewHighlightsHandedOver: "view_highlights_handed_over",
-	viewHighlightsClaimed: "view_highlights_claimed",
 	viewOpened: "view_opened",
 	viewCrawlLimited: "view_crawl_limited",
 	viewSaveIntent: "view_save_intent",
@@ -207,7 +204,6 @@ export const SAVE_CLIENTS = {
 export const MCP_TOOL_OUTCOMES = {
 	ok: "ok",
 	error: "error",
-	paywalled: "paywalled",
 	accessCheckFailed: "access_check_failed",
 	unknownTool: "unknown_tool",
 	invalidParams: "invalid_params",

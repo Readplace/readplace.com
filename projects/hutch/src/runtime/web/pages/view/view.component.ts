@@ -54,7 +54,6 @@ import { viewPathFor } from "./view-path";
 import { SAVE_TIP_SCRIPT, type SaveTip } from "../../shared/save-tip/save-tip.component";
 import type { SaveTipState } from "../../shared/save-tip/save-tip";
 import { VIEW_STYLES } from "./view.styles";
-import { renderLocalViewHighlights, VIEW_HIGHLIGHTS_SCRIPTS } from "./view-highlights.component";
 import { isPrivateItemUrl } from "@packages/domain/article";
 import { displayableArticleReadTime } from "../../shared/displayable-time";
 import {
@@ -281,7 +280,6 @@ export interface ViewPageInput {
 	readerNotice?: ReaderFailedVariant;
 	backLink: { topHref: string; label: string } | undefined;
 	endCta: ViewEndCta | undefined;
-	offersLocalHighlights: boolean;
 	now: Date;
 	signedIn: boolean;
 }
@@ -315,10 +313,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 			epubDownloadEmphasis: input.epubDownloadEmphasis,
 		},
 	});
-	const localHighlights = input.offersLocalHighlights
-		? renderLocalViewHighlights({ articleUrl: input.articleUrl })
-		: undefined;
-	const { html: articleBodyHtml, page } = renderArticleBody({
+	const { html: innerContent, page } = renderArticleBody({
 		readerSection: input.readerSection,
 		presentation: "article",
 		offersFeedLinks: false,
@@ -344,7 +339,6 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		readerNotice: input.readerNotice,
 		report: share === undefined ? undefined : reportFor({ input, viewUrl: shareableViewUrl }),
 	});
-	const innerContent = articleBodyHtml + (localHighlights?.toolbarHtml ?? "");
 	const crawlVersions = input.crawlVersions ?? [];
 	const railLandmark = railLandmarkFor({
 		hasCard:
@@ -360,7 +354,6 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		readerPath: input.readerSection.readerPath,
 		title: input.metadata.title,
 		crawlVersions,
-		highlightsHtml: localHighlights?.cardHtml,
 	});
 
 	const ctaItems = input.actions.map((action) => ({
@@ -376,8 +369,6 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		saveTipHtml: input.saveTip.html,
 		shareDialogHtml: share === undefined ? "" : renderShareDialog(share),
 		downloadGuideHtml: input.epubDownloadGuide === undefined ? "" : renderDownloadGuideDialog(input.epubDownloadGuide),
-		localHighlightsDialogHtml: localHighlights?.dialogHtml ?? "",
-		highlightCopyStatusHtml: localHighlights?.copyStatusHtml ?? "",
 	});
 
 	const ogImage = input.metadata.imageUrl ?? DEFAULT_OG_IMAGE;
@@ -426,8 +417,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 			SAVE_TIP_SCRIPT +
 			TABLE_OF_CONTENTS_SCRIPT +
 			READER_TOP_SCRIPT +
-			RAIL_SCROLL_SCRIPT +
-			(localHighlights === undefined ? "" : VIEW_HIGHLIGHTS_SCRIPTS),
+			RAIL_SCROLL_SCRIPT,
 		),
 	};
 }
