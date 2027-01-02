@@ -578,7 +578,7 @@ The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/5
 | Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
 |---|---|---|---|---|
 | Page in a legacy encoding (GBK, Big5, KOI8-R, ISO-8859-1) read as UTF-8: one failed row, and 3 readable articles with garbled text | Yes | [b394326](https://github.com/Readplace/readplace.com/commit/b394326c2e414b8ae4132d68c13e721297813c16), not reverted | A page that is not valid UTF-8 is now read in the encoding its header or its `meta` tag declares. The failed novel chapter came back complete. Two of the garbled articles now match their live pages. On the third the judge kept the old copy, where only one short label is garbled. | 1 of 1 (100%), full |
-| Image sizes in reader HTML that a scraper followed as links: 96 of 2,221 anonymous saves in 30 days, one of them a reported row | Yes, until the count on 1 January 2027 | [6328e3e](https://github.com/Readplace/readplace.com/commit/6328e3e0c), not reverted | A public reader page no longer prints a size as an attribute value, and its images keep their dimensions. Whether those saves stop is not known yet. Revert if a count on 1 January shows no drop. | n/a |
+| Image sizes in reader HTML that a scraper followed as links: 96 of 2,221 anonymous saves in 30 days, one of them a reported row | Yes. The count on 1 January 2027 passed | [6328e3e](https://github.com/Readplace/readplace.com/commit/6328e3e0c), not reverted | A public reader page no longer prints a size as an attribute value, and its images keep their dimensions. Whether those saves stop is not known yet. Revert if a count on 1 January shows no drop. | n/a |
 | The 3 rows of #1708, recrawled on a later day | No change | None | All 3 failed again and were ignored. One is a work restricted to signed-in members: the crawl received the site's login page, whose only text is a banner, so the earlier "outage notice" reading was wrong. Read the stored copy's title before trusting such a reason. One got no unlocker answer on either day. One met a challenge, then silence. | n/a |
 
 - The ignore list went from 301 to 310: 3 pages that are not articles (2 whole-book viewers and an address that does not exist), 4 bot refusals or challenges on every route, 1 login wall and 1 page the unlocker never answered for on two days.
@@ -602,3 +602,20 @@ The [final scan](https://github.com/Readplace/readplace.com/actions/runs/5174717
 - Site rules do not run on the render tier's Web Unlocker fetch. A rule for a page behind a challenge has to change the address before the crawl starts, as the FlipHTML5 one does.
 
 The [final scan](https://github.com/Readplace/readplace.com/actions/runs/51974175668) ran in full, found 0 failed rows and opened no issue. No actionable category remains.
+
+## 2 January 2027, the rows on #1732
+
+[#1732](https://github.com/Readplace/readplace.com/issues/1732) reported 1 row on 26 December. While it was open, 114 more failed: 82 by 30 December and 32 by 1 January. Shares use the 26 unique articles that recovered.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Page that answered 200 with no article in it and was never rendered, because the judge's refusal ended the save: 17 claimed rows, and 11 more that failed after the cohort was fixed | Yes | [d730d84](https://github.com/Readplace/readplace.com/commit/d730d84cc339c078cb47a233795589f30438990e), not reverted | When the judge finds nothing readable in a page that is the save's only copy, the page now gets one free render in Chrome, and the judge compares both copies. All 17 claimed rows came back in full on 2 January: every baseline paragraph, line and image was present, and each row used one free render and no paid one. Of the 11 later rows, 2 recovered (an essay and a publisher's description of a book) and 9 were refused again after the render. No cookie notice was published. Three other rows now show the listing page their link leads to, and are not counted as recoveries. | 19 of 26 (73%) |
+| Rows that recovered on a recrawl on a later day | Existing code | None | 4 came back in full and 3 in part. Of the 3, two research articles keep their figure captions and lose the figure images, and one long work lacks 11 of its 44 chapter headings. | 7 of 26 (27%) |
+| Image sizes in reader HTML that a scraper followed as links | Yes, count done | [6328e3e](https://github.com/Readplace/readplace.com/commit/6328e3e0c), not reverted | The count due on 1 January: 0 of 713 anonymous saves from 25 December to 1 January, against 38 of 1,830 from 2 to 24 December. | n/a |
+
+- A rendered copy must not be accepted for its length. Before the change was committed, a local render of 12 such pages gave only the site's cookie notice on 4 of them, 1,525 words or longer. The first design would have stored those notices as articles.
+- A copy rendered twice gets the same identity as the first one, so a hand-off that looks only at the stored copy repeats without end. A test over the real selection worker and render handler found it.
+- Chrome's headless name explains 2 to 3 of 61 failed free renders, so it is not a category.
+- Failures that end after 3 seconds without an answer are not a category: of 47 in 30 days, 27 are on domains that no longer resolve, and only one site still holds content.
+
+[The scan on 2 January](https://github.com/Readplace/readplace.com/actions/runs/53227710459) reported 95 rows on [#1753](https://github.com/Readplace/readplace.com/issues/1753): the 85 still unresolved and 10 new ones. None of the 26 recovered rows returned. The largest remaining group is Facebook and Instagram posts that answer with a login form, 13 rows, which waits for an owner decision. No key was added to the ignore list.
