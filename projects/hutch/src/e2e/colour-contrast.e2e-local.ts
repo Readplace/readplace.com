@@ -370,6 +370,11 @@ async function auditReadlistDiscovery(page: Page, where: { theme: string }): Pro
 	await expect(page.locator('[data-test-empty-action="clear-discovery"]')).toBeVisible({ timeout: SETTLE_MS });
 	await auditRoot(page, { root: READLIST_ROOT, theme: where.theme, view: "search-no-results" });
 
+	await page.goto(`${BASE_URL}/queue?q=handles`, { waitUntil: "domcontentloaded" });
+	await expect(page.locator(".readlist-article__match")).toHaveText(["handles"], { timeout: SETTLE_MS });
+	await waitForCardsSettled(page);
+	await auditRoot(page, { root: READLIST_ROOT, theme: where.theme, view: "search-match" });
+
 	await page.goto(`${BASE_URL}/queue?saved=today`, { waitUntil: "domcontentloaded" });
 	await expect(page.locator("[data-test-article]")).toHaveCount(1, { timeout: SETTLE_MS });
 	await waitForCardsSettled(page);

@@ -121,6 +121,7 @@ function createWorld(params: { row: Row; remaining?: readonly VerifiedTierSource
 		loadArticle: store.load,
 		saveArticle: store.save,
 		deleteContentObjects: async () => {},
+		clearSearchWords: async () => {},
 		pruneCrawlVersions: async () => {},
 		listAvailableTierSources: async () => [...(params.remaining ?? [])],
 		countSaversByUrl: async () => 1,

@@ -1,15 +1,21 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
 	ANONYMOUS_VIEWER,
+	MinutesSchema,
+	ReaderArticleHashId,
 	SUMMARY_WITHHELD_REASON,
+	articleDestinationUrl,
+	articleDisplayMetadata,
 	generatedContentAccessFor,
 } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
+import { Logger, noopLogger } from "@packages/logger";
 import type { DynamoDBDocumentClient } from "@packages/storage-client";
 import { initDynamoDbGeneratedSummary } from "./dynamodb-generated-summary";
 import { initDynamoDbPastReads } from "./dynamodb-past-reads";
 import { initDynamoDbRelatedArticles } from "./dynamodb-related-articles";
 import { initDynamoDbClaimResolutionOnView } from "./dynamodb-resolution-on-view";
+import { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 
 const WITHHELD = generatedContentAccessFor({ viewerCountry: "CN", storefront: undefined });
 const URL = "https://example.com/article";
@@ -81,6 +87,51 @@ describe("generated content withheld from a viewer in mainland China", () => {
 			expect(result).toEqual({ kind: "claimed", crawl: { status: "ready" }, summary: WITHHELD_SUMMARY });
 			expect(JSON.stringify(result)).not.toContain(SENTINEL);
 		});
+	});
+
+	it("findSearchableText hands over the withheld skip for a ready summary", async () => {
+		const { findSearchableText } = initDynamoDbSavedArticleStore({
+			client: answeringClient(() => ({
+				Items: [],
+				Item: { url: KEY, summaryStatus: "ready", summary: SENTINEL, summaryExcerpt: SENTINEL },
+			})),
+			tableName: "articles",
+			rateLimitsTableName: "rate-limits",
+			userArticlesTableName: "user-articles",
+			logger: Logger.from(noopLogger),
+			now,
+		});
+		const destinationUrl = articleDestinationUrl({ url: URL, displayUrl: undefined });
+
+		const result = await findSearchableText({
+			userId: USER_ID,
+			generatedContent: WITHHELD,
+			article: {
+				id: ReaderArticleHashId.from(URL),
+				userId: USER_ID,
+				url: URL,
+				destinationUrl,
+				metadata: articleDisplayMetadata({
+					url: URL,
+					destinationUrl,
+					title: "Title",
+					siteName: "Example",
+					excerpt: "",
+					wordCount: 100,
+					imageUrl: undefined,
+					publishedOn: undefined,
+					viewer: ANONYMOUS_VIEWER,
+					ownerUserId: undefined,
+				}),
+				servedBody: { kind: "legacy" },
+				estimatedReadTime: MinutesSchema.parse(1),
+				status: "unread",
+				savedAt: now(),
+			},
+		});
+
+		expect(result.summary).toEqual(WITHHELD_SUMMARY);
+		expect(JSON.stringify(result)).not.toContain(SENTINEL);
 	});
 
 	it("findRelatedArticles reports skipped without reading the save", async () => {

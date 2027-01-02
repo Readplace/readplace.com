@@ -199,8 +199,8 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 
 	const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => new Date() });
 	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
-	const articleStore = initInMemoryArticleStore({ commitDailySave });
 	const highlights = initInMemoryHighlights();
+	const articleStore = initInMemoryArticleStore({ commitDailySave, highlights });
 	const readingPlaces = initInMemoryReadingPlaces();
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
 	const onboardingSignals = initInMemoryOnboardingSignals({ now: () => new Date() });
@@ -407,6 +407,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			};
 	const crawlStore = initInMemoryArticleCrawl({ now: () => new Date() });
 	const summaryStore = initInMemoryGeneratedSummary({ findItemOwner: articleStore.findItemOwner });
+	articleStore.readSummariesFrom(summaryStore.findGeneratedSummary);
 	const { publishStaleCheckRequested } = initInMemoryStaleCheckRequested({ logger: consoleLogger });
 	const extractPdf = createPdfDeferralStub(publishStaleCheckRequested);
 	const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });

@@ -1,11 +1,11 @@
 ---
 title: "Find a Saved Article the Way You Remember It"
-description: "Search saved articles by part of a title, the site or the address, and filter the readlist by reading time and saved date. Each filter has its own URL."
+description: "Search saved articles by part of a title or site, or by words from your highlights and notes, and filter the readlist by reading time and saved date."
 excerpt: "A search field and a filter drawer now narrow the readlist from half a memory of an article."
-tldr: "Scrolling is no longer the way to find a saved article. The readlist in Readplace now has a search field under its tabs and a filter drawer beside it: type any part of a title, a site's name or its address and press Enter, or tick chips for reading time and saved date, and the open tab narrows to what matches. The narrowed list keeps its own URL, survives paging and tab switches, works without JavaScript, and when nothing matches, 1 button clears exactly what was set."
+tldr: "Scrolling is no longer the way to find a saved article. The readlist in Readplace now has a search field under its tabs and a filter drawer beside it: type any part of a title, a site's name or its address, or a word from the page's description, its summary, a highlight or a note, and press Enter, or tick chips for reading time and saved date, and the open tab narrows to what matches. The narrowed list keeps its own URL, survives paging and tab switches, works without JavaScript, and when nothing matches, 1 button clears exactly what was set."
 slug: "find-a-saved-article-the-way-you-remember-it"
 date: "2026-10-11"
-lastModified: "2026-12-25"
+lastModified: "2026-12-27"
 author: "Fayner Brack"
 keywords: "search saved articles, read it later search, find a saved article, search reading list, filter reading list by reading time, filter saves by date, pocket alternative with search, readlist search, readplace"
 tags: ["changelog"]
@@ -18,7 +18,7 @@ The readlist now takes the description itself.
 
 ## Type the part you remember
 
-Under the readlist tabs sits a search field, with a square filter button at its side. The field matches 3 things: the article's title, the name of the site it came from, and that site's address. Part of a word is enough, so "batter" finds the battery piece. Accents and capitals don't count, so "cafe" finds "café".
+Under the readlist tabs sits a search field, with a square filter button at its side. The field looks in the article's title, the name of the site it came from and that site's address. It also looks in the page's description, in its summary and in your own highlights and notes. Any part of a word is enough in a title, a site or an address, so "batter" finds the battery piece. Elsewhere the search needs the start of a word, so "port" finds a note about a port and passes over one about an airport. Accents and capitals don't count, so "cafe" finds "café".
 
 A query of 2 words keeps only the articles that hold both. Searching runs on Enter rather than on every keystroke, so the list holds still while the question is still being typed.
 

@@ -10,6 +10,7 @@ import {
 	type Highlight,
 	isPrivateItemUrl,
 	type SavedArticle,
+	type SearchMatch,
 } from "@packages/domain/article";
 import { displayableTime } from "../shared/displayable-time";
 import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER } from "@packages/domain/readlist";
@@ -24,6 +25,7 @@ import { readlistHref } from "./readlist-href";
 import type { AddToReadlistOffer } from "../pages/readlist/add-to-readlist-offer";
 import { cardKindLabel, cardKindOf } from "../pages/readlist/readlist-card/card-kind-label";
 import { cardSuggestionLabel } from "../pages/readlist/readlist-card/card-suggestion";
+import { searchMatchText } from "../pages/readlist/search-match-line";
 import { readlistCardVia } from "../pages/readlist/readlist-card/readlist-card-via";
 import type { ReaderProvenance } from "../shared/article-body/article-header/provenance-label";
 import { type CardPhase, cardProcessingOf } from "../pages/readlist/readlist-card/card-processing";
@@ -171,6 +173,7 @@ export function toArticleSubEntity(
 		enclosure?: EnclosureRead;
 		highlights?: readonly Highlight[];
 		readerProvenance?: ReaderProvenance;
+		searchMatch?: SearchMatch;
 	},
 ): SirenSubEntity {
 	const id = article.id.value;
@@ -204,7 +207,7 @@ export function toArticleSubEntity(
 		url: article.destinationUrl,
 		title: article.metadata.title,
 		siteName: article.metadata.siteName,
-		excerpt: article.metadata.excerpt,
+		excerpt: options.searchMatch ? searchMatchText(options.searchMatch) : article.metadata.excerpt,
 		imageUrl: article.metadata.imageUrl ?? null,
 		readTime: readTime ?? null,
 		...(article.media?.sectionCount === undefined ? {} : { sectionCount: article.media.sectionCount }),

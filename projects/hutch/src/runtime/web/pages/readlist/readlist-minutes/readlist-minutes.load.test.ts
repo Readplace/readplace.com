@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MinutesSchema, type SavedArticle } from "@packages/domain/article";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, type SavedArticle } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { EnclosureSchema } from "@packages/media-contracts";
@@ -79,7 +79,7 @@ describe("initFindMinutesToSpare", () => {
 		assert(read, "the article to mark read must be saved");
 		await store.updateArticleStatus(read.id, READER, "read");
 
-		const offered = await findMinutesToSpare({ userId: READER, limit: 20 });
+		const offered = await findMinutesToSpare({ userId: READER, limit: 20, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(offered.map(({ article, minutes, time }) => [article.url, minutes, time.label])).toEqual([
 			["https://example.com/twenty", 20, "20 min read"],
@@ -93,7 +93,7 @@ describe("initFindMinutesToSpare", () => {
 		await save({ url: "https://example.com/served", minutes: 8 });
 		await store.setPurgedAt({ url: "https://example.com/withheld", at: NOW });
 
-		const offered = await findMinutesToSpare({ userId: READER, limit: 10 });
+		const offered = await findMinutesToSpare({ userId: READER, limit: 10, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(offered.map(({ article }) => article.url)).toEqual(["https://example.com/served"]);
 	});
@@ -110,7 +110,7 @@ describe("initFindMinutesToSpare", () => {
 		await crawl.markCrawlPending({ url: "https://example.com/pending", measured: false, meteredLegs: "run" });
 		await crawl.markCrawlReady({ url: "https://example.com/ready" });
 
-		const offered = await findMinutesToSpare({ userId: READER, limit: 10 });
+		const offered = await findMinutesToSpare({ userId: READER, limit: 10, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(offered.map(({ article }) => article.url)).toEqual(["https://example.com/ready", "https://example.com/no-status"]);
 	});
@@ -120,7 +120,7 @@ describe("initFindMinutesToSpare", () => {
 		await save({ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", minutes: 9 });
 		await save({ url: "https://example.com/article", minutes: 8 });
 
-		const offered = await findMinutesToSpare({ userId: READER, limit: 10 });
+		const offered = await findMinutesToSpare({ userId: READER, limit: 10, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(offered.map(({ article }) => article.url)).toEqual(["https://example.com/article"]);
 	});
@@ -144,7 +144,7 @@ describe("initFindMinutesToSpare", () => {
 			assert.equal(await store.setArticleEnclosure({ url, enclosure }), "recorded");
 		}
 
-		const offered = await findMinutesToSpare({ userId: READER, limit: 20 });
+		const offered = await findMinutesToSpare({ userId: READER, limit: 20, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(offered.map(({ article, time }) => [article.url, time.label])).toEqual([[short.url, "8 min listen"]]);
 	});
@@ -153,7 +153,7 @@ describe("initFindMinutesToSpare", () => {
 		const { articleReads, crawlReads, findMinutesToSpare, save } = readerWithArticles();
 		for (let index = 1; index <= 21; index++) await save({ url: `https://example.com/${index}`, minutes: index });
 
-		await findMinutesToSpare({ userId: READER, limit: 40 });
+		await findMinutesToSpare({ userId: READER, limit: 40, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
 
 		expect(articleReads).toHaveLength(1);
 		expect(crawlReads.map((urls) => urls.length)).toEqual([20]);

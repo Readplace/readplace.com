@@ -189,14 +189,15 @@ export const enUS = {
 		},
 	},
 	readlistSearch: {
-		label: "Search this readlist tab by title or site",
+		label: "Search this readlist tab by title, site, description, summary, highlight or note",
+		labelWithoutSummary: "Search this readlist tab by title, site, description, highlight or note",
 		filters: "Filters",
 		filtersTicked: "Filters ({count})",
 		readingTime: "Reading time",
 		savedDate: "Saved date",
 		time: { under5: "Under 5 min", from5To10: "5–10 min", from10To20: "10–20 min", over20: "20+ min" },
 		saved: { today: "Today", week: "This week", month: "This month", older: "Older" },
-		placeholder: "Search by title or site",
+		placeholder: "Search titles or notes",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",
 		sourceEmpty: {
@@ -211,6 +212,11 @@ export const enUS = {
 			searchAndFilters: "Nothing from {source} in {tab} matches your search and filters: ",
 			tail: ". Your filters stay on as you browse until you clear them.",
 		},
+	},
+	searchMatch: {
+		note: "Your note:",
+		highlight: "Your highlight:",
+		summary: "Summary:",
 	},
 	readlistOffline: {
 		download: "Download unread for offline",

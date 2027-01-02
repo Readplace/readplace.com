@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MinutesSchema, newSaveAttemptId } from "@packages/domain/article";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, MinutesSchema, newSaveAttemptId, resolveArticleDiscovery } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
@@ -29,10 +29,10 @@ function subject() {
 	return { store, calls, membership, lookups, deps };
 }
 
-async function save(store: ReturnType<typeof initInMemoryArticleStore>, url: string, savedAt = new Date("2026-12-01T00:00:00.000Z")) {
+async function save(store: ReturnType<typeof initInMemoryArticleStore>, url: string, savedAt = new Date("2026-12-01T00:00:00.000Z"), excerpt = "") {
 	const params = {
 		userId, url,
-		metadata: { title: url, siteName: "example.com", excerpt: "", wordCount: 400 },
+		metadata: { title: url, siteName: "example.com", excerpt, wordCount: 400 },
 		estimatedReadTime: MinutesSchema.parse(2),
 		provenance: { kind: "web" as const },
 		savedAt,
@@ -188,7 +188,7 @@ describe("readlistScopedStore picked in a named readlist", () => {
 	it("reads candidates from page one in groups of 32 without asking the readlist for its total", async () => {
 		const { store, calls, deps } = subject();
 		await seed(store, 3, [2]);
-		const discovery = { terms: [], readTimeRanges: [], savedAtRanges: [] };
+		const discovery = { terms: [], generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readTimeRanges: [], savedAtRanges: [] };
 		const scoped = readlistScopedStore(deps, named, "picked");
 
 		await scoped.findArticlesByUser({ userId, status: "unread", sort: "savedAt", order: "desc", page: 4, pageSize: 5, excludeContent: true, includeTotal: true, discovery });
@@ -198,6 +198,65 @@ describe("readlistScopedStore picked in a named readlist", () => {
 			{ fn: "findReadlistArticles", query: { userId, status: "unread", sort: "savedAt", order: "desc", excludeContent: true, discovery, page: 1, pageSize: 32, includeTotal: false, readlist: named } },
 			{ fn: "findReadlistArticles", query: { userId, status: "unread", discovery, excludeContent: true, page: 1, pageSize: 32, includeTotal: false, readlist: named } },
 		]);
+	});
+
+	describe("a word search", () => {
+		const discovery = resolveArticleDiscovery({ q: "harbour", time: [], saved: [], now: new Date("2026-12-02T00:00:00.000Z"), generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
+		const seedDescribed = async (store: ReturnType<typeof initInMemoryArticleStore>, count: number) => {
+			for (let position = 1; position <= count; position++) {
+				await save(store, `https://example.com/${position}`, new Date(Date.UTC(2026, 11, 1) - position * 60_000), `Quay ${position} of the harbour`);
+			}
+		};
+
+		it("keeps each row's match", async () => {
+			const { store, deps } = subject();
+			await seedDescribed(store, 40);
+			for (const position of [2, 35]) await pick(store, `https://example.com/${position}`);
+			const scoped = readlistScopedStore(deps, named, "picked");
+
+			const page = await scoped.findArticlesByUser({ userId, discovery });
+
+			assert.deepEqual(
+				page.articles.map(article => page.searchMatches?.get(article.id.value)?.pieces.map(piece => piece.text).join("")),
+				["Quay 2 of the harbour", "Quay 35 of the harbour"],
+			);
+		});
+
+		it("asks where a row matched only for the rows it shows", async () => {
+			const { store, deps } = subject();
+			await seedDescribed(store, 40);
+			for (const position of [2, 35]) await pick(store, `https://example.com/${position}`);
+			const asked: string[] = [];
+			const findReadlistArticles: typeof deps.findReadlistArticles = async query => {
+				const { searchMatches, ...found } = await deps.findReadlistArticles(query);
+				return { ...found, searchMatches: { get: id => { asked.push(id); return searchMatches?.get(id); } } };
+			};
+			const scoped = readlistScopedStore({ ...deps, findReadlistArticles }, named, "picked");
+
+			assert.equal(await scoped.countArticlesByUser({ userId, discovery }), 2);
+			assert.deepEqual(asked, []);
+			const { articles } = await scoped.findArticlesByUser({ userId, discovery, page: 2, pageSize: 1 });
+
+			assert.deepEqual(asked, articles.map(article => article.id.value));
+			assert.deepEqual(articles.map(article => article.url), ["https://example.com/35"]);
+		});
+
+		it("asks the readlist once for a word search", async () => {
+			const { store, calls, membership, deps } = subject();
+			await seedDescribed(store, 65);
+			for (const position of [1, 33, 65]) await pick(store, `https://example.com/${position}`);
+			const scoped = readlistScopedStore(deps, named, "picked");
+			const asked = async (ask: () => Promise<unknown>) => {
+				calls.length = 0;
+				membership.length = 0;
+				const answer = await ask();
+				return { answer, calls: calls.length, checked: membership.map(call => call.urls.length) };
+			};
+
+			assert.deepEqual(await asked(async () => (await scoped.findArticlesByUser({ userId, discovery })).total), { answer: 3, calls: 1, checked: [32, 32, 1] });
+			assert.deepEqual(await asked(() => scoped.countArticlesByUser({ userId, discovery })), { answer: 3, calls: 1, checked: [32, 32, 1] });
+			assert.deepEqual(await asked(() => scoped.countArticlesByUser({ userId, discovery, countLimit: 2 })), { answer: 2, calls: 1, checked: [32, 32] });
+		});
 	});
 
 	it("answers a count limit of zero without reading anything", async () => {

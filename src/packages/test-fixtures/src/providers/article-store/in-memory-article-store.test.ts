@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { CandidateIdSchema, SaveAttemptIdSchema, MinutesSchema, ReaderArticleHashId, SavedLinksJobIdSchema, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
+import { CandidateIdSchema, GENERATED_CONTENT_OUTSIDE_A_REQUEST, HighlightIdSchema, SaveAttemptIdSchema, MinutesSchema, ReaderArticleHashId, SavedLinksJobIdSchema, resolveArticleDiscovery, shownSummary, viewerFor } from "@packages/domain/article";
 import type { Minutes } from "@packages/domain/article";
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { formatEmailLinkOrdinal } from "@packages/domain/inbox";
@@ -17,6 +17,7 @@ import type { UserId } from "@packages/domain/user";
 import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
 import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import { EnclosureSchema } from "@packages/media-contracts";
+import { initInMemoryHighlights } from "../highlights/in-memory-highlights";
 import { initInMemoryRateLimit } from "../rate-limit/in-memory-rate-limit";
 import type { SaveArticleParams } from "./article-store.types";
 import { initInMemoryArticleStore } from "./in-memory-article-store";
@@ -2718,7 +2719,7 @@ describe("initInMemoryArticleStore", () => {
 describe("initInMemoryArticleStore discovery", () => {
 	const NOW = new Date("2026-10-10T12:00:00.000Z");
 	const discovery = (input: Partial<Parameters<typeof resolveArticleDiscovery>[0]>) =>
-		resolveArticleDiscovery({ time: [], saved: [], now: NOW, ...input });
+		resolveArticleDiscovery({ time: [], saved: [], now: NOW, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, ...input });
 
 	const savedTitled = (title: string, minutesAgo: number) =>
 		makeArticleParams({
@@ -2795,6 +2796,83 @@ describe("initInMemoryArticleStore discovery", () => {
 
 		expect(found.articles.map((article) => article.metadata.title)).toEqual(["Deep work at the office"]);
 		expect(counted).toBe(1);
+	});
+
+	it("finds an article by the reader's own note, and says where each row on the page matched", async () => {
+		const highlights = initInMemoryHighlights();
+		const store = initInMemoryArticleStore({ highlights });
+		const { saved: titled } = await store.saveArticle(savedTitled("The harbour", 1));
+		const { saved: noted } = await store.saveArticle(savedTitled("The old town", 2));
+		await store.saveArticle(savedTitled("Cooking", 3));
+		for (const userId of [USER_A, USER_B]) {
+			await highlights.createHighlight({
+				userId,
+				highlights: [
+					{
+						highlightId: HighlightIdSchema.parse(crypto.randomUUID()),
+						highlightOf: ArticleResourceUniqueId.parse(noted.url).value,
+						exact: "the lamps",
+						prefix: "",
+						suffix: "",
+						start: 0,
+						end: 9,
+						anchoredContentHash: "hash",
+						anchorState: "anchored",
+						orderKey: 0,
+						note: `Ask Dad about the harbour (${userId})`,
+						createdAt: NOW,
+						updatedAt: NOW,
+						anchorRevision: 0,
+					},
+				],
+				replacedIds: [],
+			});
+		}
+
+		const found = await store.findArticlesByUser({ userId: USER_A, discovery: discovery({ q: "harbour" }) });
+
+		expect(found.articles.map((article) => article.id)).toEqual([titled.id, noted.id]);
+		expect([titled, noted].map((article) => found.searchMatches?.get(article.id.value)?.place)).toEqual([undefined, "note"]);
+		const text = await store.findSearchableText({
+			userId: USER_A,
+			article: noted,
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+		});
+		expect(text.highlights).toEqual([{ exact: "the lamps", note: `Ask Dad about the harbour (${USER_A})` }]);
+		expect(await store.countArticlesByUser({ userId: USER_A, discovery: discovery({ q: "lamps" }) })).toBe(1);
+	});
+
+	it("finds an article by its summary once it knows where summaries are kept, and reads none for a filter or a pending bookmark", async () => {
+		const store = initInMemoryArticleStore();
+		const { saved } = await store.saveArticle(savedTitled("The old town", 1));
+		const { saved: bookmark } = await store.saveArticle({
+			...savedTitled("Pending", 2),
+			bookmark: { submittedUrl: "https://example.com/pending", attemptId: SaveAttemptIdSchema.parse("attempt"), status: "pending" },
+		});
+		const summariesRead: string[] = [];
+		const search = async (input: Parameters<typeof discovery>[0]) =>
+			(await store.findArticlesByUser({ userId: USER_A, discovery: discovery(input) })).articles.map((article) => article.url);
+
+		expect(await search({ q: "harbour" })).toEqual([]);
+		store.readSummariesFrom(async ({ url, viewer, generatedContent }) => {
+			summariesRead.push(url);
+			return shownSummary({
+				url,
+				viewer,
+				generatedContent,
+				ownerUserId: undefined,
+				summary: { status: "ready", summary: "The town moved its harbour." },
+			});
+		});
+
+		expect(await search({ time: ["under-5"] })).toEqual([saved.url, bookmark.url]);
+		expect(await search({ q: "harbour" })).toEqual([saved.url]);
+		const text = await store.findSearchableText({
+			userId: USER_A,
+			article: bookmark,
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+		});
+		expect([text.summary, summariesRead]).toEqual([undefined, [saved.url]]);
 	});
 });
 

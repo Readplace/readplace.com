@@ -101,6 +101,7 @@ import { SETTLE_MEDIA_FAILURE_ENV } from "../runtime/settle-media-failure.env";
 import { SUBSCRIPTION_EVENTS_ENV } from "../runtime/subscription-events.env";
 import { SEND_TRIAL_FEEDBACK_EMAIL_ENV } from "../runtime/send-trial-feedback-email.env";
 import { SEND_FIRST_INBOX_EMAIL_NOTICE_ENV } from "../runtime/send-first-inbox-email-notice.env";
+import { INDEX_ARTICLE_WORDS_ENV } from "../runtime/index-article-words.env";
 import { REANCHOR_HIGHLIGHTS_ENV } from "../runtime/reanchor-highlights.env";
 import { SMART_READLIST_INTAKE_ENV } from "../runtime/smart-readlist-intake.env";
 import { FORWARD_ANALYTICS_ENV } from "../runtime/forward-analytics.env";
@@ -1893,6 +1894,41 @@ new aws.cloudwatch.LogMetricFilter("highlights-orphaned-filter", {
 		unit: "Count",
 	},
 });
+
+const indexArticleWordsArticlesDynamodb = new DynamoDBAccess("index-article-words-articles-dynamodb", {
+	tables: [{ arn: storage.articlesTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
+const indexArticleWordsQueue = new Sqs("index-article-words", {
+	visibilityTimeoutSeconds: 120,
+});
+
+const indexArticleWordsLambda = new Lambda("index-article-words", {
+	entryPoint: "./src/runtime/index-article-words.main.ts",
+	outputDir: ".lib/index-article-words",
+	assetDir: "./src/runtime",
+	memorySize: 1769,
+	timeout: 120,
+	environmentNames: INDEX_ARTICLE_WORDS_ENV,
+	environment: {
+		DYNAMODB_ARTICLES_TABLE: storage.articlesTable.name,
+		CONTENT_BUCKET_NAME: contentBucketName,
+	},
+	policies: [
+		...indexArticleWordsArticlesDynamodb.policies,
+		...S3ReadWrite.readPoliciesForBucket("index-article-words-content", contentBucketName),
+	],
+});
+
+const indexArticleWordsWithSQS = new SqsBackedLambda("index-article-words", {
+	lambda: indexArticleWordsLambda,
+	queue: indexArticleWordsQueue,
+	alertEmailDLQEntry: alertEmail,
+	batchSize: 1,
+});
+
+eventBus.subscribe(CanonicalContentChangedEvent, indexArticleWordsWithSQS, { name: "hutch-index-article-words" });
 
 const smartReadlistIntakeUserArticlesDynamodb = new DynamoDBAccess("smart-readlist-intake-user-articles-dynamodb", {
 	tables: [{ arn: storage.userArticlesTable.arn, includeIndexes: false }],

@@ -391,8 +391,8 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		await deps.setSessionReadlistFilter({ sessionId, filter });
 	};
 
-	const storeDiscoveryOf = (state: ReadlistUrlState, now = deps.now()): ArticleDiscoveryQuery | undefined =>
-		state.discovery === undefined ? undefined : resolveArticleDiscovery({ ...state.discovery, now });
+	const storeDiscoveryOf = (req: Request, state: Pick<ReadlistUrlState, "discovery">, now = deps.now()): ArticleDiscoveryQuery | undefined =>
+		state.discovery === undefined ? undefined : resolveArticleDiscovery({ ...state.discovery, now, generatedContent: generatedContentOf(req) });
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });
 
@@ -867,7 +867,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		});
 		return renderReadlistMinutes({
 			state,
-			answer: limit === undefined ? undefined : { limit, articles: await findMinutesToSpare({ userId, limit }) },
+			answer: limit === undefined ? undefined : { limit, articles: await findMinutesToSpare({ userId, limit, generatedContent: generatedContentOf(req) }) },
 			now: deps.now(),
 			readerPathForReadlist: readerPathForReadlist(req),
 		});
@@ -984,7 +984,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 			readlistHoldsArticles,
 			standing: standingOf({ gated: vm.paidFeaturesLocked, offer: upgradeOffer }),
 		});
-		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose, unreadCheck };
+		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose, generatedContent: generatedContentOf(req), unreadCheck };
 		const libraryHoldsArticles = input.context.state.readlist !== HAND_PICKED_SCOPE || readlistHoldsArticles
 			|| await storeFor(DEFAULT_READLIST_SLUG).countArticlesByUser({ userId: input.userId, countLimit: 1 }) > 0;
 		const eligible = input.context.sourceEligibility?.slug === input.context.state.readlist

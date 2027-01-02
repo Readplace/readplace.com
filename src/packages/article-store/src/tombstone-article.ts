@@ -47,6 +47,8 @@ export const CONTENT_BEARING_COLUMNS = [
 	"directContentBeforePin",
 	"canonicalCandidateId",
 	"canonicalOriginalUrl",
+	"searchWords",
+	"searchWordsHash",
 ] as const;
 
 /** 1. Both axes land on terminal, non-error states so pollers stop, the

@@ -241,6 +241,17 @@ export {
 	type SavedWindowId,
 	type SenderSelection,
 } from "./article-discovery";
+export {
+	groupHighlightsByArticle,
+	searchableTextOf,
+	searchMatchesOf,
+	searchMatchOf,
+	type SearchableText,
+	type SearchMatch,
+	type SearchMatches,
+	type SearchMatchPiece,
+} from "./search-match";
+export { articleWords } from "./article-words";
 export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";
@@ -275,6 +286,7 @@ export {
 export {
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	SUMMARY_WITHHELD_REASON,
+	StoredGeneratedContentAccessSchema,
 	generatedContentAccessFor,
 	generatedContentAccessForRecipient,
 	parseStorefrontCountryCode,

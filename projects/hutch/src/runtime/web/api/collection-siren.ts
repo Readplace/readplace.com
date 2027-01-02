@@ -271,6 +271,7 @@ export function toArticleCollectionEntity(
 				highlights: options.highlightsByUrl?.get(article.url),
 				enclosure: options.enclosureByUrl?.get(article.url),
 				readerProvenance: options.readerProvenanceByUrl?.get(article.url),
+				searchMatch: result.searchMatches?.get(article.id.value),
 				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order, findArticles: queryParams.findArticles },
 			}),
 		),

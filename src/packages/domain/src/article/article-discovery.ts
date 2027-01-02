@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { articleDestinationHost } from "./article-site";
 import type { SavedArticle } from "./article.types";
 import { readTimeMinutes } from "./displayable-read-time";
+import type { GeneratedContentAccess } from "./generated-content";
+import { normalizeForSearch, type SearchableText, termsMissingFrom } from "./search-match";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -61,20 +62,15 @@ interface SavedAtRange {
 
 export interface ArticleDiscoveryQuery {
 	terms: readonly string[];
+	generatedContent: GeneratedContentAccess;
 	readTimeRanges: readonly MinutesRange[];
 	savedAtRanges: readonly SavedAtRange[];
 }
 
 interface ArticleDiscoveryCandidate {
-	title: string;
-	siteLabel: string;
-	destinationHost: string;
+	text: SearchableText;
 	readTimeMinutes: number | undefined;
 	savedAt: Date;
-}
-
-function normalizeForSearch(text: string): string {
-	return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 }
 
 function searchTerms(q: string | undefined): string[] {
@@ -92,9 +88,11 @@ export function resolveArticleDiscovery(input: {
 	time: readonly ReadTimeBucketId[];
 	saved: readonly SavedWindowId[];
 	now: Date;
+	generatedContent: GeneratedContentAccess;
 }): ArticleDiscoveryQuery {
 	return {
 		terms: searchTerms(input.q),
+		generatedContent: input.generatedContent,
 		readTimeRanges: READ_TIME_BUCKETS.filter((bucket) => input.time.includes(bucket.id)),
 		savedAtRanges: SAVED_WINDOWS.filter((window) => input.saved.includes(window.id)).map((window) =>
 			savedAtRangeOf(window, input.now),
@@ -102,12 +100,8 @@ export function resolveArticleDiscovery(input: {
 	};
 }
 
-function matchesTerms(candidate: ArticleDiscoveryCandidate, terms: readonly string[]): boolean {
-	if (terms.length === 0) return true;
-	const haystack = normalizeForSearch(
-		[candidate.title, candidate.siteLabel, candidate.destinationHost].join("\n"),
-	);
-	return terms.every((term) => haystack.includes(term));
+function matchesTerms(text: SearchableText, terms: readonly string[]): boolean {
+	return terms.length === 0 || termsMissingFrom({ text, terms }).length === 0;
 }
 
 function matchesReadTime(minutes: number | undefined, ranges: readonly MinutesRange[]): boolean {
@@ -134,7 +128,7 @@ export function matchesArticleDiscovery(
 	query: ArticleDiscoveryQuery,
 ): boolean {
 	return (
-		matchesTerms(candidate, query.terms) &&
+		matchesTerms(candidate.text, query.terms) &&
 		matchesReadTime(candidate.readTimeMinutes, query.readTimeRanges) &&
 		matchesSavedAtRanges(candidate.savedAt, query.savedAtRanges)
 	);
@@ -144,12 +138,13 @@ export function discoveryNeedsArticle(query: ArticleDiscoveryQuery): boolean {
 	return query.terms.length > 0 || query.readTimeRanges.length > 0;
 }
 
-export function discoveryCandidateOf(article: SavedArticle): ArticleDiscoveryCandidate {
+export function discoveryCandidateOf(source: {
+	article: SavedArticle;
+	text: SearchableText;
+}): ArticleDiscoveryCandidate {
 	return {
-		title: article.metadata.title,
-		siteLabel: article.metadata.siteName,
-		destinationHost: articleDestinationHost(article.destinationUrl),
-		readTimeMinutes: readTimeMinutes(article),
-		savedAt: article.savedAt,
+		text: source.text,
+		readTimeMinutes: readTimeMinutes(source.article),
+		savedAt: source.article.savedAt,
 	};
 }

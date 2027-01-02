@@ -1,4 +1,5 @@
 import type { AnchorState, TextQuoteSelector } from "./highlight";
+import { PUNCTUATION_FOLDS } from "./punctuation-folds";
 
 export const HIGHLIGHT_CONTEXT_LENGTH = 32;
 export const HIGHLIGHT_MAX_EXACT_LENGTH = 8191;
@@ -32,26 +33,6 @@ export interface TextRange {
 	start: number;
 	end: number;
 }
-
-const FOLDS: ReadonlyMap<string, string> = new Map([
-	["‘", "'"],
-	["’", "'"],
-	["‚", "'"],
-	["‛", "'"],
-	["′", "'"],
-	["“", '"'],
-	["”", '"'],
-	["„", '"'],
-	["‟", '"'],
-	["″", '"'],
-	["‐", "-"],
-	["‑", "-"],
-	["‒", "-"],
-	["–", "-"],
-	["—", "-"],
-	["―", "-"],
-	["−", "-"],
-]);
 
 const DROPPED: ReadonlySet<string> = new Set([
 	"\u00AD",
@@ -92,7 +73,7 @@ export function normaliseText(
 			}
 			pendingBreak = false;
 			pendingSpace = undefined;
-			const folded = (FOLDS.get(segment) ?? segment).normalize("NFC");
+			const folded = (PUNCTUATION_FOLDS.get(segment) ?? segment).normalize("NFC");
 			text += folded;
 			for (let i = 0; i < folded.length; i++)
 				spans.push({ chunk: chunkIndex, start, end });

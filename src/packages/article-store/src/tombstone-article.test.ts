@@ -62,6 +62,8 @@ describe("initTombstoneArticle", () => {
 			"directContentBeforePin",
 			"canonicalCandidateId",
 			"canonicalOriginalUrl",
+			"searchWords",
+			"searchWordsHash",
 		]) {
 			const removeClause = expression.slice(expression.indexOf("REMOVE"));
 			expect(removeClause).toContain(column);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema, DEFAULT_READLIST, type ReadlistRef, type UnreadCheckView } from "@packages/domain/readlist";
 import { iconSvg } from "@packages/ui-icons";
 import { generateCspNonce } from "@packages/web-shell";
@@ -114,6 +115,7 @@ function pageOptions(overrides: Partial<ReadlistPageOptions> = {}): ReadlistPage
 		unreadCheck: undefined,
 		query: {},
 		minutesHtml: "",
+		generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 		textSize: undefined,
 		...overrides,
 	};

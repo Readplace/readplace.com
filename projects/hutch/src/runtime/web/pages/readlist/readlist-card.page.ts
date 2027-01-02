@@ -17,7 +17,7 @@ import { classifyDeviceClass, hashIp, } from "@packages/web-analytics";
 import { viewerOf } from "@packages/viewer-identity";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { FILED_READLIST_PARAM } from "../../shared/filing-flash";
-import { ReaderArticleHashIdSchema, ownedEnclosure, viewerFor } from "@packages/domain/article";
+import { ReaderArticleHashIdSchema, ownedEnclosure, searchMatchOf, viewerFor } from "@packages/domain/article";
 import {
 	sendComponent,
 } from "@packages/web-shell";
@@ -99,7 +99,7 @@ const ArticleMoveBodySchema = z.union([
 export function initReadlistCardRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent" | "listArticleHighlights" | "logError"
+		"changePersonalPick" | "appOrigin" | "findArticleById" | "findSearchableText" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent" | "listArticleHighlights" | "logError"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -168,7 +168,7 @@ export function initReadlistCardRoutes(
 		const tab = tabQuery(urlState.tab);
 		const order = urlState.order ?? tab.defaultOrder;
 		const pageSize = readlistPageSizeForClient(req.oauthClientId);
-		const discovery = storeDiscoveryOf(urlState);
+		const discovery = storeDiscoveryOf(req, urlState);
 		const probePage = (page: number) =>
 			store.findArticlesByUser({
 				userId,
@@ -244,9 +244,13 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		const [crawl, summary, readerProvenance] = await Promise.all([
+		const searched = wantsSiren(req) ? findArticlesOf(req.query)?.discovery : parseReadlistUrl(req.query).discovery;
+		const generatedContent = generatedContentOf(req);
+		const terms = storeDiscoveryOf(req, { discovery: searched })?.terms ?? [];
+		const [searchMatch, crawl, summary, readerProvenance] = await Promise.all([
+			terms.length > 0 ? deps.findSearchableText({ userId, article, generatedContent }).then((text) => searchMatchOf({ text, terms })) : undefined,
 			article.bookmark === undefined ? deps.findArticleCrawlStatus(article.url) : undefined,
-			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }) : undefined,
+			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent }) : undefined,
 			deps.resolveReaderProvenance(article.provenance),
 		]);
 		if (wantsSiren(req)) {
@@ -271,6 +275,7 @@ export function initReadlistCardRoutes(
 				enclosure: ownedEnclosure({ viewer: viewerFor(userId), article }),
 				highlights: highlightsByUrl.get(article.url),
 				readerProvenance,
+				searchMatch,
 			});
 			res.set("Cache-Control", "private, no-cache");
 			res.vary("Accept, Authorization");
@@ -278,7 +283,7 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance });
+		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance, searchMatch });
 		/** Per-user data — never share across CDN edges or between users on a
 		 * shared cache. `no-cache` requires revalidation on every request, which
 		 * is exactly what we want: the browser always asks, the server cheaply
@@ -328,6 +333,7 @@ export function initReadlistCardRoutes(
 				readlists: context.readlists,
 				saves: savesByUrl?.get(article.url),
 			},
+			searchMatch,
 		});
 		const cardOptions = { isFirst: false, deviceClass: classifyDeviceClass(req.get("user-agent")) };
 		const card = renderReadlistCard(toReadlistCardDisplayModel(articleVm, cardOptions));

@@ -257,6 +257,7 @@ function flattenFixtureToAppDependencies(
 		deleteArticleHighlights: fixture.highlights.deleteArticleHighlights,
 		listArticleHighlights: fixture.highlights.listArticleHighlights,
 		listAllUserHighlights: fixture.highlights.listAllUserHighlights,
+		findSearchableText: fixture.articleStore.findSearchableText,
 		readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot,
 		createHighlight: fixture.highlights.createHighlight,
 		deleteHighlight: fixture.highlights.deleteHighlight,
@@ -560,6 +561,7 @@ export function createTestApp(
 		},
 		events: passwordResetRefusalEvents,
 	};
+	fixture.articleStore.readSummariesFrom(fixture.summary.findGeneratedSummary);
 	const app = express()
 		.disable("x-powered-by")
 		.use(createViewerIdentityMiddleware({ edgeSecret: TEST_EDGE_SECRET }))

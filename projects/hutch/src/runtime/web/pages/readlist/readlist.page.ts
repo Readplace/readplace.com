@@ -333,6 +333,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				changePersonalPick: deps.changePersonalPick,
 				appOrigin: deps.appOrigin,
 				findArticleById: deps.findArticleById,
+				findSearchableText: deps.findSearchableText,
 				findArticleCrawlStatus: deps.findArticleCrawlStatus,
 				findGeneratedSummary: deps.findGeneratedSummary,
 				resolveReaderProvenance: deps.resolveReaderProvenance,

@@ -82,6 +82,20 @@ export function rowToGeneratedSummary(
 	return readyFromRow(row.summary, row.summaryExcerpt);
 }
 
+export function storedSummaryOf(row: unknown): {
+	summary: GeneratedSummary | undefined;
+	ownerUserId: UserId | undefined;
+} {
+	const parsed = ArticleSummaryRow.safeParse(row);
+	if (!parsed.success) return { summary: undefined, ownerUserId: undefined };
+	const { ownerUserId } = parsed.data;
+	try {
+		return { summary: rowToGeneratedSummary(parsed.data), ownerUserId };
+	} catch {
+		return { summary: undefined, ownerUserId };
+	}
+}
+
 // Loose schema for the batch read: batchGetFromTable runs `schema.parse` on
 // every returned item, so a strict schema would discard the whole batch on one
 // malformed row. Each row is re-validated strictly below, per row.
@@ -134,19 +148,7 @@ export function initDynamoDbGeneratedSummary(deps: {
 			consistentRead: true,
 		});
 
-		const valueByKey = new Map<string, { summary: GeneratedSummary | undefined; ownerUserId: UserId | undefined }>();
-		for (const row of rows) {
-			const parsed = ArticleSummaryRow.safeParse(row);
-			let value: GeneratedSummary | undefined;
-			if (parsed.success) {
-				try {
-					value = rowToGeneratedSummary(parsed.data);
-				} catch {
-					value = undefined;
-				}
-			}
-			valueByKey.set(row.url, { summary: value, ownerUserId: parsed.data?.ownerUserId });
-		}
+		const valueByKey = new Map(rows.map((row) => [row.url, storedSummaryOf(row)]));
 		for (const [key, groupUrls] of keyToUrls) {
 			const stored = valueByKey.get(key);
 			for (const url of groupUrls)

@@ -1,0 +1,4 @@
+export const INDEX_ARTICLE_WORDS_ENV = [
+	"DYNAMODB_ARTICLES_TABLE",
+	"CONTENT_BUCKET_NAME",
+] as const;

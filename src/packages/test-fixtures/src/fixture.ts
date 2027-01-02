@@ -306,7 +306,8 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 	const fastVerifyPassword = async (p: string, stored: string | undefined) => stored === `plain:${p}`;
 	const auth = initInMemoryAuth({ hashPassword: fastHashPassword, verifyPassword: fastVerifyPassword, now: () => new Date() });
 	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
-	const articleStoreMemory = initInMemoryArticleStore({ ...articleStoreOptions, commitDailySave });
+	const highlights = initInMemoryHighlights();
+	const articleStoreMemory = initInMemoryArticleStore({ ...articleStoreOptions, commitDailySave, highlights });
 	const articleCrawl = initInMemoryArticleCrawl({ now: () => new Date() });
 	const queueEntryCreated = initInMemoryQueueEntryCreated({ logger: noopLogger });
 	const computeRelatedPastReads = initInMemoryComputeRelatedPastReads({ logger: noopLogger });
@@ -564,6 +565,8 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			recordPrivateItemSections: articleStoreMemory.recordPrivateItemSections,
 			recordTranscriptOutcome: articleStoreMemory.recordTranscriptOutcome,
 			setArticleEnclosure: articleStoreMemory.setArticleEnclosure,
+			findSearchableText: articleStoreMemory.findSearchableText,
+			readSummariesFrom: articleStoreMemory.readSummariesFrom,
 			readContent: articleStoreMemory.readContent,
 			writeContent: articleStoreMemory.writeContent,
 			readArticleImage: articleStoreMemory.readArticleImage,
@@ -645,7 +648,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			}),
 		},
 		pastReads: pastReadsMemory,
-		highlights: initInMemoryHighlights(),
+		highlights,
 		readingPlaces: initInMemoryReadingPlaces(),
 		freshness: { refreshArticleIfStale: createNoopRefreshArticleIfStale() },
 		oauth: {

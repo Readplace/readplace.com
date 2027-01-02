@@ -14,6 +14,10 @@ export function parseStorefrontCountryCode(raw: unknown): StorefrontCountryCode 
 const GeneratedContentAccessSchema = z.enum(["shown", "withheld"]).brand<"GeneratedContentAccess">();
 export type GeneratedContentAccess = z.infer<typeof GeneratedContentAccessSchema>;
 
+export const StoredGeneratedContentAccessSchema = GeneratedContentAccessSchema.default(
+	GeneratedContentAccessSchema.parse("withheld"),
+);
+
 const MAINLAND_CHINA_VIEWER_COUNTRY = "CN";
 const MAINLAND_CHINA_STOREFRONT = "CHN";
 

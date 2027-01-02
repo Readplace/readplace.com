@@ -197,6 +197,7 @@ import type {
 	ListInvoices,
 	SaveReadlistArticle,
 	FindReadlistArticles,
+	FindSearchableText,
 	CountReadlistArticles,
 	FindReadlistArticleById,
 	UpdateArticleStatusAcrossReadlists,
@@ -658,6 +659,8 @@ export interface ArticleStoreBundle {
 	recordPrivateItemSections: RecordPrivateItemSections;
 	recordTranscriptOutcome: RecordTranscriptOutcome;
 	setArticleEnclosure: SetArticleEnclosure;
+	findSearchableText: FindSearchableText;
+	readSummariesFrom: (findGeneratedSummary: FindGeneratedSummary) => void;
 	readContent: ContentProvider;
 	writeContent: (params: { url: string; content: string }) => Promise<void>;
 	readArticleImage: ReadArticleImage;

@@ -360,7 +360,8 @@ const bulkWorker = initBulkWorker({
 	store: initDynamoBulkSelections(dynamoClient, env.DYNAMODB_USER_ARTICLES_TABLE), publishEvent, logger, now,
 	work: {
 		prepare: initBulkPreparation({ client: dynamoClient, saves: env.DYNAMODB_USER_ARTICLES_TABLE,
-			findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById }),
+			findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById,
+			findSearchableText: articleStore.findSearchableText }),
 		execute: initBulkExecution({ client: dynamoClient, userArticlesTable: env.DYNAMODB_USER_ARTICLES_TABLE, articlesTable: env.DYNAMODB_ARTICLES_TABLE,
 			usersTable: env.DYNAMODB_USERS_TABLE, findUserById: auth.findUserById, listUserSavesForUrl: articleStore.listUserSavesForUrl,
 			listArticleHighlights: highlights.listArticleHighlights,

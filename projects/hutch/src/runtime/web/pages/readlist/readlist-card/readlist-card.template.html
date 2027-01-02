@@ -9,7 +9,7 @@
       </div>
     </details>
   </div>
-  {{#if excerpt}}<a class="readlist-article__excerpt{{excerptClampClass}}" href="{{excerptLinkUrl}}" tabindex="-1" data-test-article-excerpt hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-opens-reader>{{excerpt}}</a>{{/if}}
+  {{#if excerptPieces}}<a class="readlist-article__excerpt{{excerptClampClass}}" href="{{excerptLinkUrl}}" tabindex="-1" data-test-article-excerpt hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-opens-reader>{{#each excerptPieces}}{{#if matched}}<strong class="readlist-article__match">{{text}}</strong>{{else}}{{text}}{{/if}}{{/each}}</a>{{/if}}
   {{#if isStalePending}}<p class="readlist-article__stale" data-test-stale-pending>{{{staleNoticeHtml}}}</p>{{/if}}
   {{#if bookmarkStatus}}
   <p class="readlist-article__excerpt readlist-article__excerpt--clamped" data-test-submitted-link>{{url}}</p>

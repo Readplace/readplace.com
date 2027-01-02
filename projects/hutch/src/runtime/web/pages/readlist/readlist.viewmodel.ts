@@ -7,6 +7,7 @@ import {
 	type DisplayableReadTime,
 	type SavedArticle,
 	type SavedBookmark,
+	type SearchMatch,
 	type SaveableUrlErrorCode,
 } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -54,6 +55,7 @@ import type { ContentState } from "./readlist-card/content-state";
 import { type CardKind, cardKindLabel, cardKindOf } from "./readlist-card/card-kind-label";
 import { readlistCardVia } from "./readlist-card/readlist-card-via";
 import { cardSuggestionLabel } from "./readlist-card/card-suggestion";
+import { type SearchMatchLine, searchMatchLine } from "./search-match-line";
 import type {
 	ProvenanceLabel,
 	ReaderProvenance,
@@ -105,6 +107,7 @@ export interface ReadlistArticleViewModel {
 	siteName: string;
 	excerpt: string;
 	excerptSource: PickedExcerpt["source"];
+	matchLine?: SearchMatchLine;
 	url: string;
 	status: string;
 	readTime: DisplayableReadTime | undefined;
@@ -328,8 +331,9 @@ export function toReadlistArticleViewModel(params: {
 	deleteAcknowledged: boolean;
 	filing: ArticleFiling;
 	enclosure: EnclosureRead;
+	searchMatch: SearchMatch | undefined;
 }): ReadlistArticleViewModel {
-	const { article, now, returnQuery, summary, crawl, filters } = params;
+	const { article, now, returnQuery, summary, crawl, filters, searchMatch } = params;
 	const pollCount = params.pollCount ?? 1;
 	const id = article.id.value;
 	const processing = cardProcessingOf({ article, crawl, summary, now, pollCount, maxPolls: MAX_POLLS });
@@ -365,6 +369,7 @@ export function toReadlistArticleViewModel(params: {
 		siteName: article.metadata.siteName,
 		excerpt: excerpt.text,
 		excerptSource: excerpt.source,
+		matchLine: searchMatch && searchMatchLine(searchMatch),
 		url: article.destinationUrl,
 		status: article.status,
 		suggestionLabel: cardSuggestionLabel(article),
@@ -466,6 +471,7 @@ export function toReadlistViewModel(
 					readlists: options.readlists,
 					saves: options.savesByUrl?.get(a.url),
 				},
+				searchMatch: result.searchMatches?.get(a.id.value),
 			}),
 		),
 		filters,
