@@ -17,9 +17,9 @@ import { initReadabilityParser, readabilityAdditions } from "@packages/article-p
 import { loginAgent, useTestServer } from "../../../test-app";
 import request from "supertest";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
+import { saveAccessTokenForClient, saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 import { ARTICLE_VERSION_HEADER } from "../../shared/offline-reader/offline-cache";
-import { HighlightIdSchema, shownSummary } from "@packages/domain/article";
+import { HighlightIdSchema, bookmarkId, shownSummary } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 
@@ -315,29 +315,32 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 	});
 });
 
+type Agent = Awaited<ReturnType<typeof loginAgent>>;
+
+const HIGHLIGHTED_PASSAGE = "readability parser";
+
+const readerPath = ({ articleId, version }: { articleId: string; version?: string }) =>
+	`/queue/${articleId}/view${version === undefined ? "" : `?v=${version}`}`;
+
+async function highlight(agent: Agent, articleId: string): Promise<string> {
+	const exact = HIGHLIGHTED_PASSAGE;
+	const content = new JSDOM((await agent.get(readerPath({ articleId }))).text).window.document.querySelector(
+		".article-body__content",
+	);
+	assert(content, "the reader must render its content");
+	const start = normaliseText(collectTextChunks<Node>(content)).text.indexOf(exact);
+	assert(start >= 0, "the served text must hold the passage");
+	const created = await agent
+		.post(`/queue/${articleId}/highlights`)
+		.type("form")
+		.send({ exact, start: String(start), end: String(start + exact.length), origin: "mouse" });
+	assert.equal(created.status, 303);
+	const match = /#highlight-(.+)$/.exec(created.headers.location);
+	assert(match, "the create redirect must name the new highlight");
+	return match[1];
+}
+
 describe("Reader view browser cache with highlights (GET /queue/:id/view)", () => {
-	type Agent = Awaited<ReturnType<typeof loginAgent>>;
-	const readerPath = ({ articleId, version }: { articleId: string; version?: string }) =>
-		`/queue/${articleId}/view${version === undefined ? "" : `?v=${version}`}`;
-
-	async function highlight(agent: Agent, articleId: string): Promise<string> {
-		const exact = "readability parser";
-		const content = new JSDOM((await agent.get(readerPath({ articleId }))).text).window.document.querySelector(
-			".article-body__content",
-		);
-		assert(content, "the reader must render its content");
-		const start = normaliseText(collectTextChunks<Node>(content)).text.indexOf(exact);
-		assert(start >= 0, "the served text must hold the passage");
-		const created = await agent
-			.post(`/queue/${articleId}/highlights`)
-			.type("form")
-			.send({ exact, start: String(start), end: String(start + exact.length), origin: "mouse" });
-		assert.equal(created.status, 303);
-		const match = /#highlight-(.+)$/.exec(created.headers.location);
-		assert(match, "the create redirect must name the new highlight");
-		return match[1];
-	}
-
 	it("answers private, no-cache on the card's versioned link to a highlighted article", async () => {
 		const fixture = buildFixture();
 		const harness = useApp(fixture);
@@ -395,5 +398,195 @@ describe("Reader view browser cache with highlights (GET /queue/:id/view)", () =
 		expect(fresh.headers[ARTICLE_VERSION_HEADER.toLowerCase()]).toBe(version);
 		expect(revalidated.status).toBe(304);
 		expect(revalidated.headers["cache-control"]).toBe("private, no-cache");
+	});
+});
+
+interface ListedArticle {
+	id: string;
+	contentVersion: string;
+}
+
+async function saveTwoArticles(harness: Harness) {
+	const agent = await loginAgent(harness.server, harness.auth);
+	const user = await harness.auth.findUserByEmail("test@example.com");
+	assert(user, "the logged-in user must exist");
+	const idOf = async (url: string): Promise<string> => {
+		await agent.post("/queue/save").type("form").send({ url });
+		const saved = await harness.articleStore.findArticleByUrl(url);
+		assert(saved, "the saved article must be stored");
+		return saved.id.value;
+	};
+	const firstUrl = "https://example.com/synced-first";
+	const secondUrl = "https://example.com/synced-second";
+	return {
+		agent,
+		userId: user.userId,
+		first: { url: firstUrl, id: await idOf(firstUrl) },
+		second: { url: secondUrl, id: await idOf(secondUrl) },
+	};
+}
+
+async function listedVersions(harness: Harness, accessToken: string): Promise<Record<string, string>> {
+	const collection = await request(harness.server)
+		.get("/queue")
+		.set("Accept", SIREN_MEDIA_TYPE)
+		.set("Authorization", `Bearer ${accessToken}`);
+	assert.equal(collection.status, 200);
+	const articles: ListedArticle[] = collection.body.entities.map((entity: { properties: ListedArticle }) => entity.properties);
+	return Object.fromEntries(articles.map((article) => [article.id, article.contentVersion]));
+}
+
+function recordHighlightReads(fixture: TestAppFixture): string[] {
+	const reads: string[] = [];
+	const listArticleHighlights = fixture.highlights.listArticleHighlights;
+	fixture.highlights.listArticleHighlights = async (params) => {
+		reads.push(params.url);
+		return listArticleHighlights(params);
+	};
+	return reads;
+}
+
+describe("Article versions in the Siren listing, by what the client's copy of the article holds", () => {
+	it("moves the Obsidian plugin's version when a highlight is added, its note is edited, it is re-anchored and it is removed, and returns to the first version after the last removal", async () => {
+		let tick = 0;
+		const fixture = buildFixture();
+		fixture.shared.now = () => new Date(FIXED_NOW.getTime() + 1000 * tick++);
+		const harness = useApp(fixture);
+		const { agent, userId, first, second } = await saveTwoArticles(harness);
+		const accessToken = await saveAccessTokenForClient(harness, { userId, clientId: "obsidian-plugin" });
+		const versions = () => listedVersions(harness, accessToken);
+
+		const initial = await versions();
+		const highlightId = await highlight(agent, first.id);
+		const added = await versions();
+		const markdown = await request(harness.server)
+			.get(readerPath({ articleId: first.id }))
+			.set("Accept", "text/markdown")
+			.set("Authorization", `Bearer ${accessToken}`);
+		const unchanged = await versions();
+		await agent.post(`/queue/${first.id}/highlights/${highlightId}/note`).type("form").send({ note: "Quote this" });
+		const noted = await versions();
+		fixture.highlights.bumpAnchorRevision({
+			userId,
+			url: ArticleResourceUniqueId.parse(first.url).value,
+			highlightId: HighlightIdSchema.parse(highlightId),
+		});
+		const reanchored = await versions();
+		await agent.post(`/queue/${first.id}/highlights/${highlightId}/delete`);
+		const removed = await versions();
+
+		const moved = [initial, added, noted, reanchored].map((listed) => listed[first.id]);
+		expect(new Set(moved).size).toBe(4);
+		expect(markdown.text).toContain(`> ${HIGHLIGHTED_PASSAGE}`);
+		expect(unchanged).toEqual(added);
+		expect(removed).toEqual(initial);
+		expect([added, noted, reanchored].map((listed) => listed[second.id])).toEqual(Array(3).fill(initial[second.id]));
+	});
+
+	it.each(["ios-app", "android-app", "hutch-chrome-extension", "hutch-firefox-extension"] as const)(
+		"keeps %s on the same version when a highlight is added, and reads no highlights for it",
+		async (clientId) => {
+			const fixture = buildFixture();
+			const reads = recordHighlightReads(fixture);
+			const harness = useApp(fixture);
+			const { agent, userId, first } = await saveTwoArticles(harness);
+			const accessToken = await saveAccessTokenForClient(harness, { userId, clientId });
+			const before = await listedVersions(harness, accessToken);
+			await highlight(agent, first.id);
+			reads.length = 0;
+
+			const after = await listedVersions(harness, accessToken);
+
+			expect(after).toEqual(before);
+			expect(reads).toEqual([]);
+		},
+	);
+
+	it("keeps a self-registered client on the same version when a highlight is added, and reads no highlights for it", async () => {
+		const fixture = buildFixture();
+		const reads = recordHighlightReads(fixture);
+		const harness = useApp(fixture);
+		const { agent, userId, first } = await saveTwoArticles(harness);
+		const registration = await request(harness.server)
+			.post("/oauth/register")
+			.send({ redirect_uris: ["https://notes.example/callback"], client_name: "Notes" });
+		const client = await harness.oauthModel.getClient(registration.body.client_id, "");
+		assert(client, "the registered client must be stored");
+		const token = await harness.oauthModel.saveToken(
+			{ accessToken: "self-registered-token", accessTokenExpiresAt: new Date(Date.now() + 3600000), client, user: { id: userId } },
+			client,
+			{ id: userId },
+		);
+		assert(token, "the token must be saved");
+		const before = await listedVersions(harness, token.accessToken);
+		await highlight(agent, first.id);
+		reads.length = 0;
+
+		const after = await listedVersions(harness, token.accessToken);
+
+		expect(after).toEqual(before);
+		expect(reads).toEqual([]);
+	});
+
+	it("lists an article whose highlights can't be read on its version without them, leaves the other article's version alone and logs the error", async () => {
+		const fixture = buildFixture();
+		const unreadable = { url: "" };
+		const listArticleHighlights = fixture.highlights.listArticleHighlights;
+		fixture.highlights.listArticleHighlights = async (params) => {
+			if (params.url === unreadable.url) throw new Error("highlights unavailable");
+			return listArticleHighlights(params);
+		};
+		const errors: [string, Error | undefined][] = [];
+		fixture.shared.logError = (message, error) => {
+			errors.push([message, error]);
+		};
+		const harness = useApp(fixture);
+		const { agent, userId, first, second } = await saveTwoArticles(harness);
+		const accessToken = await saveAccessTokenForClient(harness, { userId, clientId: "obsidian-plugin" });
+		const initial = await listedVersions(harness, accessToken);
+		await highlight(agent, first.id);
+		await highlight(agent, second.id);
+		const highlighted = await listedVersions(harness, accessToken);
+		unreadable.url = ArticleResourceUniqueId.parse(first.url).value;
+
+		const degraded = await listedVersions(harness, accessToken);
+
+		expect(highlighted[second.id]).not.toBe(initial[second.id]);
+		expect(degraded).toEqual({ [first.id]: initial[first.id], [second.id]: highlighted[second.id] });
+		expect(errors).toEqual([["Failed to load an article's highlights for its listed version", new Error("highlights unavailable")]]);
+	});
+
+	it("reads no highlights for a link still being resolved, whose Markdown carries none", async () => {
+		const fixture = buildFixture();
+		const reads = recordHighlightReads(fixture);
+		const harness = useApp(fixture);
+		const { agent, userId, first, second } = await saveTwoArticles(harness);
+		const tracker = "https://javascriptweekly.com/link/100000/rss?subscriber=private&issue=123";
+		await agent.post("/queue/save").type("form").send({ url: tracker });
+		const accessToken = await saveAccessTokenForClient(harness, { userId, clientId: "obsidian-plugin" });
+		reads.length = 0;
+
+		const listed = await listedVersions(harness, accessToken);
+
+		expect(Object.keys(listed)).toContain(bookmarkId(userId, tracker).value);
+		expect([...reads].sort()).toEqual([first.url, second.url].map((url) => ArticleResourceUniqueId.parse(url).value).sort());
+	});
+
+	it("gives the plugin the listing's version when it asks for the article on its own", async () => {
+		const fixture = buildFixture();
+		const harness = useApp(fixture);
+		const { agent, userId, first } = await saveTwoArticles(harness);
+		const accessToken = await saveAccessTokenForClient(harness, { userId, clientId: "obsidian-plugin" });
+		const initial = await listedVersions(harness, accessToken);
+		await highlight(agent, first.id);
+		const listed = await listedVersions(harness, accessToken);
+
+		const article = await request(harness.server)
+			.get(`/queue/${first.id}/card`)
+			.set("Accept", SIREN_MEDIA_TYPE)
+			.set("Authorization", `Bearer ${accessToken}`);
+
+		expect(article.body.properties.contentVersion).toBe(listed[first.id]);
+		expect(listed[first.id]).not.toBe(initial[first.id]);
 	});
 });

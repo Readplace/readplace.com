@@ -2,10 +2,10 @@
 title: "Readplace vs Readwise Reader"
 description: "A fair look at two read-it-later apps with AI. Where Readwise wins, where Readplace wins, and how to pick the right one for you."
 excerpt: "Readwise's full plan costs $119.88 a year and does more, so the question is which extras get used."
-tldr: "Readwise Reader ($119.88/year with Highlights) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube transcripts, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
+tldr: "Readwise Reader ($119.88/year with Highlights) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlights synced to Notion or Logseq, RSS, YouTube transcripts, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2027-01-01"
+lastModified: "2027-01-02"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -24,7 +24,7 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 |---|---|---|
 | **Price** | [Plans on the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing) | $119.88/yr with Highlights ($9.99/mo billed annually, $12.99 month to month). Reader alone is $95.88/yr |
 | **AI summaries** | Global TL;DR (included) | Ghostreader (inline AI, Q&A, more advanced) |
-| **Highlights** | One colour, a note on each, copied into Obsidian with the article | Full highlighting with sync to Obsidian, Notion, Logseq |
+| **Highlights** | One colour, a note on each, synced into Obsidian with the article | Full highlighting with sync to Obsidian, Notion, Logseq |
 | **RSS reader** | No | Yes, built in |
 | **Newsletter inbox** | A forwarding address per newsletter, saves the whole issue, its article links or both | Dedicated email address |
 | **PDFs** | Link, extension or iPhone share sheet, scans read by OCR | Upload, up to 500 MB |
@@ -78,7 +78,7 @@ You can highlight passages, tag them, and review them later with spaced repetiti
 
 > **Highlighting that syncs into your notes is the axis where Readwise is furthest ahead of Readplace.**
 
-Readplace highlights in one colour, with a note on each. Its Obsidian plugin copies them in with the article, but a new highlight alone doesn't update a note already there, and nothing syncs to Notion or Logseq. If deep highlighting with Obsidian sync is part of how you read today, Readwise is the better choice.
+Readplace highlights in one colour, with a note on each. Its Obsidian plugin syncs them into the article's note, but not into a note that has been edited, and nothing syncs to Notion or Logseq. If deep highlighting with Notion or Logseq sync is part of how you read today, Readwise is the better choice.
 
 ## RSS
 
@@ -124,7 +124,7 @@ Fewer features also means less to learn and less to get in your way. If you want
 
 ## Choose Readwise Reader If...
 
-- Highlighting and syncing to Obsidian, Notion, or Logseq is part of how you work every day.
+- Highlighting and syncing to Notion or Logseq is part of how you work every day.
 - You want RSS feeds living alongside your saved articles.
 - You need Ghostreader's AI to question articles and summarize what you read.
 - You want a mature product with a wide range of integrations behind it.
@@ -143,7 +143,7 @@ Readwise Reader does more than Readplace on most rows of the table above. Full h
 
 Readplace covers a narrower job. It saves articles, PDFs and newsletter links, puts a TL;DR on top of each, and keeps them readable if the subscription ends.
 
-The whole comparison comes down to one question: do you want the deepest feature set, or the simplest tool that still does the core job? If you want the depth, especially highlighting that syncs into your notes, Readwise is the better choice today. If you want a simpler, cheaper reading app with AI summaries and stronger privacy, that's the one I'm building.
+The whole comparison comes down to one question: do you want the deepest feature set, or the simplest tool that still does the core job? If you want the depth, especially highlights that sync to Notion or Logseq, Readwise is the better choice today. If you want a simpler, cheaper reading app with AI summaries and stronger privacy, that's the one I'm building.
 
 For other apps, see [Readplace vs Instapaper](/blog/readplace-vs-instapaper?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-readplace-vs-instapaper) for Kobo sync, and [Karakeep vs hosted Readplace](/blog/readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later) for running your own server.
 

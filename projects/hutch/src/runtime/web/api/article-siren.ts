@@ -7,6 +7,7 @@ import {
 	type CrawlRemainingEstimate,
 	type DisplayableReadTime,
 	type EnclosureRead,
+	type Highlight,
 	isPrivateItemUrl,
 	type SavedArticle,
 } from "@packages/domain/article";
@@ -15,7 +16,7 @@ import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER } from "@packages/domain/r
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
 import { MAX_POLLS, POLL_INTERVAL_SECONDS, withInternalTracking } from "@packages/web-shell";
-import { computeArticleContentVersion } from "../shared/article-content-version";
+import { computeArticleContentVersion, withHighlightsVersion } from "../shared/article-content-version";
 import { type SirenEntity, type SirenLink, type SirenMessage, type SirenSubEntity, sirenWarning } from "./siren";
 import { type CollectionQueryParams, type ReadlistQueryKey, buildQueryString } from "./collection-query";
 import type { ReadlistOption } from "./readlist-list";
@@ -168,6 +169,7 @@ export function toArticleSubEntity(
 		now: Date;
 		pollCount?: number;
 		enclosure?: EnclosureRead;
+		highlights?: readonly Highlight[];
 		readerProvenance?: ReaderProvenance;
 	},
 ): SirenSubEntity {
@@ -216,10 +218,13 @@ export function toArticleSubEntity(
 		isRead,
 		needsBrowserCapture: needsBrowserCapture(options.crawl),
 		contentState,
-		contentVersion: computeArticleContentVersion({
-			article,
-			crawl: options.crawl,
-			summary: options.summary,
+		contentVersion: withHighlightsVersion({
+			contentVersion: computeArticleContentVersion({
+				article,
+				crawl: options.crawl,
+				summary: options.summary,
+			}),
+			highlights: options.highlights ?? [],
 		}),
 		mediaKind: article.media?.kind ?? null,
 		durationSeconds: enclosure.kind === "owned" ? enclosure.enclosure.durationSeconds : null,

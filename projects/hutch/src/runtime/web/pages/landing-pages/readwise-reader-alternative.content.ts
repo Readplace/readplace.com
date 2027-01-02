@@ -13,7 +13,7 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
-	lastModified: "2027-01-01",
+	lastModified: "2027-01-02",
 	title: "Readwise Reader Alternative, With the Gaps Listed | Readplace",
 	description:
 		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS and podcast subscriptions, YouTube and listening features it doesn't have.",
@@ -130,7 +130,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	],
 	limitsTitle: "What this does not do",
 	limits: [
-		"No highlight sync to Notion or Logseq. The Obsidian plugin copies highlights in with the article, but a new highlight alone doesn't update a note already there.",
+		"No highlight sync to Notion or Logseq. The Obsidian plugin syncs highlights into the article's note, but not into a note you've edited.",
 		"No RSS or podcast subscriptions.",
 		"No listening or text-to-speech.",
 		"No full-text search across saved articles.",

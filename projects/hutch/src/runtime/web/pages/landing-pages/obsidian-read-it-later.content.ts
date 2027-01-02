@@ -4,7 +4,7 @@ import { CREATE_FREE_ACCOUNT } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-26",
+	lastModified: "2027-01-02",
 	title: "Read It Later in Obsidian — Saved Articles as Markdown | Readplace",
 	description:
 		"Sync the articles you save in Readplace into your Obsidian vault as Markdown notes, with their text and AI summary. Your edits stay yours.",
@@ -49,7 +49,7 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 	mechanismLede: "One note for each saved article, in a folder you choose.",
 	mechanismParagraphs: [
 		"The plugin reads every saved article in your Readplace account, across all readlists. It checks for changes every 60 minutes while Obsidian is open, or whenever you run Sync now.",
-		"An unchanged note can receive new article text, a completed summary or updated reading status. Once you edit a note, the plugin leaves it alone. It never replaces a file it didn't create.",
+		"An unchanged note can receive new article text, a completed summary, new highlights or updated reading status. Once you edit a note, the plugin leaves it alone. It never replaces a file it didn't create.",
 		"Removing an article from Readplace leaves its note in your vault. Deleting a synced note in Obsidian doesn't recreate it on the next sync. Signing out leaves your notes in place too.",
 	],
 	comparisons: [],
@@ -58,7 +58,7 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 		"Sync goes one way, from Readplace into Obsidian. Your edits, highlights and notes don't sync back to Readplace.",
 		"Every saved article comes across. You can't choose a single readlist.",
 		"The Markdown has no tags and no author, and a published date only when one is known.",
-		"Your highlights and their notes come at the end of the article's note. A new highlight alone doesn't update a note already in your vault: run Refresh all notes to bring it in, unless you've edited that note.",
+		"Your highlights and their notes come at the end of the article's note. New ones arrive on the next sync, but not in a note you've edited.",
 		"An article still being processed may arrive with little or no text. It fills in on a later sync only if you haven't edited the note.",
 		"Images stay as links to their original hosts. The plugin doesn't download image files for offline use.",
 		"Sync runs only while Obsidian is open, on desktop or in Obsidian's mobile apps.",
@@ -70,7 +70,7 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Can I edit an article after it syncs?",
-			answer: "Yes. The plugin checks whether you've edited a note before updating it. An edited note stays as you left it, so a later article change or summary won't be added to it.",
+			answer: "Yes. The plugin checks whether you've edited a note before updating it. An edited note stays as you left it, so a later article change, summary or highlight won't be added to it.",
 		},
 		{
 			question: "What access am I giving the plugin?",

@@ -199,6 +199,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				findHomeReadlist: deps.findHomeReadlist,
 				setHomeReadlist: deps.setHomeReadlist,
 				listReadlistDefinitions: deps.listReadlistDefinitions,
+				listArticleHighlights: deps.listArticleHighlights,
 				listReceivedSenders: deps.listReceivedSenders,
 				readPersonalDecision: deps.readPersonalDecision,
 				resolveCanonicalIdentity: deps.resolveCanonicalIdentity,
@@ -327,6 +328,8 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 	router.use(
 		initReadlistCardRoutes(
 			{
+				listArticleHighlights: deps.listArticleHighlights,
+				logError: deps.logError,
 				changePersonalPick: deps.changePersonalPick,
 				appOrigin: deps.appOrigin,
 				findArticleById: deps.findArticleById,

@@ -5,7 +5,7 @@ tldr: "Highlight and Add note appear when text is selected in the reader on the 
 excerpt: "Highlights and notes in the reader, kept on their passage when the article is fetched again."
 slug: "highlights-and-notes-stay-on-their-passage"
 date: "2026-11-09"
-lastModified: "2026-12-26"
+lastModified: "2027-01-02"
 author: "Fayner Brack"
 keywords: "highlights, notes, annotations, reader, recrawl, re-anchoring, markdown, EPUB, account export, MCP tools"
 tags: ["changelog"]
@@ -72,6 +72,6 @@ Creating is gated like saving, and listing is not. Editing and deleting a highli
 
 Highlights come in 1 colour, and each carries 1 note or none. There are no tags and no second colour.
 
-The Obsidian plugin copies highlights into an article's note, but a new highlight alone doesn't update that note, and nothing syncs out to Notion or Logseq. That is the row where [Readwise Reader is ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader). There is no keyboard shortcut for highlighting.
+The Obsidian plugin copies highlights into an article's note and adds new ones on its next sync, unless the note has been edited in Obsidian. Nothing syncs out to Notion or Logseq. That is the row where [Readwise Reader is ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader). There is no keyboard shortcut for highlighting.
 
 A page where the bar does not appear, or a highlight that lands in the wrong place, goes to [readplace@readplace.com](mailto:readplace@readplace.com).
